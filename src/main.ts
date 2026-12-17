@@ -108,7 +108,43 @@ const trunkMaterials = [0x493727, 0x59412c, 0x674a31, 0x51402f].map(c =>
 );
 const branchGeo = new THREE.CylinderGeometry(.025, .145, 1, 7, 1);
 const branchMaterials = [0x493727, 0x5c432e].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
-const leafGeo = new THREE.IcosahedronGeometry(1, 2);
+// A small rosette of individually shaped leaves replaces the old solid blob.
+// Each leaflet is a gently cupped, pointed blade with a raised central rib.
+function makeLeafClusterGeometry(): THREE.BufferGeometry {
+  const vertices: number[] = [];
+  const addLeaf = (direction: THREE.Vector3, length: number, width: number, twist: number) => {
+    const axis = direction.clone().normalize();
+    const side = new THREE.Vector3().crossVectors(axis, new THREE.Vector3(0, 0, 1));
+    if (side.lengthSq() < .001) side.set(1, 0, 0);
+    side.normalize().applyAxisAngle(axis, twist);
+    const up = new THREE.Vector3().crossVectors(side, axis).normalize();
+    const base = new THREE.Vector3(0, 0, 0);
+    const shoulder = axis.clone().multiplyScalar(length * .48);
+    const tip = axis.clone().multiplyScalar(length);
+    const left = shoulder.clone().addScaledVector(side, width);
+    const right = shoulder.clone().addScaledVector(side, -width);
+    const rib = shoulder.clone().addScaledVector(up, width * .16);
+    const leftBase = base.clone().addScaledVector(side, width * .18);
+    const rightBase = base.clone().addScaledVector(side, -width * .18);
+    const faces = [
+      leftBase, left, rib, leftBase, rib, base,
+      rib, right, rightBase, rib, rightBase, base,
+      left, tip, rib, tip, right, rib
+    ];
+    for (const p of faces) vertices.push(p.x, p.y, p.z);
+  };
+  for (let i = 0; i < 9; i++) {
+    const angle = i * Math.PI * 2 / 9;
+    const elevation = i % 3 === 0 ? .68 : (i % 3 === 1 ? .28 : -.08);
+    const direction = new THREE.Vector3(Math.cos(angle), elevation, Math.sin(angle));
+    addLeaf(direction, .72 + (i % 4) * .075, .22 + (i % 3) * .025, angle * .37);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+const leafGeo = makeLeafClusterGeometry();
 const leafMaterials = [0x203b29, 0x2b4930, 0x35583a, 0x426342, 0x4a6843].map(c =>
   new THREE.MeshStandardMaterial({ color: c, roughness: 1 })
 );
