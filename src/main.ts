@@ -745,6 +745,84 @@ addFirstPersonHand(1);
 
 
 
+
+// Survival inventory and five-slot quick bar. The same slot data powers both UIs.
+type InventoryItem = { id: string; name: string; icon: string; count: number; description: string };
+const inventorySlots: Array<InventoryItem | null> = [
+  { id: "stone", name: "Stone", icon: "◆", count: 3, description: "A rough stone. Useful for basic tools." },
+  { id: "stick", name: "Stick", icon: "╱", count: 5, description: "A dry branch gathered from the forest floor." },
+  { id: "berries", name: "Berries", icon: "●", count: 4, description: "Wild berries. Food for the journey." },
+  { id: "wood", name: "Wood", icon: "▰", count: 2, description: "A piece of harvested wood." },
+  null, null, null, null, null, null,
+  null, null, null, null, null, null, null, null, null, null,
+  null, null, null, null
+];
+let selectedHotbar = 0;
+let inventoryOpen = false;
+const hotbarElement = document.querySelector<HTMLDivElement>("#hotbar")!;
+const inventoryPanel = document.querySelector<HTMLDivElement>("#inventory-panel")!;
+const inventoryGrid = document.querySelector<HTMLDivElement>("#inventory-grid")!;
+const inventoryToggle = document.querySelector<HTMLButtonElement>("#inventory-toggle")!;
+const itemDetails = document.querySelector<HTMLDivElement>("#item-details")!;
+
+function renderHotbar() {
+  hotbarElement.innerHTML = "";
+  for (let i = 0; i < 5; i++) {
+    const item = inventorySlots[i];
+    const slot = document.createElement("button");
+    slot.className = "hotbar-slot" + (selectedHotbar === i ? " selected" : "");
+    slot.type = "button";
+    slot.setAttribute("aria-label", `Hotbar slot ${i + 1}${item ? ": " + item.name : ": empty"}`);
+    slot.innerHTML = `<span class="slot-number">${i + 1}</span><span class="slot-icon">${item?.icon ?? ""}</span><span class="slot-count">${item ? item.count : ""}</span>`;
+    slot.addEventListener("click", () => {
+      selectedHotbar = i;
+      renderHotbar();
+      if (inventoryOpen) renderInventory();
+    });
+    hotbarElement.append(slot);
+  }
+}
+function renderInventory() {
+  inventoryGrid.innerHTML = "";
+  for (let i = 5; i < inventorySlots.length; i++) {
+    const item = inventorySlots[i];
+    const slot = document.createElement("button");
+    slot.type = "button";
+    slot.className = "inventory-slot" + (item ? " filled" : " empty");
+    slot.innerHTML = `<span class="slot-icon">${item?.icon ?? ""}</span><span class="slot-count">${item ? item.count : ""}</span>`;
+    slot.setAttribute("aria-label", item ? `${item.name}, ${item.count}` : "Empty inventory slot");
+    slot.addEventListener("click", () => {
+      if (!item) return;
+      const target = selectedHotbar;
+      const previous = inventorySlots[target];
+      inventorySlots[target] = item;
+      inventorySlots[i] = previous;
+      renderHotbar();
+      renderInventory();
+      showItemDetails(inventorySlots[target]);
+    });
+    inventoryGrid.append(slot);
+  }
+}
+function showItemDetails(item: InventoryItem | null) {
+  itemDetails.textContent = item ? `${item.name} × ${item.count} — ${item.description}` : "Empty slot";
+}
+function setInventoryOpen(open: boolean) {
+  inventoryOpen = open;
+  inventoryPanel.classList.toggle("visible", open);
+  inventoryPanel.setAttribute("aria-hidden", String(!open));
+  inventoryToggle.classList.toggle("active", open);
+  if (open) {
+    renderInventory();
+    showItemDetails(inventorySlots[selectedHotbar]);
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+}
+inventoryToggle.addEventListener("click", () => setInventoryOpen(!inventoryOpen));
+document.querySelector<HTMLButtonElement>("#inventory-close")!.addEventListener("click", () => setInventoryOpen(false));
+renderHotbar();
+renderInventory();
+
 function lockPointer() { if (innerWidth > 700) renderer.domElement.requestPointerLock?.(); }
 startButton.addEventListener("click", async () => {
   if (!physicsWorld) physicsWorld = await worldPromise;
@@ -778,7 +856,21 @@ function endTouchLook(e: PointerEvent) { if (e.pointerId === lookPointer) lookPo
 renderer.domElement.addEventListener("pointerup", endTouchLook);
 renderer.domElement.addEventListener("pointercancel", endTouchLook);
 renderer.domElement.addEventListener("click", () => { if (started) lockPointer(); });
-addEventListener("keydown", e => { keys.add(e.code); if (e.code === "Space") jumpQueued = true; });
+addEventListener("keydown", e => {
+  if (e.code === "KeyI" || e.code === "Tab") {
+    e.preventDefault();
+    setInventoryOpen(!inventoryOpen);
+    return;
+  }
+  if (e.code === "Escape" && inventoryOpen) { setInventoryOpen(false); return; }
+  if (/^Digit[1-5]$/.test(e.code)) {
+    selectedHotbar = Number(e.code.slice(5)) - 1;
+    renderHotbar();
+    if (inventoryOpen) renderInventory();
+  }
+  if (!inventoryOpen) keys.add(e.code);
+  if (e.code === "Space" && !inventoryOpen) jumpQueued = true;
+});
 addEventListener("keyup", e => keys.delete(e.code));
 addEventListener("blur", () => keys.clear());
 
