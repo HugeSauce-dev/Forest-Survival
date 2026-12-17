@@ -184,37 +184,52 @@ const branchMaterials = [0x493727, 0x5c432e].map(c => new THREE.MeshStandardMate
 // Individual leaf blades with pointed silhouettes and UVs for a detailed vein texture.
 function makeLeafClusterGeometry(): THREE.BufferGeometry {
   const vertices: number[] = [];
+  const indices: number[] = [];
   const uvs: number[] = [];
+  let vertexOffset = 0;
   const addLeaf = (direction: THREE.Vector3, length: number, width: number, twist: number) => {
     const axis = direction.clone().normalize();
     const side = new THREE.Vector3().crossVectors(axis, new THREE.Vector3(0, 0, 1));
     if (side.lengthSq() < .001) side.set(1, 0, 0);
     side.normalize().applyAxisAngle(axis, twist);
     const up = new THREE.Vector3().crossVectors(side, axis).normalize();
-    const base = new THREE.Vector3(0, 0, 0);
-    const shoulder = axis.clone().multiplyScalar(length * .48);
-    const tip = axis.clone().multiplyScalar(length);
-    const left = shoulder.clone().addScaledVector(side, width);
-    const right = shoulder.clone().addScaledVector(side, -width);
-    const rib = shoulder.clone().addScaledVector(up, width * .16);
-    const leftBase = base.clone().addScaledVector(side, width * .18);
-    const rightBase = base.clone().addScaledVector(side, -width * .18);
-    const faces = [leftBase, left, rib, leftBase, rib, base, rib, right, rightBase, rib, rightBase, base, left, tip, rib, tip, right, rib];
-    const tex = [[.5,0],[0,.48],[.5,.52],[.5,0],[.5,.52],[.5,0],[.5,.52],[1,.48],[.5,0],[.5,.52],[.5,0],[.5,0],[0,.48],[.5,1],[.5,.52],[.5,1],[1,.48],[.5,.52]];
-    for (let i = 0; i < faces.length; i++) {
-      const p = faces[i]; vertices.push(p.x, p.y, p.z);
-      uvs.push(tex[i][0], tex[i][1]);
+    const rows = 5, columns = 4;
+    for (let row = 0; row <= rows; row++) {
+      const t = row / rows;
+      const halfWidth = Math.sin(Math.PI * Math.pow(t, .82)) * width * (1 - .12 * t);
+      for (let col = 0; col <= columns; col++) {
+        const across = col / columns * 2 - 1;
+        const center = axis.clone().multiplyScalar(length * t);
+        // The blade cups inward across its width and arches along its length.
+        const cup = (1 - across * across) * width * .20 * Math.sin(Math.PI * t);
+        const curl = Math.sin(t * Math.PI) * width * .055;
+        const p = center
+          .addScaledVector(side, across * halfWidth)
+          .addScaledVector(up, cup + curl + .035 * Math.sin(Math.PI * t));
+        vertices.push(p.x, p.y, p.z);
+        uvs.push(col / columns, t);
+      }
     }
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < columns; col++) {
+        const a = vertexOffset + row * (columns + 1) + col;
+        const b = a + columns + 1;
+        indices.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    }
+    vertexOffset += (rows + 1) * (columns + 1);
   };
-  for (let i = 0; i < 9; i++) {
-    const angle = i * Math.PI * 2 / 9;
-    const elevation = i % 3 === 0 ? .68 : (i % 3 === 1 ? .28 : -.08);
+  // More individual blades create a fuller, layered crown with visible gaps.
+  for (let i = 0; i < 13; i++) {
+    const angle = i * Math.PI * 2 / 13;
+    const elevation = i % 4 === 0 ? .82 : (i % 4 === 1 ? .46 : (i % 4 === 2 ? .12 : -.18));
     const direction = new THREE.Vector3(Math.cos(angle), elevation, Math.sin(angle));
-    addLeaf(direction, .72 + (i % 4) * .075, .22 + (i % 3) * .025, angle * .37);
+    addLeaf(direction, .68 + (i % 5) * .075, .19 + (i % 3) * .025, angle * .37);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
 }
@@ -280,6 +295,12 @@ const trunkBatches = trunkMaterials.map(m => new THREE.InstancedMesh(trunkGeo, m
 const branchBatches = branchMaterials.map(m => new THREE.InstancedMesh(branchGeo, m, 620 * 36));
 const leafBatches = leafMaterials.map(m => new THREE.InstancedMesh(leafGeo, m, 620 * 16));
 const pineBatches = pineMaterials.map(m => new THREE.InstancedMesh(pineGeo, m, 620 * 6));
+ // Add the detailed, individually curved leaf clusters over the imported tree crowns.
+leafBatches.forEach(batch => {
+  batch.castShadow = !isMobile;
+  batch.receiveShadow = false;
+  scene.add(batch);
+});
 const oakTexture = new THREE.TextureLoader().load("/oak-tree.webp");
 oakTexture.colorSpace = THREE.SRGBColorSpace;
 oakTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
