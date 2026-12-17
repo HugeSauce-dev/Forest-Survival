@@ -14,7 +14,8 @@ scene.background = new THREE.Color(0xa9c3ce);
 scene.fog = new THREE.FogExp2(0xa9c3ce, 0.0065);
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 450);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || innerWidth < 800;
+renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.25 : 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -27,7 +28,7 @@ scene.add(new THREE.HemisphereLight(0xdce9f2, 0x394333, 1.25));
 const sun = new THREE.DirectionalLight(0xffedcf, 2.0);
 sun.position.set(-65, 100, 35);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(isMobile ? 1024 : 1536, isMobile ? 1024 : 1536);
 sun.shadow.camera.left = -100; sun.shadow.camera.right = 100;
 sun.shadow.camera.top = 100; sun.shadow.camera.bottom = -100;
 scene.add(sun);
@@ -364,9 +365,9 @@ oakLoader.load("/models/oak-tree.glb", (gltf) => {
   }
   const batches = sourceMeshes.map((source) => {
     const batch = new THREE.InstancedMesh(source.geometry, source.material, treePositions.length);
-    batch.castShadow = true;
-    batch.receiveShadow = true;
-    batch.frustumCulled = false;
+    batch.castShadow = !isMobile;
+    batch.receiveShadow = false;
+    batch.frustumCulled = true;
     scene.add(batch);
     return batch;
   });
@@ -403,9 +404,9 @@ oakLoader.load("/models/oak-tree.glb", (gltf) => {
 // Dense but short meadow grass; keep trails and the spawn clearing readable.
 const grassGeo = new THREE.ConeGeometry(0.105, 0.38, 3);
 grassGeo.translate(0, 0.19, 0);
-const grass = new THREE.InstancedMesh(grassGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), 48000);
+const grass = new THREE.InstancedMesh(grassGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), isMobile ? 26000 : 42000);
 grass.receiveShadow = true;
-for (let i = 0; i < 48000; i++) {
+for (let i = 0; i < (isMobile ? 26000 : 42000); i++) {
   const x = (seeded(i + 6000) - .5) * 245, z = (seeded(i + 16000) - .5) * 245;
   const y = terrainHeight(x, z);
   const nearTrail = trailDistance(x, z) < 3.4;
@@ -558,5 +559,5 @@ animate();
 
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+  renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.25 : 1.5));
 });
