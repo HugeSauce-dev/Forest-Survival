@@ -34,7 +34,7 @@ sun.shadow.camera.top = 100; sun.shadow.camera.bottom = -100;
 scene.add(sun);
 
 const terrainSize = 100;
-const segments = 100;
+const segments = 128;
 const heights: number[][] = [];
 function terrainHeight(x: number, z: number): number {
   const broad = Math.sin(x * 0.025) * 2.7 + Math.cos(z * 0.021) * 2.4;
@@ -68,9 +68,6 @@ for (let i = 0; i < pos.count; i++) {
   const color = lowland.clone().lerp(meadow, THREE.MathUtils.clamp(0.52 + noise * 0.22 + y * 0.006, 0, 1));
   if (y > 13) color.lerp(highland, THREE.MathUtils.clamp((y - 13) / 35, 0, 0.65));
   color.lerp(cliff, THREE.MathUtils.clamp((slope - 0.16) * 1.8, 0, 0.78));
-  const trail = Math.max(0, 1 - trailDistance(x, z) / 3.2);
-  const earth = new THREE.Color(0x66513a);
-  color.lerp(earth, trail * 0.92);
   terrainColors[i * 3] = color.r;
   terrainColors[i * 3 + 1] = color.g;
   terrainColors[i * 3 + 2] = color.b;
@@ -265,8 +262,6 @@ const leafCounts = leafBatches.map(() => 0);
 const pineCounts = pineBatches.map(() => 0);
 let treeCount = 0;
 let branchNumber = 0;
-function trailOffset(z: number): number { return Math.sin(z * 0.035) * 8 + Math.sin(z * 0.012) * 5; }
-function trailDistance(x: number, z: number): number { return Math.abs(x - trailOffset(z)); }
 
 function addBranch(batchIndex: number, from: THREE.Vector3, to: THREE.Vector3, thickness: number, salt: number) {
   branchDirection.subVectors(to, from);
@@ -282,7 +277,7 @@ function addBranch(batchIndex: number, from: THREE.Vector3, to: THREE.Vector3, t
 for (let i = 0; i < 8000 && treeCount < 620; i++) {
   const x = (seeded(i + 10) - .5) * 96;
   const z = (seeded(i + 900) - .5) * 96;
-  if (Math.hypot(x, z) < 12 || trailDistance(x, z) < 5.2) continue;
+  if (Math.hypot(x, z) < 12) continue;
   const patch = (Math.sin(x * .045 + z * .018) + Math.cos(z * .052 - x * .023) + Math.sin((x-z)*.031)) / 3;
   if (seeded(i + 1200) > .62 + patch * .22) continue;
   if (treePositions.some(p => Math.hypot(p.x - x, p.z - z) < 5.4)) continue;
@@ -401,7 +396,7 @@ oakLoader.load("/models/oak-tree.glb", (gltf) => {
   console.error("Could not load /models/oak-tree.glb:", error);
 });
 
-// Dense but short meadow grass; keep trails and the spawn clearing readable.
+// Dense, short meadow grass across the terrain, leaving only the spawn clearing open.
 const grassGeo = new THREE.ConeGeometry(0.105, 0.38, 3);
 grassGeo.translate(0, 0.19, 0);
 const grass = new THREE.InstancedMesh(grassGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), isMobile ? 26000 : 42000);
@@ -409,11 +404,10 @@ grass.receiveShadow = true;
 for (let i = 0; i < (isMobile ? 26000 : 42000); i++) {
   const x = (seeded(i + 6000) - .5) * 96, z = (seeded(i + 16000) - .5) * 96;
   const y = terrainHeight(x, z);
-  const nearTrail = trailDistance(x, z) < 3.4;
   const nearSpawn = Math.hypot(x, z) < 10;
   dummy.position.set(x, y, z);
   dummy.rotation.set((seeded(i + 26000) - .5) * .18, seeded(i + 36000) * 6.28, (seeded(i + 46000) - .5) * .18);
-  const s = (nearTrail || nearSpawn ? .015 : .55 + seeded(i + 56000) * .5);
+  const s = (nearSpawn ? .015 : .55 + seeded(i + 56000) * .5);
   dummy.scale.set(s, s, s); dummy.updateMatrix(); grass.setMatrixAt(i, dummy.matrix);
   const bladeColor = new THREE.Color().setHSL(0.20 + seeded(i + 66000) * 0.055, 0.34 + seeded(i + 76000) * 0.24, 0.28 + seeded(i + 86000) * 0.22);
   grass.setColorAt(i, bladeColor);
@@ -432,7 +426,7 @@ for (let i = 0; i < 90; i++) {
   const gz = (seeded(group + 81000) - .5) * 92;
   const x = gx + (seeded(i + 91000) - .5) * 13;
   const z = gz + (seeded(i + 101000) - .5) * 13;
-  if (trailDistance(x,z) < 5 || Math.hypot(x,z) < 12) continue;
+  if (Math.hypot(x,z) < 12) continue;
   const slope = 1 - new THREE.Vector3(0,1,0).dot(new THREE.Vector3(
     Math.sin((x + z) * .012) * .054 + Math.cos(x * .025) * .068,
     1,
@@ -447,14 +441,14 @@ for (let i = 0; i < 90; i++) {
 }
 rockBatches.forEach(m => { m.castShadow = true; m.receiveShadow = true; scene.add(m); });
 
-// Fallen trunks sit beside the trail and in small forest-floor clusters.
+// Fallen trunks sit in natural forest-floor clusters.
 const logGeo = new THREE.CylinderGeometry(.22, .30, 4.2, 7);
 logGeo.rotateZ(Math.PI / 2);
 const logMat = new THREE.MeshStandardMaterial({ color: 0x493a2b, roughness: 1 });
 const logs = new THREE.InstancedMesh(logGeo, logMat, 34);
 for (let i = 0; i < 34; i++) {
   const x = (seeded(i+181000)-.5)*92, z = (seeded(i+191000)-.5)*92;
-  if (trailDistance(x,z) < 4.5 || Math.hypot(x,z) < 12) { dummy.scale.setScalar(.001); dummy.updateMatrix(); logs.setMatrixAt(i,dummy.matrix); continue; }
+  if (Math.hypot(x,z) < 12) { dummy.scale.setScalar(.001); dummy.updateMatrix(); logs.setMatrixAt(i,dummy.matrix); continue; }
   const y = terrainHeight(x,z);
   dummy.position.set(x, y + .28, z);
   dummy.scale.setScalar(.65 + seeded(i+201000)*.8);
