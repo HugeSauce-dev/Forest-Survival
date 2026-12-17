@@ -66,6 +66,9 @@ for (let i = 0; i < pos.count; i++) {
   const color = lowland.clone().lerp(meadow, THREE.MathUtils.clamp(0.52 + noise * 0.22 + y * 0.006, 0, 1));
   if (y > 13) color.lerp(highland, THREE.MathUtils.clamp((y - 13) / 35, 0, 0.65));
   color.lerp(cliff, THREE.MathUtils.clamp((slope - 0.16) * 1.8, 0, 0.78));
+  const trail = Math.max(0, 1 - trailDistance(x, z) / 3.2);
+  const earth = new THREE.Color(0x66513a);
+  color.lerp(earth, trail * 0.92);
   terrainColors[i * 3] = color.r;
   terrainColors[i * 3 + 1] = color.g;
   terrainColors[i * 3 + 2] = color.b;
@@ -86,56 +89,104 @@ const worldPromise = RAPIER.init().then(() => {
 });
 
 function seeded(i: number): number { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }
-const treeTrunk = new THREE.CylinderGeometry(0.22, 0.38, 5.2, 7);
+const treeTrunk = new THREE.CylinderGeometry(0.20, 0.43, 5.8, 9);
 const treeMat = new THREE.MeshStandardMaterial({ color: 0x59412c, roughness: 1 });
-const crownGeo = new THREE.IcosahedronGeometry(2.65, 1);
-const crownMats = [0x304b35, 0x3c5a3d, 0x476344].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
+const crownGeo = new THREE.SphereGeometry(2.45, 9, 7);
+const crownMats = [0x263f2d, 0x34543a, 0x405f40, 0x4a6745].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
 const trunkBatch = new THREE.InstancedMesh(treeTrunk, treeMat, 620);
 const crownBatches = crownMats.map(m => new THREE.InstancedMesh(crownGeo, m, 620));
 trunkBatch.castShadow = true; trunkBatch.receiveShadow = true;
-crownBatches.forEach(m => { m.castShadow = true; });
+crownBatches.forEach(m => { m.castShadow = true; m.receiveShadow = true; });
 const dummy = new THREE.Object3D();
+const treePositions: Array<{x:number; z:number}> = [];
 let treeCount = 0;
-for (let i = 0; i < 620; i++) {
-  const x = (seeded(i + 10) - .5) * 245, z = (seeded(i + 900) - .5) * 245;
-  if (Math.hypot(x, z) < 9) continue;
-  const y = terrainHeight(x, z), scale = .7 + seeded(i + 1900) * .8;
-  dummy.position.set(x, y + 2.5 * scale, z); dummy.scale.setScalar(scale); dummy.rotation.y = seeded(i + 2900) * 6.28; dummy.updateMatrix();
+function trailOffset(z: number): number { return Math.sin(z * 0.035) * 8 + Math.sin(z * 0.012) * 5; }
+function trailDistance(x: number, z: number): number { return Math.abs(x - trailOffset(z)); }
+// Rejection sampling creates loose woodland clusters, irregular gaps and a clear trail.
+for (let i = 0; i < 6000 && treeCount < 620; i++) {
+  const x = (seeded(i + 10) - .5) * 246, z = (seeded(i + 900) - .5) * 246;
+  if (Math.hypot(x, z) < 12 || trailDistance(x, z) < 5.2) continue;
+  const patch = (Math.sin(x * .045 + z * .018) + Math.cos(z * .052 - x * .023) + Math.sin((x-z)*.031)) / 3;
+  if (seeded(i + 1200) > 0.62 + patch * 0.22) continue;
+  if (treePositions.some(p => Math.hypot(p.x - x, p.z - z) < 5.4)) continue;
+  const y = terrainHeight(x, z), scale = .72 + seeded(i + 1900) * .78;
+  treePositions.push({x,z});
+  dummy.position.set(x, y + 2.7 * scale, z);
+  dummy.scale.set(scale * (.92 + seeded(i + 2300) * .18), scale, scale * (.92 + seeded(i + 2400) * .18));
+  dummy.rotation.y = seeded(i + 2900) * 6.28; dummy.updateMatrix();
   trunkBatch.setMatrixAt(treeCount, dummy.matrix);
-  dummy.position.set(x, y + 6.2 * scale, z); dummy.scale.set(scale, scale, scale); dummy.rotation.y = seeded(i + 3900) * 6.28; dummy.updateMatrix();
-  crownBatches[Math.floor(seeded(i + 4900) * 3)].setMatrixAt(treeCount, dummy.matrix);
+  const canopyType = Math.floor(seeded(i + 3900) * crownBatches.length);
+  dummy.position.set(x + (seeded(i + 4100)-.5)*.55, y + 6.25 * scale, z + (seeded(i + 4200)-.5)*.55);
+  dummy.scale.set(scale * (1.08 + seeded(i + 4300)*.18), scale * (.82 + seeded(i + 4400)*.24), scale * (1.08 + seeded(i + 4500)*.18));
+  dummy.rotation.set((seeded(i+4600)-.5)*.12, seeded(i + 4900) * 6.28, (seeded(i+4700)-.5)*.12);
+  dummy.updateMatrix();
+  crownBatches[canopyType].setMatrixAt(treeCount, dummy.matrix);
   treeCount++;
 }
 trunkBatch.count = treeCount; scene.add(trunkBatch);
 crownBatches.forEach(m => { m.count = treeCount; scene.add(m); });
 
-// Thousands of low-poly grass blades, batched into one draw call.
-const grassGeo = new THREE.ConeGeometry(0.12, 0.48, 3);
-grassGeo.translate(0, 0.24, 0);
+// Dense but short meadow grass; keep trails and the spawn clearing readable.
+const grassGeo = new THREE.ConeGeometry(0.105, 0.38, 3);
+grassGeo.translate(0, 0.19, 0);
 const grass = new THREE.InstancedMesh(grassGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), 48000);
 grass.receiveShadow = true;
 for (let i = 0; i < 48000; i++) {
   const x = (seeded(i + 6000) - .5) * 245, z = (seeded(i + 16000) - .5) * 245;
   const y = terrainHeight(x, z);
+  const nearTrail = trailDistance(x, z) < 3.4;
+  const nearSpawn = Math.hypot(x, z) < 10;
   dummy.position.set(x, y, z);
-  dummy.rotation.set((seeded(i + 26000) - .5) * .2, seeded(i + 36000) * 6.28, (seeded(i + 46000) - .5) * .2);
-  const s = .55 + seeded(i + 56000) * .55;
-  dummy.scale.set(s, s, s); dummy.updateMatrix(); grass.setMatrixAt(i, dummy.matrix);\n  const bladeColor = new THREE.Color().setHSL(0.20 + seeded(i + 66000) * 0.055, 0.34 + seeded(i + 76000) * 0.24, 0.28 + seeded(i + 86000) * 0.22);\n  grass.setColorAt(i, bladeColor);
+  dummy.rotation.set((seeded(i + 26000) - .5) * .18, seeded(i + 36000) * 6.28, (seeded(i + 46000) - .5) * .18);
+  const s = (nearTrail || nearSpawn ? .015 : .55 + seeded(i + 56000) * .5);
+  dummy.scale.set(s, s, s); dummy.updateMatrix(); grass.setMatrixAt(i, dummy.matrix);
+  const bladeColor = new THREE.Color().setHSL(0.20 + seeded(i + 66000) * 0.055, 0.34 + seeded(i + 76000) * 0.24, 0.28 + seeded(i + 86000) * 0.22);
+  grass.setColorAt(i, bladeColor);
 }
-if (grass.instanceColor) grass.instanceColor.needsUpdate = true;\nscene.add(grass);
+if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
+scene.add(grass);
 
-// A few scattered boulders add scale and landmarks.
+// Boulders gather in believable outcrops, with occasional fallen timber.
 const rockGeo = new THREE.DodecahedronGeometry(1, 1);
-const rockMat = new THREE.MeshStandardMaterial({ color: 0x77796e, roughness: 1 });
-const rocks = new THREE.InstancedMesh(rockGeo, rockMat, 90);
+const rockMats = [0x686d68, 0x77796e, 0x858477].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
+const rockBatches = rockMats.map(m => new THREE.InstancedMesh(rockGeo, m, 90));
+const rockPositions: Array<{x:number;z:number}> = [];
 for (let i = 0; i < 90; i++) {
-  const x = (seeded(i + 71000) - .5) * 220, z = (seeded(i + 81000) - .5) * 220;
-  const s = .5 + seeded(i + 91000) * 1.8;
-  dummy.position.set(x, terrainHeight(x, z) + s * .35, z);
-  dummy.scale.set(s * 1.3, s * .7, s); dummy.rotation.set(seeded(i + 101000), seeded(i + 111000), 0); dummy.updateMatrix();
-  rocks.setMatrixAt(i, dummy.matrix);
+  const group = Math.floor(i / 5);
+  const gx = (seeded(group + 71000) - .5) * 205;
+  const gz = (seeded(group + 81000) - .5) * 205;
+  const x = gx + (seeded(i + 91000) - .5) * 13;
+  const z = gz + (seeded(i + 101000) - .5) * 13;
+  if (trailDistance(x,z) < 5 || Math.hypot(x,z) < 12) continue;
+  const slope = 1 - new THREE.Vector3(0,1,0).dot(new THREE.Vector3(
+    Math.sin((x + z) * .012) * .054 + Math.cos(x * .025) * .068,
+    1,
+    Math.sin(z * .021) * .05
+  ).normalize());
+  const scale = .45 + seeded(i + 111000) * 1.65;
+  dummy.position.set(x, terrainHeight(x, z) + scale * .28, z);
+  dummy.scale.set(scale * (1.1 + seeded(i+121000)*.5), scale * .62, scale * (0.9 + seeded(i+131000)*.4));
+  dummy.rotation.set(seeded(i + 141000)*.35, seeded(i + 151000)*6.28, seeded(i+161000)*.25);
+  dummy.updateMatrix();
+  rockBatches[Math.floor(seeded(i+171000)*rockBatches.length)].setMatrixAt(i, dummy.matrix);
 }
-rocks.castShadow = true; rocks.receiveShadow = true; scene.add(rocks);
+rockBatches.forEach(m => { m.castShadow = true; m.receiveShadow = true; scene.add(m); });
+
+// Fallen trunks sit beside the trail and in small forest-floor clusters.
+const logGeo = new THREE.CylinderGeometry(.22, .30, 4.2, 7);
+logGeo.rotateZ(Math.PI / 2);
+const logMat = new THREE.MeshStandardMaterial({ color: 0x493a2b, roughness: 1 });
+const logs = new THREE.InstancedMesh(logGeo, logMat, 34);
+for (let i = 0; i < 34; i++) {
+  const x = (seeded(i+181000)-.5)*220, z = (seeded(i+191000)-.5)*220;
+  if (trailDistance(x,z) < 4.5 || Math.hypot(x,z) < 12) { dummy.scale.setScalar(.001); dummy.updateMatrix(); logs.setMatrixAt(i,dummy.matrix); continue; }
+  const y = terrainHeight(x,z);
+  dummy.position.set(x, y + .28, z);
+  dummy.scale.setScalar(.65 + seeded(i+201000)*.8);
+  dummy.rotation.set(0, seeded(i+211000)*6.28, (seeded(i+221000)-.5)*.12);
+  dummy.updateMatrix(); logs.setMatrixAt(i,dummy.matrix);
+}
+logs.castShadow = true; logs.receiveShadow = true; scene.add(logs);
 
 const keys = new Set<string>();
 let yaw = 0, pitch = 0, started = false, stamina = 100, verticalVelocity = 0, grounded = false;
