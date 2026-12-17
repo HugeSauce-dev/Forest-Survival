@@ -117,7 +117,7 @@ const pineMaterials = [0x1d382a, 0x254531, 0x2d5035, 0x36583b].map(c =>
   new THREE.MeshStandardMaterial({ color: c, roughness: 1 })
 );
 const trunkBatches = trunkMaterials.map(m => new THREE.InstancedMesh(trunkGeo, m, 620));
-const branchBatches = branchMaterials.map(m => new THREE.InstancedMesh(branchGeo, m, 620 * 11));
+const branchBatches = branchMaterials.map(m => new THREE.InstancedMesh(branchGeo, m, 620 * 36));
 const leafBatches = leafMaterials.map(m => new THREE.InstancedMesh(leafGeo, m, 620 * 9));
 const pineBatches = pineMaterials.map(m => new THREE.InstancedMesh(pineGeo, m, 620 * 6));
 [...trunkBatches, ...branchBatches, ...leafBatches, ...pineBatches].forEach(m => {
