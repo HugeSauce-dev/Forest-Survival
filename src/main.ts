@@ -22,17 +22,33 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.12;
 app.prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xdce9f2, 0x394333, 1.25));
-const sun = new THREE.DirectionalLight(0xffedcf, 2.0);
-sun.position.set(-65, 100, 35);
+// Balanced outdoor lighting: cool sky fill, warm directional sunlight, and soft bounce.
+const skyFill = new THREE.HemisphereLight(0xdcecff, 0x48513a, 0.92);
+scene.add(skyFill);
+const groundBounce = new THREE.AmbientLight(0x9aa58b, 0.22);
+scene.add(groundBounce);
+const sun = new THREE.DirectionalLight(0xffe2b5, 2.65);
+sun.position.set(-58, 92, 42);
 sun.castShadow = true;
-sun.shadow.mapSize.set(isMobile ? 1024 : 1536, isMobile ? 1024 : 1536);
-sun.shadow.camera.left = -100; sun.shadow.camera.right = 100;
-sun.shadow.camera.top = 100; sun.shadow.camera.bottom = -100;
+sun.shadow.mapSize.set(isMobile ? 1536 : 2048, isMobile ? 1536 : 2048);
+sun.shadow.camera.left = -72; sun.shadow.camera.right = 72;
+sun.shadow.camera.top = 72; sun.shadow.camera.bottom = -72;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 230;
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.bias = -0.00018;
+sun.shadow.normalBias = 0.035;
+sun.shadow.radius = isMobile ? 3 : 4;
+sun.shadow.autoUpdate = true;
 scene.add(sun);
+
+// A restrained cool fill light keeps shaded forest surfaces readable without flattening shadows.
+const forestFill = new THREE.DirectionalLight(0xa9c9dc, 0.32);
+forestFill.position.set(48, 32, -55);
+scene.add(forestFill);
 
 // Atmospheric sky dome with physically based Rayleigh/Mie scattering.
 const sky = new Sky();
@@ -517,8 +533,8 @@ const bushCount = isMobile ? 620 : 900;
 const bushClumpsPerPlant = 4;
 const bushBatches = leafMaterials.map(material => {
   const batch = new THREE.InstancedMesh(leafGeo, material, bushCount * bushClumpsPerPlant);
-  batch.castShadow = !isMobile;
-  batch.receiveShadow = false;
+  batch.castShadow = true;
+  batch.receiveShadow = true;
   scene.add(batch);
   return batch;
 });
@@ -685,7 +701,7 @@ for (let i = 0; i < pebbleCount; i++) {
 }
 pebbleBatches.forEach((batch, i) => {
   batch.count = pebbleCounts[i];
-  batch.castShadow = false;
+  batch.castShadow = true;
   batch.receiveShadow = true;
   batch.instanceMatrix.needsUpdate = true;
   scene.add(batch);
@@ -716,7 +732,7 @@ for (let i = 0; i < twigCount; i++) {
 }
 twigBatches.forEach((batch, i) => {
   batch.count = twigCounts[i];
-  batch.castShadow = false;
+  batch.castShadow = true;
   batch.receiveShadow = true;
   batch.instanceMatrix.needsUpdate = true;
   scene.add(batch);
