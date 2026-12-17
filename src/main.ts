@@ -681,6 +681,69 @@ let joystick = { x: 0, y: 0 };
 let jumpQueued = false;
 const clock = new THREE.Clock();
 
+// First-person player arms: exposed forearms and hands, visible at the lower
+// edges of the view. The meshes are parented to the camera, so they follow
+// head look without lag and never need separate world-space physics.
+const firstPersonArms = new THREE.Group();
+firstPersonArms.name = "first-person-arms";
+camera.add(firstPersonArms);
+const skinMaterial = new THREE.MeshStandardMaterial({
+  color: 0xb98260, roughness: 0.88, metalness: 0
+});
+const skinLightMaterial = new THREE.MeshStandardMaterial({
+  color: 0xc99270, roughness: 0.9, metalness: 0
+});
+const armJointGeometry = new THREE.SphereGeometry(0.085, 10, 8);
+const palmGeometry = new THREE.SphereGeometry(1, 12, 10);
+const fingerGeometry = new THREE.CapsuleGeometry(0.018, 0.075, 3, 6);
+const armSegmentGeometry = new THREE.CylinderGeometry(0.073, 0.105, 1, 10, 1);
+const armUp = new THREE.Vector3(0, 1, 0);
+function addArmSegment(from: THREE.Vector3, to: THREE.Vector3, radiusScale = 1) {
+  const direction = new THREE.Vector3().subVectors(to, from);
+  const mesh = new THREE.Mesh(armSegmentGeometry, skinMaterial);
+  mesh.position.copy(from).add(to).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(armUp, direction.clone().normalize());
+  mesh.scale.set(radiusScale, direction.length(), radiusScale);
+  mesh.castShadow = false;
+  mesh.frustumCulled = false;
+  firstPersonArms.add(mesh);
+}
+function addFirstPersonHand(side: number) {
+  const shoulder = new THREE.Vector3(side * 0.49, -0.31, -0.68);
+  const elbow = new THREE.Vector3(side * 0.39, -0.53, -0.77);
+  const wrist = new THREE.Vector3(side * 0.29, -0.72, -0.87);
+  addArmSegment(shoulder, elbow, 1.08);
+  addArmSegment(elbow, wrist, 0.88);
+
+  const elbowJoint = new THREE.Mesh(armJointGeometry, skinMaterial);
+  elbowJoint.position.copy(elbow);
+  elbowJoint.scale.set(0.92, 1.05, 0.92);
+  firstPersonArms.add(elbowJoint);
+
+  const palm = new THREE.Mesh(palmGeometry, skinLightMaterial);
+  palm.position.set(side * 0.265, -0.755, -0.925);
+  palm.scale.set(0.072, 0.092, 0.038);
+  firstPersonArms.add(palm);
+
+  // Slightly curled fingers point down and forward, with a thumb on the inside.
+  for (let finger = 0; finger < 4; finger++) {
+    const spread = (finger - 1.5) * 0.031;
+    const digit = new THREE.Mesh(fingerGeometry, skinLightMaterial);
+    digit.position.set(side * 0.265 + spread, -0.842, -0.935);
+    digit.rotation.x = -0.22;
+    digit.rotation.z = side * (0.04 + finger * 0.025);
+    firstPersonArms.add(digit);
+  }
+  const thumb = new THREE.Mesh(fingerGeometry, skinLightMaterial);
+  thumb.position.set(side * 0.205, -0.785, -0.925);
+  thumb.rotation.z = -side * 0.85;
+  thumb.rotation.x = -0.2;
+  firstPersonArms.add(thumb);
+}
+addFirstPersonHand(-1);
+addFirstPersonHand(1);
+
+
 
 function lockPointer() { if (innerWidth > 700) renderer.domElement.requestPointerLock?.(); }
 startButton.addEventListener("click", async () => {
