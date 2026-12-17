@@ -301,28 +301,38 @@ for (let i = 0; i < 8000 && treeCount < 620; i++) {
 
   for (let b = 0; b < 9; b++) {
     const angle = rotation + b * Math.PI * 2 / 9 + (seeded(i*9+b+42000)-.5)*.3;
-    const start = new THREE.Vector3(x, y + (2.5 + b*.28) * treeScale, z);
+    const start = new THREE.Vector3(x, y + (2.35 + b*.25) * treeScale, z);
     const end = new THREE.Vector3(
-      x + Math.cos(angle) * (1.55 + b*.09) * treeScale,
-      y + (3.5 + b*.27) * treeScale,
-      z + Math.sin(angle) * (1.55 + b*.09) * treeScale
+      x + Math.cos(angle) * (1.7 + b*.11) * treeScale,
+      y + (3.25 + b*.24) * treeScale,
+      z + Math.sin(angle) * (1.7 + b*.11) * treeScale
     );
-    addBranch(Math.floor(seeded(i+b+43000)*branchBatches.length), start, end, .105*treeScale, i+b);
+    addBranch(Math.floor(seeded(i+b+43000)*branchBatches.length), start, end, .115*treeScale, i+b);
   }
-  // Sixteen clusters wrap the crown in several overlapping layers, hiding gaps
-  // between limbs and giving each tree a fuller, rounded canopy.
+  // Low, spreading surface roots reproduce the broad, anchored base in the reference tree.
+  for (let r = 0; r < 5; r++) {
+    const angle = rotation + r * Math.PI * 2 / 5 + (seeded(i+r+43500)-.5)*.24;
+    const rootStart = new THREE.Vector3(x, y + .22*treeScale, z);
+    const rootEnd = new THREE.Vector3(
+      x + Math.cos(angle) * (1.35 + seeded(i+r+43600)*.48) * treeScale,
+      y + .035*treeScale,
+      z + Math.sin(angle) * (1.35 + seeded(i+r+43700)*.48) * treeScale
+    );
+    addBranch(Math.floor(seeded(i+r+43800)*branchBatches.length), rootStart, rootEnd, .16*treeScale, i+r);
+  }
+  // Broad, rounded, overlapping foliage layers follow the reference tree's dense crown.
   for (let c = 0; c < 16; c++) {
     const angle = rotation + c * Math.PI * 2 / 16;
     const ring = c % 3;
-    const radius = (ring === 0 ? .72 : ring === 1 ? 1.42 : 1.95) * treeScale
-      + (seeded(i*11+c+44000)-.5)*.28*treeScale;
-    const height = (4.0 + (c % 4)*.48 + seeded(i*13+c+45000)*.55) * treeScale;
+    const radius = (ring === 0 ? .82 : ring === 1 ? 1.68 : 2.32) * treeScale
+      + (seeded(i*11+c+44000)-.5)*.22*treeScale;
+    const height = (3.65 + (c % 4)*.42 + seeded(i*13+c+45000)*.48) * treeScale;
     const batch = Math.floor(seeded(i+c+46000)*leafBatches.length);
     dummy.position.set(x + Math.cos(angle)*radius, y + height, z + Math.sin(angle)*radius);
-    dummy.rotation.set((seeded(i+c+47000)-.5)*.35, angle, (seeded(i+c+48000)-.5)*.35);
-    dummy.scale.set(treeScale * (1.18 + seeded(i+c+49000)*.42),
-      treeScale * (1.12 + seeded(i+c+50000)*.34),
-      treeScale * (1.18 + seeded(i+c+51000)*.42));
+    dummy.rotation.set((seeded(i+c+47000)-.5)*.42, angle, (seeded(i+c+48000)-.5)*.42);
+    dummy.scale.set(treeScale * (1.28 + seeded(i+c+49000)*.48),
+      treeScale * (1.16 + seeded(i+c+50000)*.38),
+      treeScale * (1.28 + seeded(i+c+51000)*.48));
     dummy.updateMatrix();
     leafBatches[batch].setMatrixAt(leafCounts[batch]++, dummy.matrix);
   }
