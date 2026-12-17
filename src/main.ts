@@ -415,9 +415,59 @@ for (let i = 0; i < (isMobile ? 26000 : 42000); i++) {
 if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
 scene.add(grass);
 
-// Boulders gather in believable outcrops, with occasional fallen timber.
+// Boulders use a shared procedural stone texture: mottled mineral color,
+ // fine grain, darker fractures and shallow surface relief without extra image downloads.
+function makeRockTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512; canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#77766f";
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 5200; i++) {
+    const x = seeded(i + 271000) * 512;
+    const y = seeded(i + 272000) * 512;
+    const r = 1.5 + seeded(i + 273000) * 15;
+    const shade = Math.floor(78 + seeded(i + 274000) * 105);
+    ctx.fillStyle = i % 3 === 0
+      ? `rgba(35,38,37,${.035 + seeded(i + 275000) * .09})`
+      : `rgba(${shade},${shade},${shade - 3},${.035 + seeded(i + 276000) * .10})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * (0.7 + seeded(i + 277000)), r * (0.45 + seeded(i + 278000)), seeded(i + 279000) * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Angular mineral seams and hairline cracks.
+  for (let i = 0; i < 95; i++) {
+    let x = seeded(i + 281000) * 512;
+    let y = seeded(i + 282000) * 512;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    for (let j = 0; j < 4; j++) {
+      x += (seeded(i * 7 + j + 283000) - .5) * 42;
+      y += 8 + seeded(i * 7 + j + 284000) * 34;
+      ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = i % 3 === 0 ? "rgba(32,34,33,.25)" : "rgba(205,202,187,.13)";
+    ctx.lineWidth = .5 + seeded(i + 285000) * 1.5;
+    ctx.stroke();
+  }
+  for (let i = 0; i < 22000; i++) {
+    const x = seeded(i + 286000) * 512, y = seeded(i + 287000) * 512;
+    const a = .025 + seeded(i + 288000) * .075;
+    ctx.fillStyle = i % 2 ? `rgba(24,27,27,${a})` : `rgba(225,220,203,${a})`;
+    ctx.fillRect(x, y, 1 + seeded(i + 289000) * 2, 1 + seeded(i + 290000) * 2);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(1.4, 1.4);
+  texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return texture;
+}
+const rockTexture = makeRockTexture();
 const rockGeo = new THREE.DodecahedronGeometry(1, 1);
-const rockMats = [0x686d68, 0x77796e, 0x858477].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
+const rockMats = [0xaaa99f, 0x96988f, 0xb2ad9f].map(c => new THREE.MeshStandardMaterial({
+  color: c, map: rockTexture, bumpMap: rockTexture, bumpScale: .075,
+  roughness: 1, metalness: 0
+}));
 const rockBatches = rockMats.map(m => new THREE.InstancedMesh(rockGeo, m, 90));
 const rockPositions: Array<{x:number;z:number}> = [];
 for (let i = 0; i < 90; i++) {
