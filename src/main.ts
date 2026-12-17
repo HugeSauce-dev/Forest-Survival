@@ -33,8 +33,8 @@ sun.shadow.camera.left = -100; sun.shadow.camera.right = 100;
 sun.shadow.camera.top = 100; sun.shadow.camera.bottom = -100;
 scene.add(sun);
 
-const terrainSize = 260;
-const segments = 150;
+const terrainSize = 100;
+const segments = 100;
 const heights: number[][] = [];
 function terrainHeight(x: number, z: number): number {
   const broad = Math.sin(x * 0.025) * 2.7 + Math.cos(z * 0.021) * 2.4;
@@ -280,8 +280,8 @@ function addBranch(batchIndex: number, from: THREE.Vector3, to: THREE.Vector3, t
 
 // Natural density pockets, clearings and the existing winding footpath.
 for (let i = 0; i < 8000 && treeCount < 620; i++) {
-  const x = (seeded(i + 10) - .5) * 246;
-  const z = (seeded(i + 900) - .5) * 246;
+  const x = (seeded(i + 10) - .5) * 96;
+  const z = (seeded(i + 900) - .5) * 96;
   if (Math.hypot(x, z) < 12 || trailDistance(x, z) < 5.2) continue;
   const patch = (Math.sin(x * .045 + z * .018) + Math.cos(z * .052 - x * .023) + Math.sin((x-z)*.031)) / 3;
   if (seeded(i + 1200) > .62 + patch * .22) continue;
@@ -407,7 +407,7 @@ grassGeo.translate(0, 0.19, 0);
 const grass = new THREE.InstancedMesh(grassGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), isMobile ? 26000 : 42000);
 grass.receiveShadow = true;
 for (let i = 0; i < (isMobile ? 26000 : 42000); i++) {
-  const x = (seeded(i + 6000) - .5) * 245, z = (seeded(i + 16000) - .5) * 245;
+  const x = (seeded(i + 6000) - .5) * 96, z = (seeded(i + 16000) - .5) * 96;
   const y = terrainHeight(x, z);
   const nearTrail = trailDistance(x, z) < 3.4;
   const nearSpawn = Math.hypot(x, z) < 10;
@@ -428,8 +428,8 @@ const rockBatches = rockMats.map(m => new THREE.InstancedMesh(rockGeo, m, 90));
 const rockPositions: Array<{x:number;z:number}> = [];
 for (let i = 0; i < 90; i++) {
   const group = Math.floor(i / 5);
-  const gx = (seeded(group + 71000) - .5) * 205;
-  const gz = (seeded(group + 81000) - .5) * 205;
+  const gx = (seeded(group + 71000) - .5) * 92;
+  const gz = (seeded(group + 81000) - .5) * 92;
   const x = gx + (seeded(i + 91000) - .5) * 13;
   const z = gz + (seeded(i + 101000) - .5) * 13;
   if (trailDistance(x,z) < 5 || Math.hypot(x,z) < 12) continue;
@@ -453,7 +453,7 @@ logGeo.rotateZ(Math.PI / 2);
 const logMat = new THREE.MeshStandardMaterial({ color: 0x493a2b, roughness: 1 });
 const logs = new THREE.InstancedMesh(logGeo, logMat, 34);
 for (let i = 0; i < 34; i++) {
-  const x = (seeded(i+181000)-.5)*220, z = (seeded(i+191000)-.5)*220;
+  const x = (seeded(i+181000)-.5)*92, z = (seeded(i+191000)-.5)*92;
   if (trailDistance(x,z) < 4.5 || Math.hypot(x,z) < 12) { dummy.scale.setScalar(.001); dummy.updateMatrix(); logs.setMatrixAt(i,dummy.matrix); continue; }
   const y = terrainHeight(x,z);
   dummy.position.set(x, y + .28, z);
