@@ -612,6 +612,67 @@ for (let i = 0; i < 34; i++) {
 }
 logs.castShadow = true; logs.receiveShadow = true; scene.add(logs);
 
+/* Small woodland debris: pebble-sized stones and fallen twigs scattered
+   across the forest floor. Instancing keeps draw calls low on mobile. */
+const pebbleGeo = new THREE.DodecahedronGeometry(1, 1);
+const pebbleMaterials = [0x85847b, 0xaaa596, 0x696d68].map(color =>
+  new THREE.MeshStandardMaterial({ color, map: rockTexture, bumpMap: rockTexture, bumpScale: .07, roughness: 1 })
+);
+const pebbleCount = isMobile ? 520 : 850;
+const pebbleBatches = pebbleMaterials.map(material => new THREE.InstancedMesh(pebbleGeo, material, pebbleCount));
+const pebbleCounts = pebbleBatches.map(() => 0);
+for (let i = 0; i < pebbleCount; i++) {
+  const x = (seeded(i + 301000) - .5) * 98;
+  const z = (seeded(i + 302000) - .5) * 98;
+  if (Math.hypot(x, z) < 5.5) continue;
+  const size = .045 + seeded(i + 303000) * .14;
+  dummy.position.set(x, terrainHeight(x, z) + size * .38, z);
+  dummy.rotation.set(seeded(i + 304000) * .8, seeded(i + 305000) * Math.PI * 2, seeded(i + 306000) * .8);
+  dummy.scale.set(size * (1.0 + seeded(i + 307000) * .65), size * (.55 + seeded(i + 308000) * .35), size * (.8 + seeded(i + 309000) * .55));
+  dummy.updateMatrix();
+  const batch = Math.floor(seeded(i + 310000) * pebbleBatches.length);
+  pebbleBatches[batch].setMatrixAt(pebbleCounts[batch]++, dummy.matrix);
+}
+pebbleBatches.forEach((batch, i) => {
+  batch.count = pebbleCounts[i];
+  batch.castShadow = false;
+  batch.receiveShadow = true;
+  batch.instanceMatrix.needsUpdate = true;
+  scene.add(batch);
+});
+
+// Thin, naturally varied fallen sticks with bark grain and irregular angles.
+const twigGeo = new THREE.CylinderGeometry(.018, .032, 1, 6, 1);
+const twigMaterials = [
+  new THREE.MeshStandardMaterial({ color: 0x60452f, map: barkTexture, bumpMap: barkTexture, bumpScale: .045, roughness: 1 }),
+  new THREE.MeshStandardMaterial({ color: 0x806044, map: barkTexture, bumpMap: barkTexture, bumpScale: .04, roughness: 1 })
+];
+const twigCount = isMobile ? 300 : 520;
+const twigBatches = twigMaterials.map(material => new THREE.InstancedMesh(twigGeo, material, twigCount));
+const twigCounts = twigBatches.map(() => 0);
+for (let i = 0; i < twigCount; i++) {
+  const x = (seeded(i + 311000) - .5) * 98;
+  const z = (seeded(i + 312000) - .5) * 98;
+  if (Math.hypot(x, z) < 5.5) continue;
+  const length = .38 + seeded(i + 313000) * .95;
+  const angle = seeded(i + 314000) * Math.PI * 2;
+  const tilt = (seeded(i + 315000) - .5) * .16;
+  dummy.position.set(x, terrainHeight(x, z) + .035, z);
+  dummy.rotation.set(Math.PI / 2 + tilt, angle, (seeded(i + 316000) - .5) * .12);
+  dummy.scale.set(1, length, 1);
+  dummy.updateMatrix();
+  const batch = Math.floor(seeded(i + 317000) * twigBatches.length);
+  twigBatches[batch].setMatrixAt(twigCounts[batch]++, dummy.matrix);
+}
+twigBatches.forEach((batch, i) => {
+  batch.count = twigCounts[i];
+  batch.castShadow = false;
+  batch.receiveShadow = true;
+  batch.instanceMatrix.needsUpdate = true;
+  scene.add(batch);
+});
+
+
 const keys = new Set<string>();
 let yaw = 0, pitch = 0, started = false, stamina = 100, verticalVelocity = 0, grounded = false;
 let playerBody: InstanceType<typeof RAPIER.RigidBody> | null = null;
