@@ -73,7 +73,74 @@ for (let i = 0; i < pos.count; i++) {
   terrainColors[i * 3 + 2] = color.b;
 }
 terrainGeo.setAttribute("color", new THREE.BufferAttribute(terrainColors, 3));
-const terrain = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+
+// Fine forest-floor albedo and relief. The texture is generated locally so it
+// adds no network requests or external assets and remains inexpensive to render.
+function makeGroundTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512; canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#d7d5bd";
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Soft patches of damp soil, moss and pale dry grass.
+  for (let i = 0; i < 1900; i++) {
+    const x = seeded(i + 301000) * 512;
+    const y = seeded(i + 302000) * 512;
+    const radius = 2 + seeded(i + 303000) * 17;
+    const shade = i % 4 === 0 ? "67,67,48" : i % 3 === 0 ? "112,119,75" : "151,137,99";
+    ctx.fillStyle = `rgba(${shade},${.025 + seeded(i + 304000) * .075})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, radius * (1.2 + seeded(i + 305000)), radius * (.45 + seeded(i + 306000)), seeded(i + 307000) * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Short individual grass blades and tiny plant fragments.
+  for (let i = 0; i < 12500; i++) {
+    const x = seeded(i + 308000) * 512;
+    const y = seeded(i + 309000) * 512;
+    const length = 2 + seeded(i + 310000) * 9;
+    ctx.strokeStyle = i % 3 === 0 ? "rgba(55,83,39,.22)" : "rgba(105,119,61,.20)";
+    ctx.lineWidth = .45 + seeded(i + 311000) * .8;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + (seeded(i + 312000) - .5) * 4, y - length * .5, x + (seeded(i + 313000) - .5) * 7, y - length);
+    ctx.stroke();
+  }
+
+  // Fine grit, tiny stones and leaf litter provide close-up surface detail.
+  for (let i = 0; i < 18000; i++) {
+    const x = seeded(i + 314000) * 512;
+    const y = seeded(i + 315000) * 512;
+    const size = .35 + seeded(i + 316000) * 1.8;
+    const tone = i % 2 ? "54,57,48" : "225,211,171";
+    ctx.fillStyle = `rgba(${tone},${.06 + seeded(i + 317000) * .15})`;
+    ctx.fillRect(x, y, size * 1.5, size);
+  }
+  for (let i = 0; i < 150; i++) {
+    const x = seeded(i + 318000) * 512, y = seeded(i + 319000) * 512;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(seeded(i + 320000) * Math.PI);
+    ctx.fillStyle = i % 2 ? "rgba(105,83,49,.16)" : "rgba(125,133,77,.17)";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 1.5 + seeded(i + 321000) * 3, .7 + seeded(i + 322000) * 1.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(18, 18);
+  texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return texture;
+}
+const groundTexture = makeGroundTexture();
+const terrain = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({
+  vertexColors: true, map: groundTexture, bumpMap: groundTexture,
+  bumpScale: .055, roughness: 1, metalness: 0
+}));
 terrain.receiveShadow = true;
 scene.add(terrain);
 
