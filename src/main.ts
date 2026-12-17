@@ -129,7 +129,7 @@ function makeBarkTexture(): THREE.CanvasTexture {
 }
 const barkTexture = makeBarkTexture();
 const trunkMaterials = [0x493727, 0x59412c, 0x674a31, 0x51402f].map(c =>
-  new THREE.MeshStandardMaterial({ color: c, map: barkTexture, roughness: 1, bumpMap: barkTexture, bumpScale: .11 })
+  new THREE.MeshStandardMaterial({ color: c, map: barkTexture, roughness: 1, bumpMap: barkTexture, bumpScale: .19 })
 );
 const branchGeo = new THREE.CylinderGeometry(.025, .145, 1, 7, 1);
 const branchMaterials = [0x493727, 0x5c432e].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
@@ -222,8 +222,8 @@ const leafGeo = makeLeafClusterGeometry();
 const leafTexture = makeLeafTexture();
 const leafMaterials = [0x91a66b, 0x78975a, 0x9ba96d, 0x668b50, 0xa1ad76].map(c =>
   new THREE.MeshStandardMaterial({
-    color: c, map: leafTexture, roughness: .92, metalness: 0,
-    side: THREE.DoubleSide
+    color: c, map: leafTexture, bumpMap: leafTexture, bumpScale: .035,
+    roughness: .96, metalness: 0, side: THREE.DoubleSide
   })
 );
 const pineGeo = new THREE.ConeGeometry(1.75, 3.5, 9, 2);
@@ -352,7 +352,26 @@ oakLoader.load("/models/oak-tree.glb", (gltf) => {
   const sourceMeshes: THREE.Mesh[] = [];
   model.traverse((object) => {
     const mesh = object as THREE.Mesh;
-    if (mesh.isMesh && mesh.geometry && mesh.material) sourceMeshes.push(mesh);
+    if (mesh.isMesh && mesh.geometry && mesh.material) {
+      // Add subtle relief to GLB bark and foliage materials without replacing
+      // the model's original color textures or material appearance.
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of materials) {
+        const name = (material.name || "").toLowerCase();
+        if (/bark|wood|trunk|branch/.test(name)) {
+          const physical = material as THREE.MeshStandardMaterial;
+          physical.bumpMap = barkTexture;
+          physical.bumpScale = .16;
+          physical.needsUpdate = true;
+        } else if (/leaf|leaves|foliage|canopy/.test(name)) {
+          const physical = material as THREE.MeshStandardMaterial;
+          physical.bumpMap = leafTexture;
+          physical.bumpScale = .025;
+          physical.needsUpdate = true;
+        }
+      }
+      sourceMeshes.push(mesh);
+    }
   });
   if (!sourceMeshes.length) {
     console.error("oak-tree.glb contains no renderable meshes.");
@@ -463,9 +482,20 @@ function makeRockTexture(): THREE.CanvasTexture {
   return texture;
 }
 const rockTexture = makeRockTexture();
-const rockGeo = new THREE.DodecahedronGeometry(1, 1);
+const rockGeo = new THREE.DodecahedronGeometry(1, 2);
+// Break the perfectly uniform surface with broad, deterministic stone facets.
+// This gives each boulder real silhouette depth in addition to its texture relief.
+const rockVertices = rockGeo.attributes.position as THREE.BufferAttribute;
+for (let i = 0; i < rockVertices.count; i++) {
+  const x = rockVertices.getX(i), y = rockVertices.getY(i), z = rockVertices.getZ(i);
+  const n = Math.sin(x * 17.3 + y * 9.1 + z * 13.7) * .035
+    + Math.sin(x * 6.7 - y * 11.9 + z * 8.3) * .025;
+  const scale = 1 + n;
+  rockVertices.setXYZ(i, x * scale, y * scale, z * scale);
+}
+rockGeo.computeVertexNormals();
 const rockMats = [0xaaa99f, 0x96988f, 0xb2ad9f].map(c => new THREE.MeshStandardMaterial({
-  color: c, map: rockTexture, bumpMap: rockTexture, bumpScale: .075,
+  color: c, map: rockTexture, bumpMap: rockTexture, bumpScale: .16,
   roughness: 1, metalness: 0
 }));
 const rockBatches = rockMats.map(m => new THREE.InstancedMesh(rockGeo, m, 90));
