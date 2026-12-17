@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { Sky } from "three/examples/jsm/objects/Sky.js";
 import RAPIER from "@dimforge/rapier3d-compat";
 import "./style.css";
 
@@ -10,9 +11,9 @@ const healthLabel = document.querySelector<HTMLElement>("#health")!;
 const staminaLabel = document.querySelector<HTMLElement>("#stamina")!;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xa9c3ce);
-scene.fog = new THREE.FogExp2(0xa9c3ce, 0.0065);
-const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 450);
+scene.background = new THREE.Color(0x91b7cc);
+scene.fog = new THREE.FogExp2(0x91b7cc, 0.0032);
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1200);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || innerWidth < 800;
 renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.25 : 1.5));
@@ -32,6 +33,55 @@ sun.shadow.mapSize.set(isMobile ? 1024 : 1536, isMobile ? 1024 : 1536);
 sun.shadow.camera.left = -100; sun.shadow.camera.right = 100;
 sun.shadow.camera.top = 100; sun.shadow.camera.bottom = -100;
 scene.add(sun);
+
+// Atmospheric sky dome with physically based Rayleigh/Mie scattering.
+const sky = new Sky();
+sky.name = "procedural-atmosphere";
+sky.scale.setScalar(1000);
+sky.material.uniforms["turbidity"].value = 7.2;
+sky.material.uniforms["rayleigh"].value = 2.1;
+sky.material.uniforms["mieCoefficient"].value = 0.0045;
+sky.material.uniforms["mieDirectionalG"].value = 0.82;
+const sunDirection = sun.position.clone().normalize();
+sky.material.uniforms["sunPosition"].value.copy(sunDirection);
+scene.add(sky);
+
+// Soft procedural cloud sprites: a single generated texture is shared by all clouds.
+const cloudCanvas = document.createElement("canvas");
+cloudCanvas.width = 256;
+cloudCanvas.height = 128;
+const cloudContext = cloudCanvas.getContext("2d")!;
+cloudContext.clearRect(0, 0, 256, 128);
+const cloudPuffs = [
+  [62, 75, 42], [91, 55, 39], [124, 66, 48], [158, 74, 38],
+  [185, 82, 28], [105, 87, 35], [143, 91, 36], [42, 87, 23]
+];
+for (const [x, y, radius] of cloudPuffs) {
+  const gradient = cloudContext.createRadialGradient(x, y, radius * 0.12, x, y, radius);
+  gradient.addColorStop(0, "rgba(255,255,255,0.62)");
+  gradient.addColorStop(0.55, "rgba(255,255,255,0.34)");
+  gradient.addColorStop(1, "rgba(255,255,255,0)");
+  cloudContext.fillStyle = gradient;
+  cloudContext.beginPath();
+  cloudContext.arc(x, y, radius, 0, Math.PI * 2);
+  cloudContext.fill();
+}
+const cloudTexture = new THREE.CanvasTexture(cloudCanvas);
+cloudTexture.colorSpace = THREE.SRGBColorSpace;
+const cloudMaterial = new THREE.SpriteMaterial({
+  map: cloudTexture, color: 0xffffff, transparent: true,
+  opacity: 0.48, depthWrite: false, fog: true
+});
+const cloudCount = isMobile ? 10 : 18;
+for (let i = 0; i < cloudCount; i++) {
+  const cloud = new THREE.Sprite(cloudMaterial);
+  const angle = i * 2.39996;
+  const radius = 115 + (i % 4) * 55;
+  cloud.position.set(Math.cos(angle) * radius, 48 + (i % 5) * 13, Math.sin(angle) * radius);
+  cloud.scale.set(52 + (i % 3) * 22, 24 + (i % 4) * 7, 1);
+  cloud.renderOrder = -1;
+  scene.add(cloud);
+}
 
 const terrainSize = 100;
 const segments = 128;
