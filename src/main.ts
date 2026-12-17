@@ -233,7 +233,7 @@ const pineMaterials = [0x1d382a, 0x254531, 0x2d5035, 0x36583b].map(c =>
 );
 const trunkBatches = trunkMaterials.map(m => new THREE.InstancedMesh(trunkGeo, m, 620));
 const branchBatches = branchMaterials.map(m => new THREE.InstancedMesh(branchGeo, m, 620 * 36));
-const leafBatches = leafMaterials.map(m => new THREE.InstancedMesh(leafGeo, m, 620 * 9));
+const leafBatches = leafMaterials.map(m => new THREE.InstancedMesh(leafGeo, m, 620 * 16));
 const pineBatches = pineMaterials.map(m => new THREE.InstancedMesh(pineGeo, m, 620 * 6));
 const oakTexture = new THREE.TextureLoader().load("/oak-tree.webp");
 oakTexture.colorSpace = THREE.SRGBColorSpace;
@@ -290,32 +290,39 @@ for (let i = 0; i < 8000 && treeCount < 620; i++) {
   const rotation = seeded(i + 2300) * Math.PI * 2;
   treePositions.push({x,z});
 
-  // Fully 3D tree: textured tapered trunk, branching limbs and layered leaf clusters.
+  // Shorter, broader oak silhouette with a dense, overlapping crown.
+  const treeScale = scale * .78;
   const trunkIndex = Math.floor(seeded(i + 41000) * trunkBatches.length);
-  dummy.position.set(x, y + 4.3 * scale, z);
+  dummy.position.set(x, y + 3.35 * treeScale, z);
   dummy.rotation.set(0, rotation, 0);
-  dummy.scale.set(scale, scale, scale);
+  dummy.scale.set(treeScale, treeScale, treeScale);
   dummy.updateMatrix();
   trunkBatches[trunkIndex].setMatrixAt(trunkCounts[trunkIndex]++, dummy.matrix);
 
-  for (let b = 0; b < 7; b++) {
-    const angle = rotation + b * Math.PI * 2 / 7 + (seeded(i*9+b+42000)-.5)*.3;
-    const start = new THREE.Vector3(x, y + (3.0 + b*.48) * scale, z);
+  for (let b = 0; b < 9; b++) {
+    const angle = rotation + b * Math.PI * 2 / 9 + (seeded(i*9+b+42000)-.5)*.3;
+    const start = new THREE.Vector3(x, y + (2.5 + b*.28) * treeScale, z);
     const end = new THREE.Vector3(
-      x + Math.cos(angle) * (1.2 + b*.12) * scale,
-      y + (4.2 + b*.42) * scale,
-      z + Math.sin(angle) * (1.2 + b*.12) * scale
+      x + Math.cos(angle) * (1.55 + b*.09) * treeScale,
+      y + (3.5 + b*.27) * treeScale,
+      z + Math.sin(angle) * (1.55 + b*.09) * treeScale
     );
-    addBranch(Math.floor(seeded(i+b+43000)*branchBatches.length), start, end, .10*scale, i+b);
+    addBranch(Math.floor(seeded(i+b+43000)*branchBatches.length), start, end, .105*treeScale, i+b);
   }
-  for (let c = 0; c < 9; c++) {
-    const angle = rotation + c * Math.PI * 2 / 9;
-    const radius = (1.15 + seeded(i*11+c+44000)*.65) * scale;
-    const height = (5.2 + seeded(i*13+c+45000)*2.1) * scale;
+  // Sixteen clusters wrap the crown in several overlapping layers, hiding gaps
+  // between limbs and giving each tree a fuller, rounded canopy.
+  for (let c = 0; c < 16; c++) {
+    const angle = rotation + c * Math.PI * 2 / 16;
+    const ring = c % 3;
+    const radius = (ring === 0 ? .72 : ring === 1 ? 1.42 : 1.95) * treeScale
+      + (seeded(i*11+c+44000)-.5)*.28*treeScale;
+    const height = (4.0 + (c % 4)*.48 + seeded(i*13+c+45000)*.55) * treeScale;
     const batch = Math.floor(seeded(i+c+46000)*leafBatches.length);
     dummy.position.set(x + Math.cos(angle)*radius, y + height, z + Math.sin(angle)*radius);
     dummy.rotation.set((seeded(i+c+47000)-.5)*.35, angle, (seeded(i+c+48000)-.5)*.35);
-    dummy.scale.setScalar(scale * (1.0 + seeded(i+c+49000)*.32));
+    dummy.scale.set(treeScale * (1.18 + seeded(i+c+49000)*.42),
+      treeScale * (1.12 + seeded(i+c+50000)*.34),
+      treeScale * (1.18 + seeded(i+c+51000)*.42));
     dummy.updateMatrix();
     leafBatches[batch].setMatrixAt(leafCounts[batch]++, dummy.matrix);
   }
