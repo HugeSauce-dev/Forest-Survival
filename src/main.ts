@@ -136,8 +136,10 @@ const branchGeo = new THREE.CylinderGeometry(.025, .145, 1, 7, 1);
 const branchMaterials = [0x493727, 0x5c432e].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
 // A small rosette of individually shaped leaves replaces the old solid blob.
 // Each leaflet is a gently cupped, pointed blade with a raised central rib.
+// Individual leaf blades with pointed silhouettes and UVs for a detailed vein texture.
 function makeLeafClusterGeometry(): THREE.BufferGeometry {
   const vertices: number[] = [];
+  const uvs: number[] = [];
   const addLeaf = (direction: THREE.Vector3, length: number, width: number, twist: number) => {
     const axis = direction.clone().normalize();
     const side = new THREE.Vector3().crossVectors(axis, new THREE.Vector3(0, 0, 1));
@@ -152,12 +154,12 @@ function makeLeafClusterGeometry(): THREE.BufferGeometry {
     const rib = shoulder.clone().addScaledVector(up, width * .16);
     const leftBase = base.clone().addScaledVector(side, width * .18);
     const rightBase = base.clone().addScaledVector(side, -width * .18);
-    const faces = [
-      leftBase, left, rib, leftBase, rib, base,
-      rib, right, rightBase, rib, rightBase, base,
-      left, tip, rib, tip, right, rib
-    ];
-    for (const p of faces) vertices.push(p.x, p.y, p.z);
+    const faces = [leftBase, left, rib, leftBase, rib, base, rib, right, rightBase, rib, rightBase, base, left, tip, rib, tip, right, rib];
+    const tex = [[.5,0],[0,.48],[.5,.52],[.5,0],[.5,.52],[.5,0],[.5,.52],[1,.48],[.5,0],[.5,.52],[.5,0],[.5,0],[0,.48],[.5,1],[.5,.52],[.5,1],[1,.48],[.5,.52]];
+    for (let i = 0; i < faces.length; i++) {
+      const p = faces[i]; vertices.push(p.x, p.y, p.z);
+      uvs.push(tex[i][0], tex[i][1]);
+    }
   };
   for (let i = 0; i < 9; i++) {
     const angle = i * Math.PI * 2 / 9;
@@ -167,12 +169,63 @@ function makeLeafClusterGeometry(): THREE.BufferGeometry {
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   geometry.computeVertexNormals();
   return geometry;
 }
+// A hand-built botanical texture: waxy leaf surface, central midrib, fine side veins,
+// softly serrated edges and small pigment variation. Shared across instanced foliage.
+function makeLeafTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256; canvas.height = 256;
+  const ctx = canvas.getContext("2d")!;
+  ctx.clearRect(0, 0, 256, 256);
+  const gradient = ctx.createLinearGradient(0, 18, 0, 238);
+  gradient.addColorStop(0, "#527b43");
+  gradient.addColorStop(.42, "#3d6939");
+  gradient.addColorStop(1, "#244b2e");
+  ctx.beginPath();
+  ctx.moveTo(128, 8);
+  ctx.bezierCurveTo(112, 35, 45, 72, 35, 137);
+  ctx.lineTo(48, 132); ctx.lineTo(42, 151); ctx.lineTo(61, 145);
+  ctx.lineTo(59, 165); ctx.lineTo(78, 157); ctx.lineTo(82, 180);
+  ctx.lineTo(99, 171); ctx.lineTo(112, 202); ctx.lineTo(128, 246);
+  ctx.lineTo(144, 202); ctx.lineTo(157, 171); ctx.lineTo(174, 180);
+  ctx.lineTo(178, 157); ctx.lineTo(197, 165); ctx.lineTo(195, 145);
+  ctx.lineTo(214, 151); ctx.lineTo(208, 132); ctx.lineTo(221, 137);
+  ctx.bezierCurveTo(211, 72, 144, 35, 128, 8);
+  ctx.closePath();
+  ctx.fillStyle = gradient; ctx.fill();
+  ctx.save(); ctx.clip();
+  // Subtle mottling and tiny highlights give the leaf a non-plastic surface.
+  for (let i = 0; i < 1600; i++) {
+    const x = 38 + seeded(i+51000)*180, y = 20 + seeded(i+52000)*220;
+    ctx.fillStyle = i%2 ? "rgba(12,38,20,.10)" : "rgba(194,211,130,.09)";
+    ctx.beginPath(); ctx.arc(x,y,.3+seeded(i+53000)*1.3,0,Math.PI*2); ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(207,218,151,.72)"; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.moveTo(128,239); ctx.quadraticCurveTo(124,125,128,13); ctx.stroke();
+  ctx.strokeStyle = "rgba(190,211,143,.38)"; ctx.lineWidth = 1.05;
+  for (let i = 0; i < 8; i++) {
+    const y = 54 + i*20;
+    const spread = 12 + i*5.5;
+    ctx.beginPath(); ctx.moveTo(128,y+15); ctx.quadraticCurveTo(128-spread*.55,y+4,128-spread,y-5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(128,y+15); ctx.quadraticCurveTo(128+spread*.55,y+4,128+spread,y-5); ctx.stroke();
+  }
+  ctx.restore();
+  ctx.strokeStyle = "rgba(19,49,27,.65)"; ctx.lineWidth = 2; ctx.stroke();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return texture;
+}
 const leafGeo = makeLeafClusterGeometry();
-const leafMaterials = [0x203b29, 0x2b4930, 0x35583a, 0x426342, 0x4a6843].map(c =>
-  new THREE.MeshStandardMaterial({ color: c, roughness: 1 })
+const leafTexture = makeLeafTexture();
+const leafMaterials = [0x91a66b, 0x78975a, 0x9ba96d, 0x668b50, 0xa1ad76].map(c =>
+  new THREE.MeshStandardMaterial({
+    color: c, map: leafTexture, roughness: .92, metalness: 0,
+    side: THREE.DoubleSide
+  })
 );
 const pineGeo = new THREE.ConeGeometry(1.75, 3.5, 9, 2);
 const pineMaterials = [0x1d382a, 0x254531, 0x2d5035, 0x36583b].map(c =>
