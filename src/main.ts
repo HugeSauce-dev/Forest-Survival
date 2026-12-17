@@ -103,8 +103,34 @@ for (let i = 0; i < trunkPosition.count; i++) {
   trunkPosition.setZ(i, trunkPosition.getZ(i) + Math.cos(y * .27 + angle) * .035 * (y + 4.3) / 8.6);
 }
 trunkGeo.computeVertexNormals();
+// Procedural high-frequency bark texture: vertical grain, fissures and subtle color variation.
+function makeBarkTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256; canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#60452f"; ctx.fillRect(0, 0, 256, 512);
+  for (let i = 0; i < 2400; i++) {
+    const x = seeded(i + 31000) * 256, y = seeded(i + 32000) * 512;
+    const h = 8 + seeded(i + 33000) * 95;
+    ctx.strokeStyle = i % 4 === 0 ? "rgba(28,19,12,.32)" : "rgba(190,145,94,.13)";
+    ctx.lineWidth = .4 + seeded(i + 34000) * 2.2;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x-3, y+h*.3, x+4, y+h*.7, x+(seeded(i+35000)-.5)*5, y+h); ctx.stroke();
+  }
+  for (let i = 0; i < 18000; i++) {
+    const x = seeded(i + 36000) * 256, y = seeded(i + 37000) * 512;
+    ctx.fillStyle = i % 2 ? "rgba(20,15,10,.10)" : "rgba(218,174,119,.08)";
+    ctx.fillRect(x, y, 1 + seeded(i+38000)*2, 1 + seeded(i+39000)*3);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1.5, 1.2);
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return tex;
+}
+const barkTexture = makeBarkTexture();
 const trunkMaterials = [0x493727, 0x59412c, 0x674a31, 0x51402f].map(c =>
-  new THREE.MeshStandardMaterial({ color: c, roughness: 1 })
+  new THREE.MeshStandardMaterial({ color: c, map: barkTexture, roughness: 1, bumpMap: barkTexture, bumpScale: .11 })
 );
 const branchGeo = new THREE.CylinderGeometry(.025, .145, 1, 7, 1);
 const branchMaterials = [0x493727, 0x5c432e].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
@@ -211,20 +237,41 @@ for (let i = 0; i < 8000 && treeCount < 620; i++) {
   const rotation = seeded(i + 2300) * Math.PI * 2;
   treePositions.push({x,z});
 
-  // Every tree uses the same generated oak asset; no procedural pine,
-  // trunk, branch or leaf meshes are placed alongside it.
-  const spriteScale = scale * 7.2;
-  for (let face = 0; face < 2; face++) {
-    dummy.position.set(x, y + spriteScale * .91, z);
-    dummy.scale.set(spriteScale, spriteScale, 1);
-    dummy.rotation.set(0, rotation + face * Math.PI * .5, 0);
+  // Fully 3D tree: textured tapered trunk, branching limbs and layered leaf clusters.
+  const trunkIndex = Math.floor(seeded(i + 41000) * trunkBatches.length);
+  dummy.position.set(x, y + 4.3 * scale, z);
+  dummy.rotation.set(0, rotation, 0);
+  dummy.scale.set(scale, scale, scale);
+  dummy.updateMatrix();
+  trunkBatches[trunkIndex].setMatrixAt(trunkCounts[trunkIndex]++, dummy.matrix);
+
+  for (let b = 0; b < 7; b++) {
+    const angle = rotation + b * Math.PI * 2 / 7 + (seeded(i*9+b+42000)-.5)*.3;
+    const start = new THREE.Vector3(x, y + (3.0 + b*.48) * scale, z);
+    const end = new THREE.Vector3(
+      x + Math.cos(angle) * (1.2 + b*.12) * scale,
+      y + (4.2 + b*.42) * scale,
+      z + Math.sin(angle) * (1.2 + b*.12) * scale
+    );
+    addBranch(Math.floor(seeded(i+b+43000)*branchBatches.length), start, end, .10*scale, i+b);
+  }
+  for (let c = 0; c < 9; c++) {
+    const angle = rotation + c * Math.PI * 2 / 9;
+    const radius = (1.15 + seeded(i*11+c+44000)*.65) * scale;
+    const height = (5.2 + seeded(i*13+c+45000)*2.1) * scale;
+    const batch = Math.floor(seeded(i+c+46000)*leafBatches.length);
+    dummy.position.set(x + Math.cos(angle)*radius, y + height, z + Math.sin(angle)*radius);
+    dummy.rotation.set((seeded(i+c+47000)-.5)*.35, angle, (seeded(i+c+48000)-.5)*.35);
+    dummy.scale.setScalar(scale * (1.0 + seeded(i+c+49000)*.32));
     dummy.updateMatrix();
-    oakTreeBatch.setMatrixAt(oakTreeCount++, dummy.matrix);
+    leafBatches[batch].setMatrixAt(leafCounts[batch]++, dummy.matrix);
   }
   treeCount++;
 }
-oakTreeBatch.count = oakTreeCount;
-scene.add(oakTreeBatch);
+// Add only populated instances to keep draw calls low on mobile.
+trunkBatches.forEach((m, i) => { m.count = trunkCounts[i]; if (m.count) scene.add(m); });
+branchBatches.forEach((m, i) => { m.count = branchCounts[i]; if (m.count) scene.add(m); });
+leafBatches.forEach((m, i) => { m.count = leafCounts[i]; if (m.count) scene.add(m); });
 
 // Dense but short meadow grass; keep trails and the spawn clearing readable.
 const grassGeo = new THREE.ConeGeometry(0.105, 0.38, 3);
