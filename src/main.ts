@@ -188,8 +188,10 @@ function animate() {
     const speed = sprint ? 8.2 : 5.2;
     stamina = THREE.MathUtils.clamp(stamina + (sprint && (forward || side) ? -24 : 15) * dt, 0, 100);
     staminaLabel.textContent = Math.round(stamina).toString();
-    const vx = (Math.sin(yaw) * forward + Math.cos(yaw) * side) * speed;
-    const vz = (-Math.cos(yaw) * forward + Math.sin(yaw) * side) * speed;
+    // Move along the camera's horizontal forward/right axes.
+    // Looking left/right therefore changes the direction of forward movement.
+    const vx = (-Math.sin(yaw) * forward + Math.cos(yaw) * side) * speed;
+    const vz = (-Math.cos(yaw) * forward - Math.sin(yaw) * side) * speed;
     const current = playerBody.linvel();
     playerBody.setLinvel({ x: vx, y: current.y, z: vz }, true);
     if (jumpQueued && grounded) { playerBody.applyImpulse({ x: 0, y: 7.2, z: 0 }, true); grounded = false; }
