@@ -208,68 +208,21 @@ for (let i = 0; i < 8000 && treeCount < 620; i++) {
 
   const y = terrainHeight(x, z);
   const scale = .76 + seeded(i + 1900) * .82;
-  const isPine = seeded(i + 2000) < .43;
-  const leanX = (seeded(i + 2100) - .5) * .12;
-  const leanZ = (seeded(i + 2200) - .5) * .12;
   const rotation = seeded(i + 2300) * Math.PI * 2;
   treePositions.push({x,z});
 
-  // Bark trunk: deep root flare, tapered upper stem and small natural lean.
-  const trunkMat = Math.floor(seeded(i + 2400) * trunkBatches.length);
-  dummy.position.set(x, y + 4.3 * scale, z);
-  dummy.scale.set(scale, scale, scale);
-  dummy.rotation.set(leanX, rotation, leanZ);
-  dummy.updateMatrix();
-  trunkBatches[trunkMat].setMatrixAt(trunkCounts[trunkMat]++, dummy.matrix);
-
-  // Four visible buttress roots flare into the soil around the trunk base.
-  for (let r = 0; r < 4; r++) {
-    const angle = rotation + r * Math.PI / 2 + (seeded(i*7+r+2500)-.5)*.35;
-    startPoint.set(x, y + .12*scale, z);
-    endPoint.set(x + Math.cos(angle)*(.85+seeded(i+r+2600)*.35)*scale,
-      y + .42*scale, z + Math.sin(angle)*(.85+seeded(i+r+2700)*.35)*scale);
-    addBranch(trunkMat % branchBatches.length, startPoint, endPoint, .72*scale, i+r);
-  }
-
-  if (isPine) {
-    // Conifers have a tall leader, short upper limbs and long lower whorls.
-    for (let tier = 0; tier < 6; tier++) {
-      const level = 2.1 + tier * .88;
-      const width = (1.85 - tier * .22) * scale * .7;
-      const coneMat = Math.floor(seeded(i*9+tier+2800) * pineBatches.length);
-      dummy.position.set(x + leanX*level, y + (level + .72)*scale, z + leanZ*level);
-      dummy.scale.set(width, (1.0 + seeded(i+tier+2900)*.18)*scale * .7, width);
-      dummy.rotation.set(leanZ*.2, rotation + seeded(i+tier+3000)*.2, -leanX*.2);
-      dummy.updateMatrix();
-      pineBatches[coneMat].setMatrixAt(pineCounts[coneMat]++, dummy.matrix);
-      for (let limb = 0; limb < 5; limb++) {
-        const angle = rotation + limb * Math.PI * 2/5 + tier * .47;
-        const length = (1.05 + seeded(i*13+tier*5+limb+3100)*.55) * scale * (1-tier*.075);
-        startPoint.set(x + leanX*level, y + level*scale, z + leanZ*level);
-        endPoint.set(startPoint.x + Math.cos(angle)*length,
-          startPoint.y + (.18 + seeded(i+limb+tier+3200)*.22)*scale,
-          startPoint.z + Math.sin(angle)*length);
-        addBranch(Math.floor(seeded(i+tier+limb+3300)*branchBatches.length), startPoint, endPoint, (.42-tier*.035)*scale, i+tier+limb);
-      }
-    }
-  } else {
-    // High-detail oak asset: two crossed alpha-cutout planes provide a full
-    // leafy silhouette from every viewing direction at a low GPU cost.
-    const spriteScale = scale * 7.2;
-    for (let face = 0; face < 2; face++) {
-      dummy.position.set(x, y + spriteScale * .91, z);
-      dummy.scale.set(spriteScale, spriteScale, 1);
-      dummy.rotation.set(0, rotation + face * Math.PI * .5, 0);
-      dummy.updateMatrix();
-      oakTreeBatch.setMatrixAt(oakTreeCount++, dummy.matrix);
-    }
+  // Every tree uses the same generated oak asset; no procedural pine,
+  // trunk, branch or leaf meshes are placed alongside it.
+  const spriteScale = scale * 7.2;
+  for (let face = 0; face < 2; face++) {
+    dummy.position.set(x, y + spriteScale * .91, z);
+    dummy.scale.set(spriteScale, spriteScale, 1);
+    dummy.rotation.set(0, rotation + face * Math.PI * .5, 0);
+    dummy.updateMatrix();
+    oakTreeBatch.setMatrixAt(oakTreeCount++, dummy.matrix);
   }
   treeCount++;
 }
-trunkBatches.forEach((m,i) => { m.count = trunkCounts[i]; scene.add(m); });
-branchBatches.forEach((m,i) => { m.count = branchCounts[i]; scene.add(m); });
-leafBatches.forEach((m,i) => { m.count = leafCounts[i]; scene.add(m); });
-pineBatches.forEach((m,i) => { m.count = pineCounts[i]; scene.add(m); });
 oakTreeBatch.count = oakTreeCount;
 scene.add(oakTreeBatch);
 
