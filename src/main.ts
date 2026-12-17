@@ -90,8 +90,8 @@ trunkBatch.count = treeCount; scene.add(trunkBatch);
 crownBatches.forEach(m => { m.count = treeCount; scene.add(m); });
 
 // Thousands of low-poly grass blades, batched into one draw call.
-const grassGeo = new THREE.ConeGeometry(0.14, 0.95, 3);
-grassGeo.translate(0, 0.36, 0);
+const grassGeo = new THREE.ConeGeometry(0.12, 0.48, 3);
+grassGeo.translate(0, 0.24, 0);
 const grass = new THREE.InstancedMesh(grassGeo, new THREE.MeshStandardMaterial({ color: 0x9bbd65, roughness: 1 }), 48000);
 grass.receiveShadow = true;
 for (let i = 0; i < 48000; i++) {
@@ -99,7 +99,7 @@ for (let i = 0; i < 48000; i++) {
   const y = terrainHeight(x, z);
   dummy.position.set(x, y, z);
   dummy.rotation.set((seeded(i + 26000) - .5) * .2, seeded(i + 36000) * 6.28, (seeded(i + 46000) - .5) * .2);
-  const s = .65 + seeded(i + 56000) * .9;
+  const s = .55 + seeded(i + 56000) * .55;
   dummy.scale.set(s, s, s); dummy.updateMatrix(); grass.setMatrixAt(i, dummy.matrix);
 }
 scene.add(grass);
@@ -194,8 +194,17 @@ function animate() {
     const p = playerBody.translation();
     grounded = p.y <= terrainHeight(p.x, p.z) + 1.25 && playerBody.linvel().y <= .5;
     if (p.y < -20) playerBody.setTranslation({ x: 0, y: terrainHeight(0, 0) + 3, z: 0 }, true);
-    camera.position.set(p.x, p.y + .48, p.z);
-    camera.rotation.order = "YXZ"; camera.rotation.set(pitch, yaw, 0);
+    playerVisual.position.set(p.x, p.y - 0.95, p.z);
+    playerVisual.rotation.y = yaw;
+    const target = new THREE.Vector3(p.x, p.y + 0.45, p.z);
+    const distance = 5.4;
+    const horizontal = Math.cos(pitch) * distance;
+    camera.position.set(
+      p.x - Math.sin(yaw) * horizontal,
+      p.y + 1.6 + Math.sin(pitch) * distance,
+      p.z + Math.cos(yaw) * horizontal
+    );
+    camera.lookAt(target);
     healthLabel.textContent = "100";
   }
   renderer.render(scene, camera);
