@@ -186,10 +186,10 @@ for (let i = 0; i < 8000 && treeCount < 620; i++) {
     // Conifers have a tall leader, short upper limbs and long lower whorls.
     for (let tier = 0; tier < 6; tier++) {
       const level = 2.1 + tier * .88;
-      const width = (1.85 - tier * .22) * scale;
+      const width = (1.85 - tier * .22) * scale * .7;
       const coneMat = Math.floor(seeded(i*9+tier+2800) * pineBatches.length);
       dummy.position.set(x + leanX*level, y + (level + .72)*scale, z + leanZ*level);
-      dummy.scale.set(width, (1.0 + seeded(i+tier+2900)*.18)*scale, width);
+      dummy.scale.set(width, (1.0 + seeded(i+tier+2900)*.18)*scale * .7, width);
       dummy.rotation.set(leanZ*.2, rotation + seeded(i+tier+3000)*.2, -leanX*.2);
       dummy.updateMatrix();
       pineBatches[coneMat].setMatrixAt(pineCounts[coneMat]++, dummy.matrix);
@@ -223,7 +223,7 @@ for (let i = 0; i < 8000 && treeCount < 620; i++) {
         dummy.position.set(endPoint.x + Math.cos(angle+c*2.4)*spread,
           endPoint.y + (.1 + seeded(i+c+4100)*.7)*scale,
           endPoint.z + Math.sin(angle+c*2.4)*spread);
-        const size = (1.0 + seeded(i*11+limb+c+4200)*.65) * scale;
+        const size = (1.0 + seeded(i*11+limb+c+4200)*.65) * scale * .7;
         dummy.scale.set(size*1.12, size*(.78+seeded(i+c+4300)*.42), size);
         dummy.rotation.set((seeded(i+c+4400)-.5)*.5, seeded(i+c+4500)*6.28, (seeded(i+c+4600)-.5)*.5);
         dummy.updateMatrix();
@@ -233,7 +233,7 @@ for (let i = 0; i < 8000 && treeCount < 620; i++) {
     // Upper crown masses soften the silhouette and fill gaps between limbs.
     for (let c = 0; c < 2; c++) {
       const leafMat = Math.floor(seeded(i+c+4700)*leafBatches.length);
-      const size = (1.35 + seeded(i+c+4800)*.55) * scale;
+      const size = (1.35 + seeded(i+c+4800)*.55) * scale * .7;
       dummy.position.set(x + (seeded(i+c+4900)-.5)*1.2*scale,
         y + (7.0 + c*.8)*scale,
         z + (seeded(i+c+5000)-.5)*1.2*scale);
