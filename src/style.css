@@ -7,7 +7,9 @@
 .hotbar-slot{width:58px;height:58px}
 .hotbar-slot.selected{border:2px solid #c6d99a;box-shadow:0 0 0 1px #c6d99a55,0 0 18px #b5c78b44;background:#394832dd}
 .slot-number{position:absolute;top:4px;left:6px;font:700 10px 'Barlow Condensed',sans-serif;color:#d3d9c3a8}
-.slot-icon{font:700 25px 'Barlow Condensed',sans-serif;color:#d5dfb4;text-shadow:0 2px 5px #000}
+.slot-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font-family:system-ui,'Apple Color Emoji','Segoe UI Emoji',sans-serif;font-size:23px;line-height:1;color:#f4f0df;text-shadow:0 2px 5px #000;filter:drop-shadow(0 2px 2px #0008)}
+.inventory-slot .slot-icon{width:42px;height:42px;font-size:27px;background:radial-gradient(circle at 35% 25%,#ffffff1c,#17241d66 72%)}
+.hotbar-slot.selected .slot-icon{filter:drop-shadow(0 0 5px #d9e9b5)}
 .slot-count{position:absolute;right:5px;bottom:3px;font-size:11px;font-weight:700;color:#fff}
 #inventory-toggle{position:fixed;z-index:4;right:18px;bottom:27px;padding:10px 14px;border:1px solid #d9dfc477;border-radius:4px;background:#14231ddd;color:#e8edda;font:700 12px 'Barlow Condensed',sans-serif;letter-spacing:1px;pointer-events:auto}
 #inventory-toggle.active{background:#b5c78b;color:#152018}
