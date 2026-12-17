@@ -447,8 +447,29 @@ for (let i = 0; i < 8000 && treeCount < 620; i++) {
   }
   treeCount++;
 }
-// Load the uploaded oak GLB and render the whole forest with instancing.
-// The older procedural tree batches are intentionally no longer added to the scene.
+// Procedural trees are a fallback if the uploaded GLB is missing or invalid.
+let proceduralTreesAdded = false;
+function activateProceduralTrees() {
+  if (proceduralTreesAdded) return;
+  proceduralTreesAdded = true;
+  const groups = [
+    [trunkBatches, trunkCounts],
+    [branchBatches, branchCounts],
+    [leafBatches, leafCounts],
+    [pineBatches, pineCounts]
+  ] as const;
+  for (const [batches, counts] of groups) {
+    batches.forEach((batch, index) => {
+      batch.count = counts[index];
+      batch.instanceMatrix.needsUpdate = true;
+      batch.computeBoundingSphere();
+      if (batch.count > 0) scene.add(batch);
+    });
+  }
+  console.warn("Using procedural forest fallback.");
+}
+
+// The uploaded oak GLB remains the preferred forest model.
 const oakLoader = new GLTFLoader();
 oakLoader.load("/models/oak-tree.glb", (gltf) => {
   const model = gltf.scene;
@@ -457,7 +478,8 @@ oakLoader.load("/models/oak-tree.glb", (gltf) => {
   const size = bounds.getSize(new THREE.Vector3());
   const center = bounds.getCenter(new THREE.Vector3());
   if (!Number.isFinite(size.y) || size.y <= 0) {
-    console.error("oak-tree.glb has invalid dimensions.");
+    console.error("oak-tree.glb has invalid dimensions; using procedural trees.");
+    activateProceduralTrees();
     return;
   }
   const baseScale = 7.6 / size.y;
@@ -486,7 +508,8 @@ oakLoader.load("/models/oak-tree.glb", (gltf) => {
     }
   });
   if (!sourceMeshes.length) {
-    console.error("oak-tree.glb contains no renderable meshes.");
+    console.error("oak-tree.glb contains no renderable meshes; using procedural trees.");
+    activateProceduralTrees();
     return;
   }
   const batches = sourceMeshes.map((source) => {
@@ -524,7 +547,8 @@ oakLoader.load("/models/oak-tree.glb", (gltf) => {
   batches.forEach((batch) => { batch.instanceMatrix.needsUpdate = true; });
   console.info(`Loaded uploaded oak tree model across ${treePositions.length} forest trees.`);
 }, undefined, (error) => {
-  console.error("Could not load /models/oak-tree.glb:", error);
+  console.error("Could not load /models/oak-tree.glb; using procedural trees:", error);
+  activateProceduralTrees();
 });
 
 // Low woodland shrubs replace the meadow grass. Each bush is built from
