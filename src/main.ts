@@ -89,98 +89,166 @@ const worldPromise = RAPIER.init().then(() => {
 });
 
 function seeded(i: number): number { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }
-// Layered mixed-forest trees: tapered trunks, visible limbs and irregular foliage clusters.
-// Instancing keeps the richer silhouettes efficient on mobile GPUs.
-const treeTrunk = new THREE.CylinderGeometry(0.20, 0.48, 7.4, 10, 3);
-const trunkPos = treeTrunk.attributes.position as THREE.BufferAttribute;
-for (let i = 0; i < trunkPos.count; i++) {
-  const y = trunkPos.getY(i);
-  const bend = Math.sin(y * 0.42) * 0.055;
-  trunkPos.setX(i, trunkPos.getX(i) + bend);
+
+// Full mixed woodland tree system: individual tapered trunks, exposed roots,
+// branching limbs, layered broadleaf crowns and tiered conifer silhouettes.
+// Every part is instanced so the forest remains practical on Android.
+const trunkGeo = new THREE.CylinderGeometry(.13, .54, 8.6, 11, 6);
+const trunkPosition = trunkGeo.attributes.position as THREE.BufferAttribute;
+for (let i = 0; i < trunkPosition.count; i++) {
+  const y = trunkPosition.getY(i);
+  const angle = Math.atan2(trunkPosition.getZ(i), trunkPosition.getX(i));
+  const bend = Math.sin(y * .31 + angle) * .045 * (y + 4.3) / 8.6;
+  trunkPosition.setX(i, trunkPosition.getX(i) + bend);
+  trunkPosition.setZ(i, trunkPosition.getZ(i) + Math.cos(y * .27 + angle) * .035 * (y + 4.3) / 8.6);
 }
-treeTrunk.computeVertexNormals();
-const treeMat = new THREE.MeshStandardMaterial({ color: 0x59412c, roughness: 1 });
-const branchGeo = new THREE.CylinderGeometry(0.055, 0.16, 1, 7, 1);
-const branchMat = new THREE.MeshStandardMaterial({ color: 0x62462e, roughness: 1 });
-const crownGeo = new THREE.SphereGeometry(1, 9, 7);
-const crownMats = [0x263f2d, 0x34543a, 0x405f40, 0x4a6745].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
-const trunkBatch = new THREE.InstancedMesh(treeTrunk, treeMat, 620);
-const branchBatch = new THREE.InstancedMesh(branchGeo, branchMat, 620 * 4);
-const crownBatches = crownMats.map(m => new THREE.InstancedMesh(crownGeo, m, 620 * 5));
-trunkBatch.castShadow = true; trunkBatch.receiveShadow = true;
-branchBatch.castShadow = true; branchBatch.receiveShadow = true;
-crownBatches.forEach(m => { m.castShadow = true; m.receiveShadow = true; });
+trunkGeo.computeVertexNormals();
+const trunkMaterials = [0x493727, 0x59412c, 0x674a31, 0x51402f].map(c =>
+  new THREE.MeshStandardMaterial({ color: c, roughness: 1 })
+);
+const branchGeo = new THREE.CylinderGeometry(.025, .145, 1, 7, 1);
+const branchMaterials = [0x493727, 0x5c432e].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
+const leafGeo = new THREE.IcosahedronGeometry(1, 2);
+const leafMaterials = [0x203b29, 0x2b4930, 0x35583a, 0x426342, 0x4a6843].map(c =>
+  new THREE.MeshStandardMaterial({ color: c, roughness: 1 })
+);
+const pineGeo = new THREE.ConeGeometry(1.75, 3.5, 9, 2);
+const pineMaterials = [0x1d382a, 0x254531, 0x2d5035, 0x36583b].map(c =>
+  new THREE.MeshStandardMaterial({ color: c, roughness: 1 })
+);
+const trunkBatches = trunkMaterials.map(m => new THREE.InstancedMesh(trunkGeo, m, 620));
+const branchBatches = branchMaterials.map(m => new THREE.InstancedMesh(branchGeo, m, 620 * 11));
+const leafBatches = leafMaterials.map(m => new THREE.InstancedMesh(leafGeo, m, 620 * 9));
+const pineBatches = pineMaterials.map(m => new THREE.InstancedMesh(pineGeo, m, 620 * 6));
+[...trunkBatches, ...branchBatches, ...leafBatches, ...pineBatches].forEach(m => {
+  m.castShadow = true; m.receiveShadow = true;
+});
 const dummy = new THREE.Object3D();
+const upAxis = new THREE.Vector3(0, 1, 0);
 const branchDirection = new THREE.Vector3();
-const branchStart = new THREE.Vector3();
-const branchEnd = new THREE.Vector3();
+const startPoint = new THREE.Vector3();
+const endPoint = new THREE.Vector3();
 const treePositions: Array<{x:number; z:number}> = [];
+const trunkCounts = trunkBatches.map(() => 0);
+const branchCounts = branchBatches.map(() => 0);
+const leafCounts = leafBatches.map(() => 0);
+const pineCounts = pineBatches.map(() => 0);
 let treeCount = 0;
-let branchCount = 0;
-const crownCounts = crownBatches.map(() => 0);
+let branchNumber = 0;
 function trailOffset(z: number): number { return Math.sin(z * 0.035) * 8 + Math.sin(z * 0.012) * 5; }
 function trailDistance(x: number, z: number): number { return Math.abs(x - trailOffset(z)); }
-// Rejection sampling creates loose woodland clusters, irregular gaps and a clear trail.
-for (let i = 0; i < 6000 && treeCount < 620; i++) {
-  const x = (seeded(i + 10) - .5) * 246, z = (seeded(i + 900) - .5) * 246;
+
+function addBranch(batchIndex: number, from: THREE.Vector3, to: THREE.Vector3, thickness: number, salt: number) {
+  branchDirection.subVectors(to, from);
+  dummy.position.copy(from).add(to).multiplyScalar(.5);
+  dummy.quaternion.setFromUnitVectors(upAxis, branchDirection.clone().normalize());
+  dummy.scale.set(thickness, branchDirection.length(), thickness);
+  dummy.updateMatrix();
+  branchBatches[batchIndex].setMatrixAt(branchCounts[batchIndex]++, dummy.matrix);
+  branchNumber++;
+}
+
+// Natural density pockets, clearings and the existing winding footpath.
+for (let i = 0; i < 8000 && treeCount < 620; i++) {
+  const x = (seeded(i + 10) - .5) * 246;
+  const z = (seeded(i + 900) - .5) * 246;
   if (Math.hypot(x, z) < 12 || trailDistance(x, z) < 5.2) continue;
   const patch = (Math.sin(x * .045 + z * .018) + Math.cos(z * .052 - x * .023) + Math.sin((x-z)*.031)) / 3;
-  if (seeded(i + 1200) > 0.62 + patch * 0.22) continue;
+  if (seeded(i + 1200) > .62 + patch * .22) continue;
   if (treePositions.some(p => Math.hypot(p.x - x, p.z - z) < 5.4)) continue;
-  const y = terrainHeight(x, z), scale = .78 + seeded(i + 1900) * .72;
+
+  const y = terrainHeight(x, z);
+  const scale = .76 + seeded(i + 1900) * .82;
+  const isPine = seeded(i + 2000) < .43;
+  const leanX = (seeded(i + 2100) - .5) * .12;
+  const leanZ = (seeded(i + 2200) - .5) * .12;
+  const rotation = seeded(i + 2300) * Math.PI * 2;
   treePositions.push({x,z});
 
-  // A slightly leaning, tapered trunk with a subtle individual silhouette.
-  dummy.position.set(x, y + 3.7 * scale, z);
-  dummy.scale.set(scale * (.92 + seeded(i+2300)*.16), scale, scale * (.92 + seeded(i+2400)*.16));
-  dummy.rotation.set((seeded(i+2500)-.5)*.035, seeded(i + 2900) * 6.28, (seeded(i+2600)-.5)*.035);
+  // Bark trunk: deep root flare, tapered upper stem and small natural lean.
+  const trunkMat = Math.floor(seeded(i + 2400) * trunkBatches.length);
+  dummy.position.set(x, y + 4.3 * scale, z);
+  dummy.scale.set(scale, scale, scale);
+  dummy.rotation.set(leanX, rotation, leanZ);
   dummy.updateMatrix();
-  trunkBatch.setMatrixAt(treeCount, dummy.matrix);
+  trunkBatches[trunkMat].setMatrixAt(trunkCounts[trunkMat]++, dummy.matrix);
 
-  // Four upward-sweeping limbs emerge at different heights around the trunk.
-  for (let j = 0; j < 4; j++) {
-    const angle = seeded(i * 7 + j + 3000) * Math.PI * 2;
-    const level = 2.6 + j * .82 + seeded(i*5+j+3100)*.35;
-    const len = (1.15 + seeded(i*9+j+3200)*.9) * scale;
-    branchStart.set(x, y + level * scale, z);
-    branchEnd.set(
-      x + Math.cos(angle) * len,
-      y + (level + .75 + seeded(i*3+j+3300)*.35) * scale,
-      z + Math.sin(angle) * len
-    );
-    branchDirection.subVectors(branchEnd, branchStart);
-    dummy.position.copy(branchStart).add(branchEnd).multiplyScalar(.5);
-    dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), branchDirection.clone().normalize());
-    dummy.scale.set(1, branchDirection.length(), 1);
-    dummy.updateMatrix();
-    branchBatch.setMatrixAt(branchCount++, dummy.matrix);
+  // Four visible buttress roots flare into the soil around the trunk base.
+  for (let r = 0; r < 4; r++) {
+    const angle = rotation + r * Math.PI / 2 + (seeded(i*7+r+2500)-.5)*.35;
+    startPoint.set(x, y + .12*scale, z);
+    endPoint.set(x + Math.cos(angle)*(.85+seeded(i+r+2600)*.35)*scale,
+      y + .42*scale, z + Math.sin(angle)*(.85+seeded(i+r+2700)*.35)*scale);
+    addBranch(trunkMat % branchBatches.length, startPoint, endPoint, .72*scale, i+r);
   }
 
-  // Several overlapping, differently sized leaf masses create a natural crown,
-  // rather than the single repeated ball silhouette.
-  const crownParts = 5;
-  for (let j = 0; j < crownParts; j++) {
-    const angle = seeded(i * 11 + j + 4100) * Math.PI * 2;
-    const ring = j === 0 ? .18 : .72 + seeded(i*13+j+4200)*.62;
-    const crownY = j === 0 ? 8.0 : 6.7 + seeded(i*17+j+4300)*2.25;
-    const radius = (j === 0 ? 1.55 : 1.05 + seeded(i*19+j+4400)*.7) * scale;
-    const batchIndex = Math.floor(seeded(i * 23 + j + 4500) * crownBatches.length);
-    dummy.position.set(
-      x + Math.cos(angle) * ring * scale,
-      y + crownY * scale,
-      z + Math.sin(angle) * ring * scale
-    );
-    dummy.scale.set(radius * (1.0 + seeded(i+j+4600)*.22), radius * (.82 + seeded(i+j+4700)*.35), radius * (1.0 + seeded(i+j+4800)*.22));
-    dummy.rotation.set((seeded(i+j+4900)-.5)*.22, angle, (seeded(i+j+5000)-.5)*.22);
-    dummy.updateMatrix();
-    crownBatches[batchIndex].setMatrixAt(crownCounts[batchIndex]++, dummy.matrix);
+  if (isPine) {
+    // Conifers have a tall leader, short upper limbs and long lower whorls.
+    for (let tier = 0; tier < 6; tier++) {
+      const level = 2.1 + tier * .88;
+      const width = (1.85 - tier * .22) * scale;
+      const coneMat = Math.floor(seeded(i*9+tier+2800) * pineBatches.length);
+      dummy.position.set(x + leanX*level, y + (level + .72)*scale, z + leanZ*level);
+      dummy.scale.set(width, (1.0 + seeded(i+tier+2900)*.18)*scale, width);
+      dummy.rotation.set(leanZ*.2, rotation + seeded(i+tier+3000)*.2, -leanX*.2);
+      dummy.updateMatrix();
+      pineBatches[coneMat].setMatrixAt(pineCounts[coneMat]++, dummy.matrix);
+      for (let limb = 0; limb < 5; limb++) {
+        const angle = rotation + limb * Math.PI * 2/5 + tier * .47;
+        const length = (1.05 + seeded(i*13+tier*5+limb+3100)*.55) * scale * (1-tier*.075);
+        startPoint.set(x + leanX*level, y + level*scale, z + leanZ*level);
+        endPoint.set(startPoint.x + Math.cos(angle)*length,
+          startPoint.y + (.18 + seeded(i+limb+tier+3200)*.22)*scale,
+          startPoint.z + Math.sin(angle)*length);
+        addBranch(Math.floor(seeded(i+tier+limb+3300)*branchBatches.length), startPoint, endPoint, (.42-tier*.035)*scale, i+tier+limb);
+      }
+    }
+  } else {
+    // Broadleaf trees use a spreading scaffold of limbs and an uneven crown.
+    for (let limb = 0; limb < 7; limb++) {
+      const angle = rotation + limb * Math.PI * 2/7 + (seeded(i+limb+3400)-.5)*.38;
+      const level = (2.7 + seeded(i*3+limb+3500)*2.2) * scale;
+      const length = (1.5 + seeded(i*5+limb+3600)*1.5) * scale;
+      startPoint.set(x + leanX*level*.5, y + level, z + leanZ*level*.5);
+      endPoint.set(startPoint.x + Math.cos(angle)*length,
+        startPoint.y + (.65 + seeded(i+limb+3700)*.75)*scale,
+        startPoint.z + Math.sin(angle)*length);
+      addBranch(Math.floor(seeded(i+limb+3800)*branchBatches.length), startPoint, endPoint, (.65 + seeded(i+limb+3900)*.25)*scale, i+limb);
+
+      // Leaf clusters follow the branch ends, with irregular size and spacing.
+      const clusterCount = 2;
+      for (let c = 0; c < clusterCount; c++) {
+        const leafMat = Math.floor(seeded(i*17+limb*3+c+4000)*leafBatches.length);
+        const spread = (c === 0 ? .25 : .85) * scale;
+        dummy.position.set(endPoint.x + Math.cos(angle+c*2.4)*spread,
+          endPoint.y + (.1 + seeded(i+c+4100)*.7)*scale,
+          endPoint.z + Math.sin(angle+c*2.4)*spread);
+        const size = (1.0 + seeded(i*11+limb+c+4200)*.65) * scale;
+        dummy.scale.set(size*1.12, size*(.78+seeded(i+c+4300)*.42), size);
+        dummy.rotation.set((seeded(i+c+4400)-.5)*.5, seeded(i+c+4500)*6.28, (seeded(i+c+4600)-.5)*.5);
+        dummy.updateMatrix();
+        leafBatches[leafMat].setMatrixAt(leafCounts[leafMat]++, dummy.matrix);
+      }
+    }
+    // Upper crown masses soften the silhouette and fill gaps between limbs.
+    for (let c = 0; c < 2; c++) {
+      const leafMat = Math.floor(seeded(i+c+4700)*leafBatches.length);
+      const size = (1.35 + seeded(i+c+4800)*.55) * scale;
+      dummy.position.set(x + (seeded(i+c+4900)-.5)*1.2*scale,
+        y + (7.0 + c*.8)*scale,
+        z + (seeded(i+c+5000)-.5)*1.2*scale);
+      dummy.scale.set(size, size*.9, size);
+      dummy.rotation.set(0, rotation + c, 0);
+      dummy.updateMatrix();
+      leafBatches[leafMat].setMatrixAt(leafCounts[leafMat]++, dummy.matrix);
+    }
   }
   treeCount++;
 }
-trunkBatch.count = treeCount;
-branchBatch.count = branchCount;
-scene.add(trunkBatch, branchBatch);
-crownBatches.forEach((m, i) => { m.count = crownCounts[i]; scene.add(m); });
+trunkBatches.forEach((m,i) => { m.count = trunkCounts[i]; scene.add(m); });
+branchBatches.forEach((m,i) => { m.count = branchCounts[i]; scene.add(m); });
+leafBatches.forEach((m,i) => { m.count = leafCounts[i]; scene.add(m); });
+pineBatches.forEach((m,i) => { m.count = pineCounts[i]; scene.add(m); });
 
 // Dense but short meadow grass; keep trails and the spawn clearing readable.
 const grassGeo = new THREE.ConeGeometry(0.105, 0.38, 3);
