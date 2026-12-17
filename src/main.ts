@@ -156,6 +156,19 @@ const trunkBatches = trunkMaterials.map(m => new THREE.InstancedMesh(trunkGeo, m
 const branchBatches = branchMaterials.map(m => new THREE.InstancedMesh(branchGeo, m, 620 * 36));
 const leafBatches = leafMaterials.map(m => new THREE.InstancedMesh(leafGeo, m, 620 * 9));
 const pineBatches = pineMaterials.map(m => new THREE.InstancedMesh(pineGeo, m, 620 * 6));
+const oakTexture = new THREE.TextureLoader().load("/oak-tree.webp");
+oakTexture.colorSpace = THREE.SRGBColorSpace;
+oakTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+const oakMaterial = new THREE.MeshStandardMaterial({
+  map: oakTexture, transparent: true, alphaTest: 0.16,
+  side: THREE.DoubleSide, roughness: 1, depthWrite: true
+});
+const oakPlane = new THREE.PlaneGeometry(1, 1);
+oakPlane.translate(0, 0.5, 0);
+const oakTreeBatch = new THREE.InstancedMesh(oakPlane, oakMaterial, 1240);
+oakTreeBatch.castShadow = true;
+oakTreeBatch.receiveShadow = true;
+let oakTreeCount = 0;
 [...trunkBatches, ...branchBatches, ...leafBatches, ...pineBatches].forEach(m => {
   m.castShadow = true; m.receiveShadow = true;
 });
@@ -240,43 +253,15 @@ for (let i = 0; i < 8000 && treeCount < 620; i++) {
       }
     }
   } else {
-    // Broadleaf trees use a spreading scaffold of limbs and an uneven crown.
-    for (let limb = 0; limb < 7; limb++) {
-      const angle = rotation + limb * Math.PI * 2/7 + (seeded(i+limb+3400)-.5)*.38;
-      const level = (2.7 + seeded(i*3+limb+3500)*2.2) * scale;
-      const length = (1.5 + seeded(i*5+limb+3600)*1.5) * scale;
-      startPoint.set(x + leanX*level*.5, y + level, z + leanZ*level*.5);
-      endPoint.set(startPoint.x + Math.cos(angle)*length,
-        startPoint.y + (.65 + seeded(i+limb+3700)*.75)*scale,
-        startPoint.z + Math.sin(angle)*length);
-      addBranch(Math.floor(seeded(i+limb+3800)*branchBatches.length), startPoint, endPoint, (.65 + seeded(i+limb+3900)*.25)*scale, i+limb);
-
-      // Leaf clusters follow the branch ends, with irregular size and spacing.
-      const clusterCount = 2;
-      for (let c = 0; c < clusterCount; c++) {
-        const leafMat = Math.floor(seeded(i*17+limb*3+c+4000)*leafBatches.length);
-        const spread = (c === 0 ? .25 : .85) * scale;
-        dummy.position.set(endPoint.x + Math.cos(angle+c*2.4)*spread,
-          endPoint.y + (.1 + seeded(i+c+4100)*.7)*scale,
-          endPoint.z + Math.sin(angle+c*2.4)*spread);
-        const size = (1.0 + seeded(i*11+limb+c+4200)*.65) * scale * .7;
-        dummy.scale.set(size*1.12, size*(.78+seeded(i+c+4300)*.42), size);
-        dummy.rotation.set((seeded(i+c+4400)-.5)*.5, seeded(i+c+4500)*6.28, (seeded(i+c+4600)-.5)*.5);
-        dummy.updateMatrix();
-        leafBatches[leafMat].setMatrixAt(leafCounts[leafMat]++, dummy.matrix);
-      }
-    }
-    // Upper crown masses soften the silhouette and fill gaps between limbs.
-    for (let c = 0; c < 2; c++) {
-      const leafMat = Math.floor(seeded(i+c+4700)*leafBatches.length);
-      const size = (1.35 + seeded(i+c+4800)*.55) * scale * .7;
-      dummy.position.set(x + (seeded(i+c+4900)-.5)*1.2*scale,
-        y + (7.0 + c*.8)*scale,
-        z + (seeded(i+c+5000)-.5)*1.2*scale);
-      dummy.scale.set(size, size*.9, size);
-      dummy.rotation.set(0, rotation + c, 0);
+    // High-detail oak asset: two crossed alpha-cutout planes provide a full
+    // leafy silhouette from every viewing direction at a low GPU cost.
+    const spriteScale = scale * 7.2;
+    for (let face = 0; face < 2; face++) {
+      dummy.position.set(x, y + spriteScale * .91, z);
+      dummy.scale.set(spriteScale, spriteScale, 1);
+      dummy.rotation.set(0, rotation + face * Math.PI * .5, 0);
       dummy.updateMatrix();
-      leafBatches[leafMat].setMatrixAt(leafCounts[leafMat]++, dummy.matrix);
+      oakTreeBatch.setMatrixAt(oakTreeCount++, dummy.matrix);
     }
   }
   treeCount++;
@@ -285,6 +270,8 @@ trunkBatches.forEach((m,i) => { m.count = trunkCounts[i]; scene.add(m); });
 branchBatches.forEach((m,i) => { m.count = branchCounts[i]; scene.add(m); });
 leafBatches.forEach((m,i) => { m.count = leafCounts[i]; scene.add(m); });
 pineBatches.forEach((m,i) => { m.count = pineCounts[i]; scene.add(m); });
+oakTreeBatch.count = oakTreeCount;
+scene.add(oakTreeBatch);
 
 // Dense but short meadow grass; keep trails and the spawn clearing readable.
 const grassGeo = new THREE.ConeGeometry(0.105, 0.38, 3);
