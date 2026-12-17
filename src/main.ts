@@ -749,15 +749,15 @@ addFirstPersonHand(1);
 // Survival inventory and five-slot quick bar. The same slot data powers both UIs.
 type InventoryItem = { id: string; name: string; icon: string; count: number; description: string };
 const inventorySlots: Array<InventoryItem | null> = [
-  { id: "stone", name: "Stone", icon: "◆", count: 3, description: "A rough stone. Useful for basic tools." },
-  { id: "stick", name: "Stick", icon: "╱", count: 5, description: "A dry branch gathered from the forest floor." },
-  { id: "berries", name: "Berries", icon: "●", count: 4, description: "Wild berries. Food for the journey." },
-  { id: "wood", name: "Wood", icon: "▰", count: 2, description: "A piece of harvested wood." },
+  { id: "stone", name: "Stone", icon: "🪨", count: 3, description: "A rough stone. Useful for basic tools." },
+  { id: "stick", name: "Stick", icon: "🪵", count: 5, description: "A dry branch gathered from the forest floor." },
+  { id: "berries", name: "Berries", icon: "🫐", count: 4, description: "Wild berries. Food for the journey." },
+  { id: "wood", name: "Wood", icon: "🪓", count: 2, description: "A piece of harvested wood." },
   null,
-  { id: "cloth", name: "Cloth", icon: "▤", count: 2, description: "Rough cloth for simple survival gear." },
-  { id: "berries", name: "Wild berries", icon: "●", count: 3, description: "A small handful of edible forest berries." },
-  { id: "stone", name: "Stone", icon: "◆", count: 4, description: "Extra stones for crafting." },
-  { id: "sticks", name: "Branches", icon: "╱", count: 3, description: "Extra branches for crafting." },
+  { id: "cloth", name: "Cloth", icon: "🧵", count: 2, description: "Rough cloth for simple survival gear." },
+  { id: "berries", name: "Wild berries", icon: "🫐", count: 3, description: "A small handful of edible forest berries." },
+  { id: "stone", name: "Stone", icon: "🪨", count: 4, description: "Extra stones for crafting." },
+  { id: "sticks", name: "Branches", icon: "🪵", count: 3, description: "Extra branches for crafting." },
   null, null, null, null, null, null, null, null, null, null,
   null, null, null
 ];
