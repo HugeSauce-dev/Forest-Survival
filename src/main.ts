@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import RAPIER from "@dimforge/rapier3d-compat";
 import "./style.css";
 
@@ -338,10 +339,66 @@ for (let i = 0; i < 8000 && treeCount < 620; i++) {
   }
   treeCount++;
 }
-// Add only populated instances to keep draw calls low on mobile.
-trunkBatches.forEach((m, i) => { m.count = trunkCounts[i]; if (m.count) scene.add(m); });
-branchBatches.forEach((m, i) => { m.count = branchCounts[i]; if (m.count) scene.add(m); });
-leafBatches.forEach((m, i) => { m.count = leafCounts[i]; if (m.count) scene.add(m); });
+// Load the uploaded oak GLB and render the whole forest with instancing.
+// The older procedural tree batches are intentionally no longer added to the scene.
+const oakLoader = new GLTFLoader();
+oakLoader.load("/models/oak-tree.glb", (gltf) => {
+  const model = gltf.scene;
+  model.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(model);
+  const size = bounds.getSize(new THREE.Vector3());
+  const center = bounds.getCenter(new THREE.Vector3());
+  if (!Number.isFinite(size.y) || size.y <= 0) {
+    console.error("oak-tree.glb has invalid dimensions.");
+    return;
+  }
+  const baseScale = 7.6 / size.y;
+  const sourceMeshes: THREE.Mesh[] = [];
+  model.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (mesh.isMesh && mesh.geometry && mesh.material) sourceMeshes.push(mesh);
+  });
+  if (!sourceMeshes.length) {
+    console.error("oak-tree.glb contains no renderable meshes.");
+    return;
+  }
+  const batches = sourceMeshes.map((source) => {
+    const batch = new THREE.InstancedMesh(source.geometry, source.material, treePositions.length);
+    batch.castShadow = true;
+    batch.receiveShadow = true;
+    batch.frustumCulled = false;
+    scene.add(batch);
+    return batch;
+  });
+  const modelOffset = new THREE.Matrix4().makeTranslation(-center.x, -bounds.min.y, -center.z);
+  const local = new THREE.Matrix4();
+  const placement = new THREE.Matrix4();
+  const rotationMatrix = new THREE.Matrix4();
+  const scaleMatrix = new THREE.Matrix4();
+  const translation = new THREE.Matrix4();
+  const instance = new THREE.Matrix4();
+  const treeDummy = new THREE.Object3D();
+  for (let i = 0; i < treePositions.length; i++) {
+    const point = treePositions[i];
+    const variation = 0.78 + seeded(i + 240000) * 0.48;
+    const scale = baseScale * variation;
+    const angle = seeded(i + 250000) * Math.PI * 2;
+    translation.makeTranslation(point.x, terrainHeight(point.x, point.z), point.z);
+    rotationMatrix.makeRotationY(angle);
+    scaleMatrix.makeScale(scale, scale, scale);
+    placement.copy(translation).multiply(rotationMatrix).multiply(scaleMatrix).multiply(modelOffset);
+    for (let j = 0; j < sourceMeshes.length; j++) {
+      sourceMeshes[j].updateMatrixWorld(true);
+      local.copy(sourceMeshes[j].matrixWorld);
+      instance.copy(placement).multiply(local);
+      batches[j].setMatrixAt(i, instance);
+    }
+  }
+  batches.forEach((batch) => { batch.instanceMatrix.needsUpdate = true; });
+  console.info(`Loaded uploaded oak tree model across ${treePositions.length} forest trees.`);
+}, undefined, (error) => {
+  console.error("Could not load /models/oak-tree.glb:", error);
+});
 
 // Dense but short meadow grass; keep trails and the spawn clearing readable.
 const grassGeo = new THREE.ConeGeometry(0.105, 0.38, 3);
