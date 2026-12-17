@@ -125,21 +125,6 @@ let joystick = { x: 0, y: 0 };
 let jumpQueued = false;
 const clock = new THREE.Clock();
 
-// A visible third-person survivor. The camera tracks behind this character.
-const playerVisual = new THREE.Group();
-const survivorMat = new THREE.MeshStandardMaterial({ color: 0x536b50, roughness: 0.92 });
-const darkMat = new THREE.MeshStandardMaterial({ color: 0x303a32, roughness: 1 });
-const skinMat = new THREE.MeshStandardMaterial({ color: 0xb98765, roughness: 1 });
-const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 0.72, 4, 8), survivorMat);
-torso.position.y = 0.05; torso.castShadow = true; playerVisual.add(torso);
-const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 10), skinMat);
-head.position.y = 0.78; head.castShadow = true; playerVisual.add(head);
-const legs = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.72, 0.3), darkMat);
-legs.position.set(0, -0.62, 0); legs.castShadow = true; playerVisual.add(legs);
-const pack = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.58, 0.22), darkMat);
-pack.position.set(0, 0.12, 0.32); pack.castShadow = true; playerVisual.add(pack);
-playerVisual.visible = false;
-scene.add(playerVisual);
 
 function lockPointer() { if (innerWidth > 700) renderer.domElement.requestPointerLock?.(); }
 startButton.addEventListener("click", async () => {
@@ -149,10 +134,30 @@ startButton.addEventListener("click", async () => {
     playerBody = physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).lockRotations());
     physicsWorld.createCollider(RAPIER.ColliderDesc.capsule(0.72, 0.38).setFriction(0), playerBody);
   }
-  started = true; playerVisual.visible = true; startScreen.style.display = "none"; lockPointer();
+  started = true; startScreen.style.display = "none"; lockPointer();
 });
 document.addEventListener("pointerlockchange", () => { if (document.pointerLockElement === renderer.domElement) document.addEventListener("mousemove", mouseLook); else document.removeEventListener("mousemove", mouseLook); });
 function mouseLook(e: MouseEvent) { yaw -= e.movementX * .0022; pitch = THREE.MathUtils.clamp(pitch - e.movementY * .002, -1.35, 1.35); }
+
+// Touch-drag camera look for phones/tablets (movement joystick remains separate).
+let lookPointer: number | null = null;
+let lastLookX = 0, lastLookY = 0;
+renderer.domElement.addEventListener("pointerdown", e => {
+  if (e.pointerType !== "touch" || !started) return;
+  lookPointer = e.pointerId;
+  lastLookX = e.clientX; lastLookY = e.clientY;
+  renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener("pointermove", e => {
+  if (e.pointerId !== lookPointer) return;
+  const dx = e.clientX - lastLookX, dy = e.clientY - lastLookY;
+  lastLookX = e.clientX; lastLookY = e.clientY;
+  yaw -= dx * .004;
+  pitch = THREE.MathUtils.clamp(pitch - dy * .003, -1.25, 1.25);
+});
+function endTouchLook(e: PointerEvent) { if (e.pointerId === lookPointer) lookPointer = null; }
+renderer.domElement.addEventListener("pointerup", endTouchLook);
+renderer.domElement.addEventListener("pointercancel", endTouchLook);
 renderer.domElement.addEventListener("click", () => { if (started) lockPointer(); });
 addEventListener("keydown", e => { keys.add(e.code); if (e.code === "Space") jumpQueued = true; });
 addEventListener("keyup", e => keys.delete(e.code));
@@ -194,17 +199,10 @@ function animate() {
     const p = playerBody.translation();
     grounded = p.y <= terrainHeight(p.x, p.z) + 1.25 && playerBody.linvel().y <= .5;
     if (p.y < -20) playerBody.setTranslation({ x: 0, y: terrainHeight(0, 0) + 3, z: 0 }, true);
-    playerVisual.position.set(p.x, p.y - 0.95, p.z);
-    playerVisual.rotation.y = yaw;
-    const target = new THREE.Vector3(p.x, p.y + 0.45, p.z);
-    const distance = 5.4;
-    const horizontal = Math.cos(pitch) * distance;
-    camera.position.set(
-      p.x - Math.sin(yaw) * horizontal,
-      p.y + 1.6 + Math.sin(pitch) * distance,
-      p.z + Math.cos(yaw) * horizontal
-    );
-    camera.lookAt(target);
+    // First-person eye position: camera is the player's viewpoint.
+    camera.position.set(p.x, p.y + 0.42, p.z);
+    camera.rotation.order = "YXZ";
+    camera.rotation.set(pitch, yaw, 0);
     healthLabel.textContent = "100";
   }
   renderer.render(scene, camera);
