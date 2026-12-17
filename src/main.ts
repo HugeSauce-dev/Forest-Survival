@@ -444,7 +444,9 @@ rockBatches.forEach(m => { m.castShadow = true; m.receiveShadow = true; scene.ad
 // Fallen trunks sit in natural forest-floor clusters.
 const logGeo = new THREE.CylinderGeometry(.22, .30, 4.2, 7);
 logGeo.rotateZ(Math.PI / 2);
-const logMat = new THREE.MeshStandardMaterial({ color: 0x493a2b, roughness: 1 });
+const logMat = new THREE.MeshStandardMaterial({
+  color: 0x59412c, map: barkTexture, bumpMap: barkTexture, bumpScale: .11, roughness: 1
+});
 const logs = new THREE.InstancedMesh(logGeo, logMat, 34);
 for (let i = 0; i < 34; i++) {
   const x = (seeded(i+181000)-.5)*92, z = (seeded(i+191000)-.5)*92;
