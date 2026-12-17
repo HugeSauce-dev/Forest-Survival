@@ -9,8 +9,8 @@ const healthLabel = document.querySelector<HTMLElement>("#health")!;
 const staminaLabel = document.querySelector<HTMLElement>("#stamina")!;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9eb6b1);
-scene.fog = new THREE.FogExp2(0x9eb6b1, 0.009);
+scene.background = new THREE.Color(0xa9c3ce);
+scene.fog = new THREE.FogExp2(0xa9c3ce, 0.0065);
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 450);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
@@ -22,8 +22,8 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 app.prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xdce9e4, 0x34412b, 1.7));
-const sun = new THREE.DirectionalLight(0xffe4bd, 2.3);
+scene.add(new THREE.HemisphereLight(0xdce9f2, 0x394333, 1.25));
+const sun = new THREE.DirectionalLight(0xffedcf, 2.0);
 sun.position.set(-65, 100, 35);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -51,7 +51,27 @@ for (let i = 0; i < pos.count; i++) {
   physicsVertices[i * 3] = x; physicsVertices[i * 3 + 1] = y; physicsVertices[i * 3 + 2] = z;
 }
 terrainGeo.computeVertexNormals();
-const terrain = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ color: 0x526b43, roughness: 1 }));
+
+// Procedural terrain color: darker damp hollows, sunlit grass, exposed rocky slopes.
+const terrainColors = new Float32Array(pos.count * 3);
+const normalAttr = terrainGeo.attributes.normal as THREE.BufferAttribute;
+const lowland = new THREE.Color(0x344c32);
+const meadow = new THREE.Color(0x64784a);
+const highland = new THREE.Color(0x777866);
+const cliff = new THREE.Color(0x68675c);
+for (let i = 0; i < pos.count; i++) {
+  const x = pos.getX(i), z = pos.getZ(i), y = pos.getY(i);
+  const noise = Math.sin(x * 0.31 + z * 0.17) * 0.5 + Math.cos(z * 0.27 - x * 0.13) * 0.5;
+  const slope = 1 - normalAttr.getY(i);
+  const color = lowland.clone().lerp(meadow, THREE.MathUtils.clamp(0.52 + noise * 0.22 + y * 0.006, 0, 1));
+  if (y > 13) color.lerp(highland, THREE.MathUtils.clamp((y - 13) / 35, 0, 0.65));
+  color.lerp(cliff, THREE.MathUtils.clamp((slope - 0.16) * 1.8, 0, 0.78));
+  terrainColors[i * 3] = color.r;
+  terrainColors[i * 3 + 1] = color.g;
+  terrainColors[i * 3 + 2] = color.b;
+}
+terrainGeo.setAttribute("color", new THREE.BufferAttribute(terrainColors, 3));
+const terrain = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
 terrain.receiveShadow = true;
 scene.add(terrain);
 
@@ -68,7 +88,7 @@ const worldPromise = RAPIER.init().then(() => {
 function seeded(i: number): number { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }
 const treeTrunk = new THREE.CylinderGeometry(0.22, 0.38, 5.2, 7);
 const treeMat = new THREE.MeshStandardMaterial({ color: 0x59412c, roughness: 1 });
-const crownGeo = new THREE.ConeGeometry(2.4, 6.5, 8);
+const crownGeo = new THREE.IcosahedronGeometry(2.65, 1);
 const crownMats = [0x304b35, 0x3c5a3d, 0x476344].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
 const trunkBatch = new THREE.InstancedMesh(treeTrunk, treeMat, 620);
 const crownBatches = crownMats.map(m => new THREE.InstancedMesh(crownGeo, m, 620));
@@ -92,7 +112,7 @@ crownBatches.forEach(m => { m.count = treeCount; scene.add(m); });
 // Thousands of low-poly grass blades, batched into one draw call.
 const grassGeo = new THREE.ConeGeometry(0.12, 0.48, 3);
 grassGeo.translate(0, 0.24, 0);
-const grass = new THREE.InstancedMesh(grassGeo, new THREE.MeshStandardMaterial({ color: 0x9bbd65, roughness: 1 }), 48000);
+const grass = new THREE.InstancedMesh(grassGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), 48000);
 grass.receiveShadow = true;
 for (let i = 0; i < 48000; i++) {
   const x = (seeded(i + 6000) - .5) * 245, z = (seeded(i + 16000) - .5) * 245;
@@ -100,9 +120,9 @@ for (let i = 0; i < 48000; i++) {
   dummy.position.set(x, y, z);
   dummy.rotation.set((seeded(i + 26000) - .5) * .2, seeded(i + 36000) * 6.28, (seeded(i + 46000) - .5) * .2);
   const s = .55 + seeded(i + 56000) * .55;
-  dummy.scale.set(s, s, s); dummy.updateMatrix(); grass.setMatrixAt(i, dummy.matrix);
+  dummy.scale.set(s, s, s); dummy.updateMatrix(); grass.setMatrixAt(i, dummy.matrix);\n  const bladeColor = new THREE.Color().setHSL(0.20 + seeded(i + 66000) * 0.055, 0.34 + seeded(i + 76000) * 0.24, 0.28 + seeded(i + 86000) * 0.22);\n  grass.setColorAt(i, bladeColor);
 }
-scene.add(grass);
+if (grass.instanceColor) grass.instanceColor.needsUpdate = true;\nscene.add(grass);
 
 // A few scattered boulders add scale and landmarks.
 const rockGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -115,7 +135,7 @@ for (let i = 0; i < 90; i++) {
   dummy.scale.set(s * 1.3, s * .7, s); dummy.rotation.set(seeded(i + 101000), seeded(i + 111000), 0); dummy.updateMatrix();
   rocks.setMatrixAt(i, dummy.matrix);
 }
-rocks.castShadow = true; scene.add(rocks);
+rocks.castShadow = true; rocks.receiveShadow = true; scene.add(rocks);
 
 const keys = new Set<string>();
 let yaw = 0, pitch = 0, started = false, stamina = 100, verticalVelocity = 0, grounded = false;
