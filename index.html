@@ -13,6 +13,15 @@
       <div id="crosshair">+</div>
       <div id="start"><div class="panel"><p class="eyebrow">WILDERNESS AWAITS</p><h1>FOREST<br><em>SURVIVAL</em></h1><p>Explore the wild. Find your way.</p><button id="start-button">ENTER THE FOREST</button><small>WASD to move · Mouse to look · Space to jump</small></div></div>
       <div id="mobile-controls"><div id="stick"><div id="stick-knob"></div></div><button id="jump">JUMP</button></div>
+      <div id="hotbar" aria-label="Quick access hotbar"></div>
+      <button id="inventory-toggle" type="button" aria-label="Open inventory">BAG</button>
+      <section id="inventory-panel" aria-hidden="true">
+        <div class="inventory-header"><div><span class="inventory-kicker">SURVIVOR KIT</span><h2>INVENTORY</h2></div><button id="inventory-close" type="button" aria-label="Close inventory">×</button></div>
+        <p class="inventory-subtitle">Select a quick slot, then tap an item to swap it into that slot.</p>
+        <div id="inventory-grid" aria-label="Backpack inventory"></div>
+        <div id="item-details">Select an item to view its details.</div>
+        <div class="inventory-footer"><span>BACKPACK</span><span>20 SLOTS</span></div>
+      </section>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
