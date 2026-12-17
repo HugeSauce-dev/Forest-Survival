@@ -57,8 +57,8 @@ terrainGeo.computeVertexNormals();
 // Procedural terrain color: darker damp hollows, sunlit grass, exposed rocky slopes.
 const terrainColors = new Float32Array(pos.count * 3);
 const normalAttr = terrainGeo.attributes.normal as THREE.BufferAttribute;
-const lowland = new THREE.Color(0x344c32);
-const meadow = new THREE.Color(0x64784a);
+const lowland = new THREE.Color(0x514b37);
+const meadow = new THREE.Color(0x68704b);
 const highland = new THREE.Color(0x777866);
 const cliff = new THREE.Color(0x68675c);
 for (let i = 0; i < pos.count; i++) {
@@ -74,70 +74,40 @@ for (let i = 0; i < pos.count; i++) {
 }
 terrainGeo.setAttribute("color", new THREE.BufferAttribute(terrainColors, 3));
 
-// Detailed grass-first forest-floor texture with layered blades, moss and soil gaps.
-function makeGrassTexture(): THREE.CanvasTexture {
+// Forest-floor surface: compact earth, damp soil, moss and scattered leaf litter.
+function makeForestFloorTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 512; canvas.height = 512;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#536b3c";
+  ctx.fillStyle = "#75684e";
   ctx.fillRect(0, 0, 512, 512);
-
-  // Uneven moss and soil patches keep the grass from looking like a flat carpet.
-  for (let i = 0; i < 1500; i++) {
-    const x = seeded(i + 401000) * 512;
-    const y = seeded(i + 402000) * 512;
-    const r = 3 + seeded(i + 403000) * 22;
-    const tone = i % 4 === 0 ? "64,57,39" : i % 3 === 0 ? "91,111,55" : "117,126,66";
-    ctx.fillStyle = `rgba(${tone},${.035 + seeded(i + 404000) * .10})`;
+  for (let i = 0; i < 2600; i++) {
+    const x = seeded(i + 501000) * 512, y = seeded(i + 502000) * 512;
+    const r = 3 + seeded(i + 503000) * 24;
+    const tone = i % 4 === 0 ? "54,49,38" : i % 3 === 0 ? "75,91,49" : "125,111,78";
+    ctx.fillStyle = `rgba(${tone},${.035 + seeded(i + 504000) * .12})`;
     ctx.beginPath();
-    ctx.ellipse(x, y, r * (1.1 + seeded(i + 405000)), r * (.4 + seeded(i + 406000)), seeded(i + 407000) * Math.PI, 0, Math.PI * 2);
+    ctx.ellipse(x, y, r * (1.1 + seeded(i + 505000)), r * (.4 + seeded(i + 506000)), seeded(i + 507000) * Math.PI, 0, Math.PI * 2);
     ctx.fill();
   }
-
-  // Fine blades: varied lengths, bends and greens create a natural grass grain.
-  for (let i = 0; i < 26000; i++) {
-    const x = seeded(i + 408000) * 512;
-    const y = seeded(i + 409000) * 512;
-    const len = 3 + seeded(i + 410000) * 15;
-    const bend = (seeded(i + 411000) - .5) * 8;
-    const palette = i % 5;
-    ctx.strokeStyle = palette === 0 ? "rgba(37,66,29,.46)"
-      : palette === 1 ? "rgba(160,164,91,.36)"
-      : palette === 2 ? "rgba(91,119,49,.48)"
-      : palette === 3 ? "rgba(119,143,66,.42)"
-      : "rgba(190,174,105,.24)";
-    ctx.lineWidth = .55 + seeded(i + 412000) * 1.25;
+  // Scattered leaf litter and fine organic debris; no grass blades.
+  for (let i = 0; i < 950; i++) {
+    const x = seeded(i + 508000) * 512, y = seeded(i + 509000) * 512;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(seeded(i + 510000) * Math.PI);
+    ctx.fillStyle = i % 3 === 0 ? "rgba(83,65,39,.42)" : "rgba(139,125,77,.34)";
     ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(x + bend * .45, y - len * .55, x + bend, y - len);
-    ctx.stroke();
+    ctx.ellipse(0, 0, 1.5 + seeded(i + 511000) * 4, .6 + seeded(i + 512000) * 1.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
-
-  // Small clustered tufts add readable detail at close range.
-  for (let i = 0; i < 1200; i++) {
-    const x = seeded(i + 413000) * 512;
-    const y = seeded(i + 414000) * 512;
-    for (let j = 0; j < 5; j++) {
-      const dx = (seeded(i * 9 + j + 415000) - .5) * 9;
-      const len = 5 + seeded(i * 9 + j + 416000) * 11;
-      ctx.strokeStyle = j % 2 ? "rgba(42,72,29,.58)" : "rgba(148,161,76,.5)";
-      ctx.lineWidth = .8 + seeded(i * 9 + j + 417000) * 1.1;
-      ctx.beginPath();
-      ctx.moveTo(x + dx, y);
-      ctx.quadraticCurveTo(x + dx - 2, y - len * .55, x + dx + (seeded(i * 9 + j + 418000) - .5) * 5, y - len);
-      ctx.stroke();
-    }
+  for (let i = 0; i < 17000; i++) {
+    const x = seeded(i + 513000) * 512, y = seeded(i + 514000) * 512;
+    const size = .4 + seeded(i + 515000) * 1.7;
+    ctx.fillStyle = i % 2 ? "rgba(34,32,26,.20)" : "rgba(207,194,155,.19)";
+    ctx.fillRect(x, y, size * 1.5, size);
   }
-
-  // Sparse leaf fragments, grit and tiny dry stems.
-  for (let i = 0; i < 6500; i++) {
-    const x = seeded(i + 419000) * 512;
-    const y = seeded(i + 420000) * 512;
-    const size = .4 + seeded(i + 421000) * 1.7;
-    ctx.fillStyle = i % 3 === 0 ? "rgba(45,43,33,.22)" : "rgba(201,181,119,.22)";
-    ctx.fillRect(x, y, size * 1.8, size);
-  }
-
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -145,7 +115,7 @@ function makeGrassTexture(): THREE.CanvasTexture {
   texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   return texture;
 }
-const groundTexture = makeGrassTexture();
+const groundTexture = makeForestFloorTexture();
 const terrain = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({
   vertexColors: true, map: groundTexture, bumpMap: groundTexture,
   bumpScale: .055, roughness: 1, metalness: 0
@@ -491,24 +461,51 @@ oakLoader.load("/models/oak-tree.glb", (gltf) => {
   console.error("Could not load /models/oak-tree.glb:", error);
 });
 
-// Dense, short meadow grass across the terrain, leaving only the spawn clearing open.
-const grassGeo = new THREE.ConeGeometry(0.105, 0.38, 3);
-grassGeo.translate(0, 0.19, 0);
-const grass = new THREE.InstancedMesh(grassGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), isMobile ? 26000 : 42000);
-grass.receiveShadow = true;
-for (let i = 0; i < (isMobile ? 26000 : 42000); i++) {
-  const x = (seeded(i + 6000) - .5) * 96, z = (seeded(i + 16000) - .5) * 96;
-  const y = terrainHeight(x, z);
-  const nearSpawn = Math.hypot(x, z) < 10;
-  dummy.position.set(x, y, z);
-  dummy.rotation.set((seeded(i + 26000) - .5) * .18, seeded(i + 36000) * 6.28, (seeded(i + 46000) - .5) * .18);
-  const s = (nearSpawn ? .015 : .55 + seeded(i + 56000) * .5);
-  dummy.scale.set(s, s, s); dummy.updateMatrix(); grass.setMatrixAt(i, dummy.matrix);
-  const bladeColor = new THREE.Color().setHSL(0.20 + seeded(i + 66000) * 0.055, 0.34 + seeded(i + 76000) * 0.24, 0.28 + seeded(i + 86000) * 0.22);
-  grass.setColorAt(i, bladeColor);
+// Low woodland shrubs replace the meadow grass. Each bush is built from
+// several overlapping leaf clusters and instanced for mobile-friendly rendering.
+const bushCount = isMobile ? 620 : 900;
+const bushClumpsPerPlant = 4;
+const bushBatches = leafMaterials.map(material => {
+  const batch = new THREE.InstancedMesh(leafGeo, material, bushCount * bushClumpsPerPlant);
+  batch.castShadow = !isMobile;
+  batch.receiveShadow = false;
+  scene.add(batch);
+  return batch;
+});
+const bushCounts = bushBatches.map(() => 0);
+for (let i = 0; i < bushCount; i++) {
+  const x = (seeded(i + 601000) - .5) * 94;
+  const z = (seeded(i + 602000) - .5) * 94;
+  if (Math.hypot(x, z) < 10.5) continue;
+  // Keep shrubs out of tree trunks while allowing natural clusters around the forest.
+  if (treePositions.some(p => Math.hypot(p.x - x, p.z - z) < 1.65)) continue;
+  const baseY = terrainHeight(x, z);
+  const spread = .62 + seeded(i + 603000) * .52;
+  for (let j = 0; j < bushClumpsPerPlant; j++) {
+    const angle = seeded(i * 11 + j + 604000) * Math.PI * 2;
+    const radius = j === 0 ? 0 : .22 + seeded(i * 11 + j + 605000) * .34;
+    const materialIndex = Math.floor(seeded(i * 11 + j + 606000) * bushBatches.length);
+    dummy.position.set(
+      x + Math.cos(angle) * radius,
+      baseY + .28 + seeded(i * 11 + j + 607000) * .22,
+      z + Math.sin(angle) * radius
+    );
+    dummy.rotation.set(
+      (seeded(i * 11 + j + 608000) - .5) * .24,
+      angle,
+      (seeded(i * 11 + j + 609000) - .5) * .24
+    );
+    const sx = spread * (.78 + seeded(i * 11 + j + 610000) * .38);
+    const sy = spread * (.58 + seeded(i * 11 + j + 611000) * .28);
+    dummy.scale.set(sx, sy, sx);
+    dummy.updateMatrix();
+    bushBatches[materialIndex].setMatrixAt(bushCounts[materialIndex]++, dummy.matrix);
+  }
 }
-if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
-scene.add(grass);
+bushBatches.forEach((batch, i) => {
+  batch.count = bushCounts[i];
+  batch.instanceMatrix.needsUpdate = true;
+});
 
 // Boulders use a shared procedural stone texture: mottled mineral color,
  // fine grain, darker fractures and shallow surface relief without extra image downloads.
