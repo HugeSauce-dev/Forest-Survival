@@ -90,16 +90,16 @@ trunkBatch.count = treeCount; scene.add(trunkBatch);
 crownBatches.forEach(m => { m.count = treeCount; scene.add(m); });
 
 // Thousands of low-poly grass blades, batched into one draw call.
-const grassGeo = new THREE.ConeGeometry(0.11, 0.72, 3);
+const grassGeo = new THREE.ConeGeometry(0.14, 0.95, 3);
 grassGeo.translate(0, 0.36, 0);
-const grass = new THREE.InstancedMesh(grassGeo, new THREE.MeshStandardMaterial({ color: 0x91a65d, roughness: 1 }), 18000);
+const grass = new THREE.InstancedMesh(grassGeo, new THREE.MeshStandardMaterial({ color: 0x9bbd65, roughness: 1 }), 48000);
 grass.receiveShadow = true;
-for (let i = 0; i < 18000; i++) {
+for (let i = 0; i < 48000; i++) {
   const x = (seeded(i + 6000) - .5) * 245, z = (seeded(i + 16000) - .5) * 245;
   const y = terrainHeight(x, z);
   dummy.position.set(x, y, z);
   dummy.rotation.set((seeded(i + 26000) - .5) * .2, seeded(i + 36000) * 6.28, (seeded(i + 46000) - .5) * .2);
-  const s = .45 + seeded(i + 56000) * .8;
+  const s = .65 + seeded(i + 56000) * .9;
   dummy.scale.set(s, s, s); dummy.updateMatrix(); grass.setMatrixAt(i, dummy.matrix);
 }
 scene.add(grass);
@@ -125,6 +125,22 @@ let joystick = { x: 0, y: 0 };
 let jumpQueued = false;
 const clock = new THREE.Clock();
 
+// A visible third-person survivor. The camera tracks behind this character.
+const playerVisual = new THREE.Group();
+const survivorMat = new THREE.MeshStandardMaterial({ color: 0x536b50, roughness: 0.92 });
+const darkMat = new THREE.MeshStandardMaterial({ color: 0x303a32, roughness: 1 });
+const skinMat = new THREE.MeshStandardMaterial({ color: 0xb98765, roughness: 1 });
+const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 0.72, 4, 8), survivorMat);
+torso.position.y = 0.05; torso.castShadow = true; playerVisual.add(torso);
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 10), skinMat);
+head.position.y = 0.78; head.castShadow = true; playerVisual.add(head);
+const legs = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.72, 0.3), darkMat);
+legs.position.set(0, -0.62, 0); legs.castShadow = true; playerVisual.add(legs);
+const pack = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.58, 0.22), darkMat);
+pack.position.set(0, 0.12, 0.32); pack.castShadow = true; playerVisual.add(pack);
+playerVisual.visible = false;
+scene.add(playerVisual);
+
 function lockPointer() { if (innerWidth > 700) renderer.domElement.requestPointerLock?.(); }
 startButton.addEventListener("click", async () => {
   if (!physicsWorld) physicsWorld = await worldPromise;
@@ -133,7 +149,7 @@ startButton.addEventListener("click", async () => {
     playerBody = physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).lockRotations());
     physicsWorld.createCollider(RAPIER.ColliderDesc.capsule(0.72, 0.38).setFriction(0), playerBody);
   }
-  started = true; startScreen.style.display = "none"; lockPointer();
+  started = true; playerVisual.visible = true; startScreen.style.display = "none"; lockPointer();
 });
 document.addEventListener("pointerlockchange", () => { if (document.pointerLockElement === renderer.domElement) document.addEventListener("mousemove", mouseLook); else document.removeEventListener("mousemove", mouseLook); });
 function mouseLook(e: MouseEvent) { yaw -= e.movementX * .0022; pitch = THREE.MathUtils.clamp(pitch - e.movementY * .002, -1.35, 1.35); }
