@@ -1,22 +1,1315 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Empty Game Project</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Counter-Strike 3D</title>
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:#101010;color:#eee;font-family:Arial,Helvetica,sans-serif}
-body{min-height:100vh;display:grid;place-items:center}
-main{text-align:center;padding:32px;max-width:560px}
-h1{font-size:clamp(24px,5vw,38px);margin:0 0 12px}
-p{color:#aaa;line-height:1.6;margin:0}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b10;color:#fff;font-family:Arial,Helvetica,sans-serif}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 4px #000}#top{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:18px;align-items:center;background:#101820d9;padding:9px 18px;border:1px solid #ffffff22;border-radius:8px;font-weight:700;font-size:13px;white-space:nowrap}.team{color:#e8b35b}#stats{position:absolute;bottom:18px;left:18px;background:#101820dc;padding:12px 16px;border-radius:8px;border:1px solid #ffffff22;font-size:14px;line-height:1.7}#weapon{position:absolute;right:20px;bottom:20px;text-align:right;font-weight:700;font-size:20px}#weapon small{display:block;font-size:12px;color:#bbb;margin-top:5px}#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:var(--gap,5px);width:auto;height:auto}#cross i{display:block;background:#eaf5e9;box-shadow:0 0 3px #000;border-radius:1px}#cross i:nth-child(odd){width:2px;height:7px}#cross i:nth-child(even){width:7px;height:2px}#cross.hit i{background:#f4c45e}#killfeed{position:absolute;right:18px;top:244px;display:flex;flex-direction:column;gap:5px;align-items:flex-end;font-size:12px;font-weight:700}#killfeed span{background:#101820d9;border-right:3px solid #d99b42;padding:7px 10px;border-radius:3px}#message{position:absolute;top:25%;left:50%;transform:translateX(-50%);font-size:22px;font-weight:bold;color:#f5d28b;text-align:center}#overlay{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#07111bd9,#07111bf2);z-index:5;text-align:center;padding:22px}#panel{max-width:520px;background:#111a23;border:1px solid #ffffff24;border-radius:14px;padding:28px;box-shadow:0 20px 70px #000}h1{margin:0 0 8px;font-size:36px;letter-spacing:2px}#panel p{color:#c1cbd2;line-height:1.5}button{background:#d99b42;color:#17120b;border:0;border-radius:7px;padding:14px 25px;font-weight:800;font-size:16px}#hint{font-size:12px;color:#9eabb5;margin-top:15px}#mobile{position:fixed;inset:0;display:none;pointer-events:none;z-index:3}.pad{position:absolute;bottom:24px;width:140px;height:140px;border-radius:50%;background:#ffffff18;border:1px solid #ffffff44;pointer-events:auto;touch-action:none}.stick{position:absolute;width:54px;height:54px;left:43px;top:43px;border-radius:50%;background:#ffffff55;border:1px solid #ffffff88}#move{left:20px}#fire,#reload{position:absolute;right:30px;pointer-events:auto;touch-action:none;border-radius:50%;width:64px;height:64px;background:#d99b42dd;color:#111;font-weight:bold;border:2px solid #fff6}#fire{bottom:185px}#reload{bottom:110px;width:48px;height:48px;font-size:11px}#plant{position:absolute;right:90px;bottom:110px;width:48px;height:48px;padding:0;font-size:11px;border-radius:50%;pointer-events:auto;touch-action:none;background:#58b8e8dd;color:#07111b;border:2px solid #fff6}#tactical-map{position:absolute;top:60px;right:12px;width:168px;height:168px;border:1px solid #ffffff55;border-radius:10px;background:#0b121bcc;box-shadow:0 5px 22px #0009;pointer-events:none}#mobile.on{display:block}@media(pointer:coarse){#tactical-map{top:58px;right:8px;width:116px;height:116px}#killfeed{top:182px;right:8px}#weapon{bottom:18px;right:15px;font-size:16px}#stats{bottom:18px;left:12px;padding:8px 10px}}
+#cash{position:fixed;top:54px;left:14px;z-index:4;color:#ffd37a;font-weight:900;pointer-events:none}#shop-toggle{position:fixed;top:12px;left:14px;z-index:6;padding:9px 13px;font-size:12px;pointer-events:auto}#buy-menu{position:fixed;inset:0;z-index:10;display:none;place-items:center;background:#050a10ef;padding:14px;color:#fff}#buy-menu.open{display:grid}#buy-panel{width:min(760px,96vw);max-height:92vh;overflow:auto;background:#111a23;border:1px solid #ffffff35;border-radius:14px;padding:18px}#buy-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}#buy-head h2{margin:0;font-size:22px}#buy-balance{color:#ffd37a;font-weight:900}#buy-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.buy-card{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#1c2935;border:1px solid #ffffff20;border-radius:9px;padding:12px;text-align:left;color:#fff}.buy-card strong,.buy-card small{display:block}.buy-card small{color:#b8c4cd;margin-top:4px;font-size:11px}.buy-card em{font-style:normal;color:#ffd37a;font-weight:900}.buy-card:disabled{opacity:.45}#buy-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;color:#aebbc5;font-size:12px}#jump{position:absolute;right:28px;bottom:270px;pointer-events:auto;touch-action:none;border-radius:50%;width:58px;height:58px;padding:0;background:#58b8e8e8;color:#07111b;font-size:11px;font-weight:900;border:2px solid #fff8}#fire{width:68px;height:68px}#mobile button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}@media(max-width:520px){.buy-card{padding:9px;display:block}.buy-card em{display:block;margin-top:7px}#buy-panel{padding:12px}#shop-toggle{top:auto;bottom:24px;left:50%;transform:translateX(-50%)}}
+/* Dust2 sandstone tactical UI palette */
+:root{--dust-sand:#c9a875;--dust-light:#e2c99e;--dust-stone:#8f7655;--dust-dark:#211d17;--dust-panel:#30291f;--dust-panel2:#403626;--dust-ink:#f1e4cc;--dust-muted:#c4b396;--dust-olive:#7b8051;--dust-gold:#d1a65e}
+body{background:#211d17;color:var(--dust-ink)}
+#top,#stats,#buy-panel{background:rgba(43,36,27,.94);border-color:#c9a87566;color:var(--dust-ink)}
+#top{box-shadow:0 5px 18px #0008}
+.team{color:var(--dust-light)}
+#stats{border-left:3px solid var(--dust-gold)}
+#weapon{color:var(--dust-light)}
+#weapon small,#hint{color:var(--dust-muted)}
+#message{color:#f0cb83;text-shadow:0 2px 5px #000}
+#cross i{background:#f3e4c7;box-shadow:0 0 4px #21180f}
+#cross.hit i{background:#e5b65f}
+#killfeed span{background:#30291feF;border-right-color:var(--dust-gold);color:var(--dust-ink)}
+#overlay{background:linear-gradient(#211b14e8,#17140ff5)}
+#panel{background:#30291f;border-color:#c9a87566;box-shadow:0 20px 70px #000a}
+#panel p{color:#d4c4a7}
+button{background:linear-gradient(145deg,#dfbd83,#b98e52);color:#241b10;border:1px solid #f0d8ad;font-weight:900;box-shadow:inset 0 1px #fff5,0 3px 9px #0005}
+button:active{filter:brightness(.9);transform:translateY(1px)}
+#cash,#buy-balance{color:#e8c889}
+#shop-toggle{background:linear-gradient(145deg,#b6a06d,#7b8051);color:#17170f;border-color:#d6c18e}
+#buy-menu{background:#17140feF}
+#buy-panel{background:#30291f;border-color:#b99a6c}
+#buy-head h2{color:#ead5ad}
+#buy-grid .buy-card{background:#443a2b;border-color:#9f845b;color:#f1e4cc}
+.buy-card small{color:#c7b798}
+.buy-card em{color:#e8c889}
+.buy-card:disabled{filter:grayscale(.6)}
+#buy-foot{color:#c4b396}
+#buy-close{background:#766348;color:#f5e8d0;border-color:#b59a70}
+.pad{background:#bba27a35;border-color:#e4cda277}
+.stick{background:#e6d2ad88;border-color:#f2e3c5}
+#fire{background:#b68b4ddd;color:#1d160d;border-color:#f1d7a5}
+#reload{background:#766b4ddd;color:#f6ead3;border-color:#d8c49e}
+#plant{background:#8b9360ee;color:#17190e;border-color:#d7d6a2}
+#jump{background:#c6a36beE;color:#20170c;border-color:#f0d8ad}
+#tactical-map{border-color:#b99a6c;background:#211d17e8}
+#mobile button{box-shadow:0 3px 10px #0008}
 </style>
 </head>
 <body>
-<main>
-<h1>Empty Game Project</h1>
-<p>All playable game content has been removed. The project shell is retained.</p>
-</main>
-</body>
-</html>
+<div id="hud"><canvas id="tactical-map" width="336" height="336" aria-label="Tactical map showing player, enemies, and bomb sites"></canvas><div id="top"><span class="team">TERRORIST</span><span id="round">ROUND 1</span><span id="score">BLUE 0 : 0 RED</span><span id="clock">02:00</span></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="killfeed"></div><div id="stats">♥ <b id="health">100</b> &nbsp; ▰ <b id="armor">100</b><br><span id="status">Secure a site · Plant the bomb</span><br><span id="objective">OBJECTIVE: FIND SITE A OR B</span></div><div id="weapon">RIFLE <small><span id="ammo">15</span> / <span id="reserve">45</span> &nbsp; • &nbsp; R reload</small></div><div id="message"></div></div>
+<div id="cash">$8000</div><button id="shop-toggle">BUY [B]</button><div id="buy-menu"><div id="buy-panel"><div id="buy-head"><h2>WEAPON BUY MENU</h2><span id="buy-balance">$8000</span></div><div id="buy-grid"></div><div id="buy-foot"><span>Choose a weapon to purchase and equip.</span><button id="buy-close">CLOSE</button></div></div></div><div id="mobile"><div id="move" class="pad"><div class="stick"></div></div><button id="fire">FIRE</button><button id="reload">RELOAD</button><button id="plant">PLANT</button><button id="jump">JUMP</button></div>
+<div id="overlay"><div id="panel"><h1>DUST2 · TERRORIST VS COUNTER-TERRORIST</h1><p>Fight across the imported Dust2 map with Terrorists and Counter-Terrorists spawning on opposite sides.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · B buy weapons · R reload · E plant bomb<br><b>Mobile:</b> Left joystick move · Drag screen to aim · FIRE · JUMP · RELOAD · hold PLANT</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div></div></div>
+<script type="module">
+import * as THREE from 'three';
+import { Octree } from 'three/addons/math/Octree.js';
+import { Capsule } from 'three/addons/math/Capsule.js';
+import { Sky } from 'three/addons/objects/Sky.js';
+import soldierModelUrl from './american_soldier_rigged.glb?url';
+import ak47ModelUrl from './rifle__ak-47_ver.2_weapon_model_cs2.glb?url';
+import locomotionUrl from './a1-locomotion.glb?url';
+import idlePackUrl from './a2-idles.glb?url';
+import jumpPackUrl from './a4-jumps-climbing.glb?url';
+import actionPackUrl from './a6-actions.glb?url';
+import combatPackUrl from './a8-weapon-combat.glb?url';
+import desertSoldierUrl from './desert-soldier.glb?url';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import p90Url from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/Animated FPS Guns - Jun 2018/FBX/P90.fbx?url';
+import pistolUrl from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/Animated FPS Guns - Jun 2018/FBX/Pistol.fbx?url';
+import revolverUrl from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/Animated FPS Guns - Jun 2018/FBX/Revolver.fbx?url';
+import rifleUrl from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/Animated FPS Guns - Jun 2018/FBX/Rifle.fbx?url';
+import shotgunUrl from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/Animated FPS Guns - Jun 2018/FBX/Shotgun.fbx?url';
+import sniperUrl from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/Animated FPS Guns - Jun 2018/FBX/SniperRifle.fbx?url';
+// Randomized pools use the repository's own Kenney audio assets.
+const stepConcretePool=Object.values(import.meta.glob('./footstep_concrete_*.ogg',{eager:true,query:'?url',import:'default'}));
+const stepWoodPool=Object.values(import.meta.glob('./footstep_wood_*.ogg',{eager:true,query:'?url',import:'default'}));
+const stepCarpetPool=Object.values(import.meta.glob('./footstep_carpet_*.ogg',{eager:true,query:'?url',import:'default'}));
+const stepGrassPool=Object.values(import.meta.glob('./footstep_grass_*.ogg',{eager:true,query:'?url',import:'default'}));
+const impactGenericPool=Object.values(import.meta.glob('./impactGeneric_light_*.ogg',{eager:true,query:'?url',import:'default'}));
+const impactMetalPool=Object.values(import.meta.glob('./impactMetal_medium_*.ogg',{eager:true,query:'?url',import:'default'}));
+const impactWoodPool=Object.values(import.meta.glob('./impactWood_medium_*.ogg',{eager:true,query:'?url',import:'default'}));
+const impactGlassPool=Object.values(import.meta.glob('./impactGlass_medium_*.ogg',{eager:true,query:'?url',import:'default'}));
+const impactSoftPool=Object.values(import.meta.glob('./impactSoft_medium_*.ogg',{eager:true,query:'?url',import:'default'}));
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import dust2MapUrl from './de_dust2_-_cs_map.glb?url';
+let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null, desertSoldierTemplate=null;
+let playerAvatar=null,playerEyeHeight=1.62;
+const playerTeam={id:'terrorist',name:'Terrorist',model:'desert-soldier.glb'};
+const botTeam={id:'counter-terrorist',name:'Counter-Terrorist',model:'american_soldier_rigged.glb'};
+const animationPackUrls=[locomotionUrl,idlePackUrl,jumpPackUrl,actionPackUrl,combatPackUrl];
+const soldierLoader=new GLTFLoader();
+const idleQueue=(task,timeout=1800)=>{
+ if('requestIdleCallback' in window)requestIdleCallback(task,{timeout});
+ else setTimeout(task,Math.min(timeout,1200));
+};
+let characterAssetsStarted=false;
+function loadCharacterAssets(){
+ if(characterAssetsStarted)return;
+ characterAssetsStarted=true;
+ soldierLoader.load(soldierModelUrl,gltf=>{
+  soldierTemplate=gltf.scene;soldierClips=gltf.animations||[];
+  bots.forEach(applySoldierModel);
+  console.info('American Soldier GLB loaded for Counter-Terrorist bot team',soldierClips.length,'animation clips');
+ },undefined,err=>console.error('Could not load american_soldier_rigged.glb',err));
+ soldierLoader.load(desertSoldierUrl,gltf=>{
+  desertSoldierTemplate=gltf.scene;bots.forEach(applySoldierModel);setupPlayerAvatar();
+  console.info('Desert soldier GLB loaded for Terrorist player team');
+ },undefined,err=>console.warn('Desert soldier variant unavailable',err));
+ // Animation libraries are cosmetic; load them after the map and first playable weapon.
+ idleQueue(()=>Promise.all(animationPackUrls.map(url=>new Promise(resolve=>{
+  soldierLoader.load(url,gltf=>resolve(gltf.animations||[]),undefined,err=>{console.warn('Animation pack unavailable',url,err);resolve([])});
+ }))).then(groups=>{
+  const existing=new Set(soldierClips.map(clip=>clip.name));
+  groups.flat().forEach(clip=>{if(!existing.has(clip.name)){soldierClips.push(clip);existing.add(clip.name)}});
+  bots.forEach(applySoldierModel);setupPlayerAvatar();
+  console.info('Animation libraries loaded',soldierClips.length,'clips');
+ }),2600);
+}
+const scene=new THREE.Scene();scene.background=null;scene.fog=new THREE.Fog(0xb8b2a2,58,152);
+// Physically based desert atmosphere, with a procedural high-altitude cloud layer.
+const skyDome=new Sky();skyDome.scale.setScalar(450);skyDome.material.uniforms.turbidity.value=7.2;skyDome.material.uniforms.rayleigh.value=2.1;skyDome.material.uniforms.mieCoefficient.value=.0045;skyDome.material.uniforms.mieDirectionalG.value=.82;scene.add(skyDome);
+const skySunDirection=new THREE.Vector3(-.43,.78,.46).normalize();
+skyDome.material.uniforms.sunPosition.value.copy(skySunDirection).multiplyScalar(1000);
+const isMobile=matchMedia('(pointer:coarse)').matches||innerWidth<800;
+function createDesertCloudTexture(){
+ const canvas=document.createElement('canvas');canvas.width=isMobile?768:1024;canvas.height=isMobile?384:512;
+ const ctx=canvas.getContext('2d');
+ const cloud=(x,y,rx,ry,alpha)=>{
+  const g=ctx.createRadialGradient(x,y,Math.min(rx,ry)*.08,x,y,Math.max(rx,ry));
+  g.addColorStop(0,'rgba(255,249,235,'+alpha+')');g.addColorStop(.48,'rgba(255,246,226,'+(alpha*.48)+')');g.addColorStop(1,'rgba(255,246,226,0)');
+  ctx.save();ctx.translate(x,y);ctx.scale(1,ry/rx);ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,rx,0,Math.PI*2);ctx.fill();ctx.restore();
+ };
+ // Keep the horizon mostly clear, like a dry Mediterranean desert afternoon.
+ for(let i=0;i<54;i++){
+  const x=Math.random()*canvas.width,y=90+Math.random()*390;
+  const rx=35+Math.random()*120,ry=12+Math.random()*35;
+  cloud(x,y,rx,ry,.10+Math.random()*.13);
+  if(i%3===0)cloud(x+rx*.55,y-ry*.22,rx*.62,ry*.72,.10);
+ }
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=THREE.RepeatWrapping;texture.needsUpdate=true;return texture;
+}
+const cloudLayer=new THREE.Mesh(new THREE.SphereGeometry(430,48,32),new THREE.MeshBasicMaterial({map:createDesertCloudTexture(),transparent:true,opacity:.38,depthWrite:false,side:THREE.BackSide,color:0xffffff}));
+cloudLayer.renderOrder=1;scene.add(cloudLayer);
+const sunGlow=new THREE.Mesh(new THREE.SphereGeometry(2.1,20,16),new THREE.MeshBasicMaterial({color:0xffe6b5,toneMapped:false}));
+sunGlow.position.copy(skySunDirection).multiplyScalar(360);scene.add(sunGlow);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,180);camera.position.set(0,1.7,19.5);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?.72:1.15));renderer.shadowMap.enabled=!isMobile;renderer.shadowMap.type=THREE.BasicShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdcecff,0x66513a,2.15));const sun=new THREE.DirectionalLight(0xffdfb0,2.8);sun.position.copy(skySunDirection).multiplyScalar(55);sun.castShadow=!isMobile;sun.shadow.mapSize.set(512,512);sun.shadow.camera.left=-44;sun.shadow.camera.right=44;sun.shadow.camera.top=44;sun.shadow.camera.bottom=-44;sun.shadow.camera.near=.5;sun.shadow.camera.far=110;sun.shadow.bias=-.00018;sun.shadow.normalBias=.025;scene.add(sun);const desertFill=new THREE.DirectionalLight(0xa9c5dc,.62);desertFill.position.set(22,13,-24);scene.add(desertFill);
+const materialCache=new Map(),boxGeometryCache=new Map(),cylinderGeometryCache=new Map();
+let dustParticles=null,dustParticlePositions=null;
+function addDustAtmosphere(bounds){
+ if(dustParticles){scene.remove(dustParticles);dustParticles.geometry.dispose();dustParticles.material.dispose()}
+ const count=isMobile?12:40,positions=new Float32Array(count*3);
+ const span=bounds.getSize(new THREE.Vector3());
+ for(let i=0;i<count;i++){
+  positions[i*3]=bounds.min.x+Math.random()*span.x;
+  positions[i*3+1]=bounds.min.y+1.2+Math.random()*Math.min(12,span.y+8);
+  positions[i*3+2]=bounds.min.z+Math.random()*span.z;
+ }
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+ const material=new THREE.PointsMaterial({color:0xe5c99c,size:isMobile?.045:.06,transparent:true,opacity:.19,depthWrite:false,sizeAttenuation:true});
+ dustParticles=new THREE.Points(geometry,material);dustParticlePositions=positions;scene.add(dustParticles);
+}
+let dustUpdateFrame=0;
+function updateDustAtmosphere(dt){
+ if(!dustParticles||!dustParticlePositions||!mapBounds)return;
+ if((dustUpdateFrame++%4)!==0)return;
+ const p=dustParticlePositions;
+ for(let i=0;i<p.length;i+=3){
+  p[i]+=.12*dt;p[i+1]+=.025*dt;
+  if(p[i]>mapBounds.max.x)p[i]=mapBounds.min.x;
+  if(p[i+1]>mapBounds.max.y+13)p[i+1]=mapBounds.min.y+1;
+ }
+ dustParticles.geometry.attributes.position.needsUpdate=true;
+}
+function addDesertSurfaceDetail(bounds){
+ const count=isMobile?10:32;
+ const geometry=new THREE.IcosahedronGeometry(.13,0);
+ const material=new THREE.MeshStandardMaterial({color:0x88765c,roughness:1,metalness:0});
+ const stones=new THREE.InstancedMesh(geometry,material,count);
+ stones.castShadow=false;stones.receiveShadow=false;
+ const ray=new THREE.Raycaster(),dummy=new THREE.Object3D(),normalMatrix=new THREE.Matrix3();
+ const span=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+ let placed=0,tries=0;
+ while(placed<count&&tries<count*12){
+  tries++;
+  const x=bounds.min.x+Math.random()*span.x,z=bounds.min.z+Math.random()*span.z;
+  if(Math.hypot(x-center.x,z-center.z)<8)continue;
+  ray.set(new THREE.Vector3(x,bounds.max.y+8,z),new THREE.Vector3(0,-1,0));
+  const hit=ray.intersectObject(mapRoot,true).find(h=>h.face&&h.face.normal.clone().applyMatrix3(normalMatrix.getNormalMatrix(h.object.matrixWorld)).y>.88);
+  if(!hit)continue;
+  const scale=.28+Math.random()*.9;
+  dummy.position.copy(hit.point).add(new THREE.Vector3(0,.025,0));
+  dummy.rotation.set(Math.random()*.3,Math.random()*Math.PI*2,Math.random()*.3);
+  dummy.scale.set(scale,scale*(.35+Math.random()*.25),scale*(.6+Math.random()*.5));
+  dummy.updateMatrix();stones.setMatrixAt(placed++,dummy.matrix);
+ }
+ stones.count=placed;stones.instanceMatrix.needsUpdate=true;
+ if(placed)mapRoot.add(stones);
+}
+const mat=(c,r=.85,m=0)=>{const key=[c,r,m].join(':');if(!materialCache.has(key))materialCache.set(key,new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m}));return materialCache.get(key)};
+const boxGeometry=(x,y,z)=>{const key=[x,y,z].join(':');if(!boxGeometryCache.has(key))boxGeometryCache.set(key,new THREE.BoxGeometry(x,y,z));return boxGeometryCache.get(key)};
+let mapReady=false,mapBounds=null,playerSpawn=null;
+const objectiveSites=[];
+let plantedBomb=null,bombPlantProgress=0,bombDefuseProgress=0,bombTime=35,bombDefuser=null;
+// Collected from the imported GLB for lightweight map collision metadata.
+const colliders=[];
+const mapRaycaster=new THREE.Raycaster();
+const botSightRay=new THREE.Raycaster();
+// Triangle-accurate static collision built directly from the imported Dust2 GLB.
+const mapOctree=new Octree();
+const mapCollisionCapsule=new Capsule(new THREE.Vector3(),new THREE.Vector3(0,1.24,0),.48);
+let mapOctreeReady=false;
+const mapRoot=new THREE.Group();
+scene.add(mapRoot);
+const mapLoader=new GLTFLoader();
+// Optional concrete detail texture is not bundled in this build; keep the material pass safely disabled.
+const concreteDetailMap=null;
+function applyDust2MaterialPass(root){
+ if(!root||!concreteDetailMap)return;
+ root.traverse(o=>{
+  if(!o.isMesh||!o.material)return;
+  const materials=Array.isArray(o.material)?o.material:[o.material];
+  materials.forEach(m=>{
+   const name=(m.name||o.name||'').toLowerCase();
+   if(/concrete|cement|plaster|stone_wall/.test(name)&&!m.map){
+    const detail=concreteDetailMap.clone();
+    detail.needsUpdate=true;
+    m.map=detail;
+    m.roughness=Math.max(m.roughness??.82,.9);
+    m.metalness=Math.min(m.metalness??0,.04);
+    m.needsUpdate=true;
+   }
+   if(/sand|sandstone|desert|stucco/.test(name)){
+    if(m.color)m.color.lerp(new THREE.Color(0xd8bd91),.10);
+    m.roughness=Math.max(m.roughness??.84,.88);
+    m.metalness=Math.min(m.metalness??0,.03);
+   }else if(/metal|steel|iron/.test(name)){
+    m.roughness=Math.min(m.roughness??.7,.58);
+    m.metalness=Math.max(m.metalness??0,.28);
+   }else if(/glass/.test(name)){
+    m.roughness=Math.min(m.roughness??.5,.24);
+    m.metalness=Math.min(m.metalness??0,.08);
+   }
+  });
+ });
+}
+mapLoader.load(dust2MapUrl,gltf=>{
+ const model=gltf.scene;
+ model.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(model);
+ const size=bounds.getSize(new THREE.Vector3());
+ const center=bounds.getCenter(new THREE.Vector3());
+ const horizontal=Math.max(size.x,size.z)||1;
+ // Dust2's full playable footprint should read as a large tactical map, not a tiny arena.
+  const scale=100/horizontal;
+ model.scale.setScalar(scale);
+ model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+ model.traverse(o=>{
+  if(o.isMesh){
+   // Keep the imported Dust2 GLB as real depth-bearing geometry. Enable
+   // directional shading and desktop cast shadows so walls, arches, stairs,
+   // rooftops and props read as solid 3D structures rather than a flat scene.
+   o.castShadow=!isMobile;
+   o.receiveShadow=!isMobile;
+   o.frustumCulled=true;
+   if(o.geometry && !o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+   if(o.material){
+    const materials=Array.isArray(o.material)?o.material:[o.material];
+    materials.forEach(m=>{const surfaceName=(m.name||'').toLowerCase();if(/sand|stone|concrete|wall|ground|floor|brick/.test(surfaceName)){m.roughness=Math.max(m.roughness??.8,.82);m.metalness=Math.min(m.metalness??0,.08)}m.envMapIntensity=.35;for(const key of ['map','emissiveMap']){const tex=m[key];if(tex){tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(isMobile?2:4,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true}}for(const key of ['normalMap','roughnessMap','metalnessMap','aoMap','alphaMap','bumpMap']){const tex=m[key];if(tex){tex.anisotropy=Math.min(isMobile?2:4,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true}}m.side=THREE.DoubleSide;m.needsUpdate=true});if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();
+   }
+  }
+ });
+ // Replace any previous arena geometry and derived spawn data. The imported
+ // Dust2 GLB is the sole playable map; no old forest/procedural floor remains.
+ mapRoot.clear();
+ colliders.length=0;
+ objectiveSites.forEach(site=>scene.remove(site.marker));
+ objectiveSites.length=0;
+ bots.forEach(bot=>scene.remove(bot));
+ bots=[];
+ mapOctreeReady=false;
+ mapRoot.name='Dust2_Map';
+ mapRoot.add(model);
+ applyDust2MaterialPass(model);
+ mapRoot.updateMatrixWorld(true);
+ // Build a triangle-level spatial index from the final transformed GLB meshes.
+ // Octree queries are cheap enough to use for each player/bot movement substep.
+ mapOctree.fromGraphNode(model);
+ mapOctreeReady=true;
+ console.info('Dust2 triangle collision octree ready');
+ // Confirm the imported map contains actual 3D geometry and retain its full
+ // vertical range for camera clipping, fog and floor/collision queries.
+ let mapMeshCount=0, mapTriangleCount=0;
+ model.traverse(o=>{if(o.isMesh&&o.geometry){mapMeshCount++;const index=o.geometry.index;mapTriangleCount+=index?index.count/3:(o.geometry.attributes.position?.count||0)/3;}});
+ console.info('Dust2 3D geometry:',mapMeshCount,'meshes,',Math.round(mapTriangleCount),'triangles; vertical span:',new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y.toFixed(2));
+ // Build lightweight walk-blocking boxes from the imported map's solid architectural meshes.
+ model.traverse(o=>{
+  if(!o.isMesh||!o.geometry)return;
+  const b=new THREE.Box3().setFromObject(o),v=b.getSize(new THREE.Vector3());
+  // Include larger architectural wall segments too; the old 18-unit cap
+  // silently skipped many long walls and building shells in the GLB.
+  // Include narrow pillars, door frames and thin wall meshes in broad phase.
+  // Keep a broad-phase bound for every substantial vertical surface. Thin
+  // pillars, door frames and rotated wall meshes must not disappear from collision.
+  if(v.y>.55&&v.y<48&&Math.max(v.x,v.z)>.025&&Math.min(v.x,v.z)<48){
+   const c=b.getCenter(new THREE.Vector3());
+   colliders.push({mesh:o,minX:b.min.x,maxX:b.max.x,minY:b.min.y,maxY:b.max.y,minZ:b.min.z,maxZ:b.max.z});
+  }
+ });
+ mapBounds=new THREE.Box3().setFromObject(model);
+ const mapSpan=mapBounds.getSize(new THREE.Vector3());
+ scene.fog.near=Math.max(48,mapSpan.length()*.55);
+ scene.fog.far=Math.max(135,mapSpan.length()*1.55);
+ playerSpawn=findWalkableSpawn(model,mapBounds);
+ if(playerSpawn){
+  camera.position.copy(playerSpawn);
+  camera.position.y+=playerEyeHeight;
+  // Face from the T-side spawn down the map's long axis toward the opposite team.
+  yaw=mapLayout?.axis==='x'?-Math.PI/2:Math.PI;
+  camera.rotation.set(pitch,yaw,0,'YXZ');
+  mapReady=true;
+  setupPlayerAvatar();
+  createObjectiveSites();
+  // Keep the imported Dust2 GLB unobstructed; skip procedural surface meshes.
+  addDustAtmosphere(mapBounds);
+  $('start').disabled=false;
+  $('start').textContent='DEPLOY';
+  $('hint').textContent='Dust2 map loaded · WASD / touch controls';
+  console.info('Dust2 map ready',size.toArray(),'spawn',playerSpawn.toArray());
+ }else{
+  $('message').textContent='NO WALKABLE SPAWN FOUND';
+  $('hint').textContent='Map loaded, but no safe floor position was found. Tap RETRY MAP to reload.';
+  $('start').disabled=false;
+  $('start').textContent='RETRY MAP';
+  $('start').onclick=()=>location.reload();
+ }
+},undefined,err=>{console.error('Could not load Dust2 map GLB',err);$('message').textContent='MAP LOAD ERROR';$('hint').textContent='Map failed to load. Tap RETRY MAP to try again.';$('start').disabled=false;$('start').textContent='RETRY MAP';$('start').onclick=()=>location.reload();});
+function mapWallClear(x,z,radius=.42,baseY=0){
+  if(!mapRoot.children.length)return false;
+  // Broad phase: query only GLB meshes close to the player's capsule.
+  const candidates=[];
+  const reach=radius+.07,bodyTop=baseY+1.72;
+  for(let i=0;i<colliders.length;i++){
+   const c=colliders[i];
+   if(c.maxX<x-reach||c.minX>x+reach||c.maxZ<z-reach||c.minZ>z+reach)continue;
+   if(c.maxY<baseY+.12||c.minY>bodyTop)continue;
+   candidates.push(c.mesh);
+  }
+  if(!candidates.length)return true;
+  // Cast inward from the capsule perimeter. This catches surfaces even when
+  // the previous frame has already put the camera center inside a GLB mesh.
+  // Five heights approximate the player's full standing collision capsule.
+  const heights=[baseY+.18,baseY+.58,baseY+1.02,baseY+1.48,baseY+1.68];
+  const origin=new THREE.Vector3();
+  const directions=[];
+  for(let i=0;i<24;i++){
+   const a=i*Math.PI*2/24;
+   directions.push(new THREE.Vector3(-Math.cos(a),0,-Math.sin(a)));
+  }
+  mapRaycaster.near=.001;
+  mapRaycaster.far=radius*2+.14;
+  for(const y of heights){
+   for(let i=0;i<directions.length;i++){
+    const inward=directions[i];
+    origin.set(x-inward.x*(radius+.07),y,z-inward.z*(radius+.07));
+    mapRaycaster.set(origin,inward);
+    const hit=mapRaycaster.intersectObjects(candidates,false)[0];
+    if(hit&&hit.distance<radius*2+.12)return false;
+   }
+  }
+  return true;
+ }
+const floorRaycaster=new THREE.Raycaster();
+function floorHeightAt(x,z,maxStepUp=Infinity,referenceY=null){
+ const rayTop=mapBounds?mapBounds.max.y+Math.max(10,mapBounds.getSize(new THREE.Vector3()).y*.1):80;
+ floorRaycaster.set(new THREE.Vector3(x,rayTop,z),new THREE.Vector3(0,-1,0));
+ const hits=floorRaycaster.intersectObject(mapRoot,true);
+ const floor=hits.find(h=>{
+  if(!h.face)return false;
+  const normal=h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).normalize();
+  // Only walk on upward-facing surfaces, and never snap the player up onto
+  // a roof or the top of the entire map when another floor is below.
+  return normal.y>.65&&(referenceY===null||h.point.y<=referenceY+maxStepUp);
+ });
+ return floor?floor.point.y:null;
+}
+// Dust2 uses opposite ends of its long axis for the two team spawns.
+let mapLayout=null;
+function mapLongAxis(bounds){
+ const span=bounds.getSize(new THREE.Vector3());
+ return span.x>=span.z?'x':'z';
+}
+function mapPointAt(longFraction,crossFraction=.5){
+ if(!mapLayout)return new THREE.Vector3();
+ const {axis,minLong,maxLong,minCross,maxCross}=mapLayout;
+ const p=new THREE.Vector3();
+ p[axis]=THREE.MathUtils.lerp(minLong,maxLong,longFraction);
+ p[axis==='x'?'z':'x']=THREE.MathUtils.lerp(minCross,maxCross,crossFraction);
+ return p;
+}
+function playerSpawnCapsuleClear(x,z,floorY){
+ if(!mapOctreeReady)return mapWallClear(x,z,.55,floorY);
+ // Match the full-height capsule used during movement before accepting a spawn.
+ mapCollisionCapsule.radius=.48;
+ mapCollisionCapsule.start.set(x,floorY+.50,z);
+ mapCollisionCapsule.end.set(x,floorY+1.24,z);
+ return !mapOctree.capsuleIntersect(mapCollisionCapsule);
+}
+function findWalkableNear(targetX,targetZ,maxRadius=8,zone=null){
+ const floorRay=new THREE.Raycaster();
+ const rayTop=mapBounds.max.y+Math.max(10,mapBounds.getSize(new THREE.Vector3()).y*.1);
+ const verticalSpan=mapBounds.getSize(new THREE.Vector3()).y;
+ const groundLimit=mapBounds.min.y+Math.max(3.5,verticalSpan*.12);
+ const samples=32,normalMatrix=new THREE.Matrix3();
+ for(let ring=0;ring<=maxRadius;ring+=.5){
+  const count=ring===0?1:samples;
+  for(let i=0;i<count;i++){
+   const angle=i*Math.PI*2/count;
+   const x=targetX+Math.cos(angle)*ring,z=targetZ+Math.sin(angle)*ring;
+   if(x<mapBounds.min.x+1||x>mapBounds.max.x-1||z<mapBounds.min.z+1||z>mapBounds.max.z-1)continue;
+   if(zone){
+    const long=mapLayout.axis==='x'?x:z,cross=mapLayout.axis==='x'?z:x;
+    const lf=(long-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);
+    const cf=(cross-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
+    if(lf<zone.longMin||lf>zone.longMax||cf<zone.crossMin||cf>zone.crossMax)continue;
+   }
+   floorRay.set(new THREE.Vector3(x,rayTop,z),new THREE.Vector3(0,-1,0));
+   const floors=floorRay.intersectObject(mapRoot,true);
+   const floor=floors.find(h=>{
+    if(!h.face||h.point.y>groundLimit)return false;
+    const normal=h.face.normal.clone().applyMatrix3(normalMatrix.getNormalMatrix(h.object.matrixWorld)).normalize();
+    return normal.y>.72;
+   });
+   if(!floor||!mapWallClear(x,z,.55,floor.point.y)||!playerSpawnCapsuleClear(x,z,floor.point.y))continue;
+   const headRay=new THREE.Raycaster();
+   headRay.set(new THREE.Vector3(x,floor.point.y+1.72,z),new THREE.Vector3(0,1,0));headRay.far=.42;
+   if(headRay.intersectObject(mapRoot,true).length)continue;
+   return new THREE.Vector3(x,floor.point.y+.08,z);
+  }
+ }
+ return null;
+}
+function findWalkableSpawn(model,bounds){
+ const center=bounds.getCenter(new THREE.Vector3());
+ const axis=mapLongAxis(bounds),crossAxis=axis==='x'?'z':'x';
+ mapLayout={axis,minLong:bounds.min[axis],maxLong:bounds.max[axis],minCross:bounds.min[crossAxis],maxCross:bounds.max[crossAxis],center};
+ // Wide deployment pads at the two opposite ends of Dust2. The cross-lane
+ // range is intentionally broad so the pads cover the real T/CT compounds,
+ // rather than a thin strip through the middle of each end.
+ mapLayout.spawnZones={
+  attackers:{name:'T SPAWN',longMin:.035,longMax:.245,crossMin:.14,crossMax:.86},
+  defenders:{name:'CT SPAWN',longMin:.755,longMax:.965,crossMin:.14,crossMax:.86}
+ };
+ const zone=mapLayout.spawnZones.attackers;
+ // Search a grid across the whole T pad; each candidate is checked against
+ // triangle collision, floor slope, overhead clearance and the player capsule.
+ const longSlots=[.12,.28,.44,.60,.76,.92],crossSlots=[.12,.28,.44,.60,.76,.92];
+ for(const lf of longSlots)for(const cf of crossSlots){
+  const target=mapPointAt(THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf));
+  const spawn=findWalkableNear(target.x,target.z,2.5,zone);
+  if(spawn){
+   mapLayout.playerSpawnFraction=(spawn[axis]-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);
+   mapLayout.playerSpawnCrossFraction=(spawn[crossAxis]-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
+   mapLayout.playerSpawnZone='attackers';
+   mapLayout.teamSpawnPoints={attackers:[spawn.clone()],defenders:[]};
+   return spawn;
+  }
+ }
+ console.warn('No collision-safe floor found inside Dust2 T spawn zone');
+ return null;
+}
+// simple weapon held in view
+const gun=new THREE.Group();const metal=mat(0x242b30,.35,.7),dark=mat(0x111518,.55,.2);let receiver=new THREE.Mesh(new THREE.BoxGeometry(.18,.16,.55),metal);receiver.position.set(.36,-.28,-.65);gun.add(receiver);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.65,10),dark);barrel.rotation.x=-Math.PI/2;barrel.position.set(.36,-.24,-1.1);gun.add(barrel);let grip=new THREE.Mesh(new THREE.BoxGeometry(.12,.28,.16),dark);grip.position.set(.36,-.47,-.48);grip.rotation.x=-.2;gun.add(grip);camera.add(gun);scene.add(camera);
+// Load the CS2 AK-47 from the repository and replace the primitive placeholder.
+function attachEnemyAK(enemy){
+ if(!enemyAKTemplate||!enemy)return;
+ const holder=new THREE.Group();
+ const rifle=enemyAKTemplate.clone(true);
+ rifle.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
+ holder.add(rifle);
+ rifle.updateMatrixWorld(true);
+ const sourceBounds=new THREE.Box3().setFromObject(rifle);
+ const size=sourceBounds.getSize(new THREE.Vector3());
+ const longest=Math.max(size.x,size.y,size.z)||1;
+ holder.scale.setScalar(.92/longest);
+ // Normalize the barrel direction toward the enemy's local +Z.
+ holder.rotation.y=size.x>size.z?Math.PI/2:0;
+ holder.updateMatrixWorld(true);
+ const fittedBounds=new THREE.Box3().setFromObject(holder);
+ const center=fittedBounds.getCenter(new THREE.Vector3());
+ holder.position.set(.34-center.x,1.34-center.y,.12-center.z);
+ holder.rotation.x=-.08;
+ holder.rotation.z=.02;
+ enemy.add(holder);
+ enemy.userData.enemyWeapon=holder;
+}
+function attachAKToAllEnemies(){bots.forEach(attachEnemyAK)}
+const weaponDefinitions=[
+ {name:'AK-47',url:ak47ModelUrl,format:'gltf',length:1.18,price:2700,mag:30,reserve:90,detail:'Automatic assault rifle'},
+ {name:'P90',url:p90Url,format:'fbx',length:.92,price:2350,mag:50,reserve:150,detail:'High-capacity automatic'},
+ {name:'PISTOL',url:pistolUrl,format:'fbx',length:.72,price:500,mag:15,reserve:45,detail:'Semi-automatic sidearm'},
+ {name:'REVOLVER',url:revolverUrl,format:'fbx',length:.78,price:900,mag:6,reserve:24,detail:'Heavy high-damage sidearm'},
+ {name:'RIFLE',url:rifleUrl,format:'fbx',length:1.02,price:2100,mag:30,reserve:90,detail:'Assault rifle'},
+ {name:'SHOTGUN',url:shotgunUrl,format:'fbx',length:1.08,price:1800,mag:8,reserve:32,detail:'Close-range weapon'},
+ {name:'SNIPER',url:sniperUrl,format:'fbx',length:1.18,price:4750,mag:10,reserve:30,detail:'Long-range precision rifle'}
+];
+const weaponTemplates=new Array(weaponDefinitions.length).fill(null);
+let selectedWeapon=2;
+let cash=8000,shopOpen=false;
+function mountWeapon(index){
+ const template=weaponTemplates[index];if(!template)return;
+ if(gun.userData.weaponModel)gun.remove(gun.userData.weaponModel);
+ const root=new THREE.Group(),model=template.clone(true);
+ model.traverse(o=>{
+  if(!o.isMesh)return;
+  o.castShadow=false;o.receiveShadow=false;o.frustumCulled=false;
+  if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{m.side=THREE.DoubleSide;m.needsUpdate=true})}
+ });
+ root.add(model);model.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),longest=Math.max(size.x,size.y,size.z)||1;
+ // Normalize every imported weapon to a consistent first-person length and
+ // point its long axis down the camera's -Z viewing direction.
+ root.scale.setScalar(weaponDefinitions[index].length/longest);
+ // Imported weapon packs do not share a forward axis. Rotate the model's
+ // longest dimension onto the camera's -Z aim axis, including Y-up FBX guns.
+ if(size.y>=size.x&&size.y>=size.z){
+  root.rotation.x=-Math.PI/2;
+ }else if(size.x>=size.z){
+  root.rotation.y=Math.PI/2;
+ }else{
+  root.rotation.y=Math.PI;
+ }
+ root.updateMatrixWorld(true);
+ const fitted=new THREE.Box3().setFromObject(root),center=fitted.getCenter(new THREE.Vector3());
+ root.position.set(.34-center.x,-.32-center.y,-.78-center.z);
+ root.visible=true;
+ gun.add(root);gun.userData.weaponModel=root;
+ $('weapon').firstChild.textContent=weaponDefinitions[index].name+' ';
+}
+function updateCash(){const value='$'+cash.toLocaleString('en-US');$('cash').textContent=value;$('buy-balance').textContent=value}
+function renderBuyMenu(){$('buy-grid').innerHTML=weaponDefinitions.map((w,i)=>'<button class="buy-card" data-weapon="'+i+'" '+(!weaponTemplates[i]||cash<w.price?'disabled':'')+'><span><strong>'+w.name+'</strong><small>'+w.detail+' · '+w.mag+' rounds</small></span><em>$'+w.price.toLocaleString('en-US')+'</em></button>').join('');updateCash()}
+function openBuyMenu(){if(shopOpen)return;shopOpen=true;mouseFire=false;touchFire=false;$('buy-menu').classList.add('open');weaponDefinitions.forEach((_,i)=>loadWeapon(i));renderBuyMenu()}
+function closeBuyMenu(){shopOpen=false;$('buy-menu').classList.remove('open');if(active&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.()}
+function buyWeapon(index){const w=weaponDefinitions[index];if(!w||!weaponTemplates[index]){$('buy-foot').firstElementChild.textContent='Weapon model is still loading.';return}if(cash<w.price){$('buy-foot').firstElementChild.textContent='Not enough cash for '+w.name+'.';return}cash-=w.price;selectedWeapon=index;mountWeapon(index);ammo=w.mag;reserve=w.reserve;reloading=false;reloadAnim=0;updateHud();renderBuyMenu();$('buy-foot').firstElementChild.textContent=w.name+' purchased and equipped.'}
+
+const gltfWeaponLoader=new GLTFLoader(),fbxWeaponLoader=new FBXLoader();
+const weaponLoads=new Set();
+function loadWeapon(index){
+ if(weaponLoads.has(index)||weaponTemplates[index])return;
+ weaponLoads.add(index);
+ const def=weaponDefinitions[index],loader=def.format==='gltf'?gltfWeaponLoader:fbxWeaponLoader;
+ loader.load(def.url,result=>{
+  weaponTemplates[index]=def.format==='gltf'?result.scene:result;
+  if(index===0){enemyAKTemplate=result.scene;attachAKToAllEnemies();if(playerAvatar)attachPlayerAK(playerAvatar.userData.model)}
+  if(index===selectedWeapon)mountWeapon(index);
+  if(shopOpen)renderBuyMenu();
+  console.info(def.name+' model loaded');
+ },undefined,err=>{weaponLoads.delete(index);console.error('Could not load '+def.name+' model',err)});
+}
+// Only the starting pistol and AK (bot weapon) are required for the first match.
+loadWeapon(2);loadWeapon(0);
+gun.clear();
+// First-person viewmodel arms: desert combat sleeves, cuffs and tactical gloves.
+// They live on the camera-mounted weapon rig, so they remain aligned with the
+// weapon during aiming, recoil and mobile touch-look.
+const viewArms=new THREE.Group();
+ // Raise the forearms into the lower camera frame and keep the hands close to
+ // the weapon. The previous rig sat too far below the camera.
+ viewArms.position.set(0,.22,0);
+ const sleeveMat=new THREE.MeshStandardMaterial({color:0x75684d,roughness:.94,metalness:0});
+ const cuffMat=new THREE.MeshStandardMaterial({color:0x4b493b,roughness:.9,metalness:0});
+ const gloveMat=new THREE.MeshStandardMaterial({color:0x242a28,roughness:.82,metalness:.02});
+ const gloveDetailMat=new THREE.MeshStandardMaterial({color:0x55564a,roughness:.88,metalness:0});
+ function viewArmSegment(a,b,r1,r2,material){
+  const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),delta=end.clone().sub(start);
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,delta.length(),14,1),material);
+  mesh.position.copy(start).add(end).multiplyScalar(.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+  mesh.frustumCulled=false;mesh.renderOrder=2;viewArms.add(mesh);return mesh;
+ }
+ function viewArmJoint(p,r,material){
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),material);
+  mesh.position.set(...p);mesh.scale.y=.9;mesh.frustumCulled=false;mesh.renderOrder=2;viewArms.add(mesh);return mesh;
+ }
+ // Sleeves enter from the bottom corners; gloved hands meet the fore-end and grip.
+ viewArmSegment([-.70,-.79,-.22],[-.43,-.53,-.62],.17,.135,sleeveMat);
+ viewArmSegment([-.43,-.53,-.62],[-.19,-.40,-.83],.135,.095,cuffMat);
+ viewArmJoint([-.16,-.39,-.84],.105,gloveMat);
+ viewArmSegment([-.16,-.39,-.84],[.07,-.35,-.83],.082,.065,gloveMat);
+ viewArmSegment([.72,-.78,-.18],[.55,-.52,-.56],.17,.135,sleeveMat);
+ viewArmSegment([.55,-.52,-.56],[.43,-.43,-.72],.135,.095,cuffMat);
+ viewArmJoint([.42,-.42,-.74],.105,gloveMat);
+ viewArmSegment([.42,-.42,-.74],[.32,-.39,-.60],.08,.06,gloveMat);
+ viewArmSegment([-.13,-.40,-.86],[-.02,-.37,-.81],.04,.03,gloveDetailMat);
+ viewArmSegment([.40,-.43,-.75],[.35,-.40,-.68],.038,.028,gloveDetailMat);
+ viewArms.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
+ // Do not mount a separate arm pair to the camera: the desert soldier avatar\n// is the player's body. Keeping duplicate camera-parented arms made the view\n// feel like the camera was attached to floating arms instead of the player.\nviewArms.visible=false;
+const muzzleFlash=new THREE.Group();
+const flashMat=new THREE.MeshBasicMaterial({color:0xffb12b,transparent:true,opacity:.95,side:THREE.DoubleSide,depthWrite:false});
+const flashCore=new THREE.Mesh(new THREE.PlaneGeometry(.24,.24),flashMat);
+const flashGlow=new THREE.Mesh(new THREE.PlaneGeometry(.42,.12),new THREE.MeshBasicMaterial({color:0xffe6a0,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false}));
+flashGlow.rotation.z=.7;muzzleFlash.add(flashCore,flashGlow);
+muzzleFlash.position.set(.36,-.31,-1.55);muzzleFlash.visible=false;gun.add(muzzleFlash);
+const muzzleLight=new THREE.PointLight(0xff9b32,0,3,2);muzzleLight.position.copy(muzzleFlash.position);gun.add(muzzleLight);
+gun.userData.muzzleFlash=muzzleFlash;gun.userData.muzzleLight=muzzleLight;
+let yaw=0,pitch=0,health=100,armor=100,ammo=15,reserve=45,scoreB=0,scoreR=0,round=1,time=120,active=false,reloading=false,lastShot=0,playerVel=new THREE.Vector3(),keys={},bots=[],last=performance.now(),moveTouch={x:0,y:0},touchFire=false,mouseFire=false;
+let weaponKick=0,cameraRecoil=0,reloadAnim=0,muzzleTimer=0,jumpHeight=0,jumpVelocity=0;
+const shellCasings=[];
+const $=id=>document.getElementById(id);function updateHud(){$('health').textContent=health;$('armor').textContent=armor;$('ammo').textContent=ammo;$('reserve').textContent=reserve;$('score').textContent='BLUE '+scoreB+' : '+scoreR+' RED';$('round').textContent='ROUND '+round;$('clock').textContent=String(Math.floor(time/60)).padStart(2,'0')+':'+String(Math.max(0,Math.floor(time%60))).padStart(2,'0');updateCash()}
+// Lightweight synthesized game audio: no external sound files or extra downloads.
+let audioContext=null,masterGain=null,footstepClock=0,lastFootstep=0;
+function initAudio(){
+ if(audioContext){if(audioContext.state==='suspended')audioContext.resume();return}
+ const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;
+ audioContext=new AudioCtx();masterGain=audioContext.createGain();masterGain.gain.value=.48;masterGain.connect(audioContext.destination);
+}
+function tone(freq,endFreq,duration,type='sawtooth',volume=.12,delay=0){
+ if(!audioContext)return;const t=audioContext.currentTime+delay,o=audioContext.createOscillator(),g=audioContext.createGain();
+ o.type=type;o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(Math.max(25,endFreq),t+duration);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+duration);
+ o.connect(g);g.connect(masterGain);o.start(t);o.stop(t+duration+.02);
+}
+function noiseBurst(duration=.12,volume=.16,filterFreq=1800){
+ if(!audioContext)return;const length=Math.max(1,Math.floor(audioContext.sampleRate*duration)),buffer=audioContext.createBuffer(1,length,audioContext.sampleRate),data=buffer.getChannelData(0);
+ for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*(1-i/length);
+ const src=audioContext.createBufferSource(),filter=audioContext.createBiquadFilter(),gain=audioContext.createGain(),t=audioContext.currentTime;
+ src.buffer=buffer;filter.type='lowpass';filter.frequency.value=filterFreq;gain.gain.setValueAtTime(volume,t);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+ src.connect(filter);filter.connect(gain);gain.connect(masterGain);src.start(t);src.stop(t+duration);
+}
+const assetSoundPools={
+ step:stepConcretePool,concrete:stepConcretePool,wood:stepWoodPool,carpet:stepCarpetPool,grass:stepGrassPool,
+ impact:impactGenericPool,metal:impactMetalPool,woodImpact:impactWoodPool,glass:impactGlassPool,soft:impactSoftPool
+};
+function playAssetSound(name,volume=.5){
+ const pool=assetSoundPools[name];if(!pool||!pool.length)return;
+ const src=pool[Math.floor(Math.random()*pool.length)],audio=new Audio(src);
+ audio.volume=volume;audio.play().catch(()=>{});
+}
+function playSound(name){
+ if(!audioContext)return;
+ if(name==='rifle'){noiseBurst(.19,.34,2600);tone(115,42,.16,'sawtooth',.22);tone(850,170,.055,'square',.055,.012)}
+ else if(name==='reload'){tone(720,480,.055,'square',.055);tone(510,330,.07,'square',.06,.24);noiseBurst(.055,.07,3200);tone(900,620,.08,'square',.05,.72)}
+ else if(name==='hit'){tone(260,90,.12,'triangle',.13);noiseBurst(.07,.09,1100)}
+ else if(name==='hurt'){tone(170,65,.22,'sawtooth',.14);noiseBurst(.13,.1,700)}
+ else if(name==='step'){playAssetSound('step',.38);}
+ else if(name==='empty'){tone(420,300,.06,'square',.06)}
+ else if(name==='round'){tone(440,660,.24,'sine',.12);tone(660,880,.3,'sine',.1,.2)}
+}
+function setupPlayerAvatar(){
+ if(!desertSoldierTemplate||!mapReady||!playerSpawn)return;
+ if(playerAvatar){scene.remove(playerAvatar);playerAvatar=null}
+ const model=cloneSkinned(desertSoldierTemplate);
+ model.updateMatrixWorld(true);
+ let bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
+ if(size.y>0){
+  model.scale.setScalar(1.8/size.y);
+  model.updateMatrixWorld(true);
+  bounds=new THREE.Box3().setFromObject(model);
+  playerEyeHeight=THREE.MathUtils.clamp(bounds.getSize(new THREE.Vector3()).y*.91,1.52,1.68);
+  // Dust2 can load before the desert soldier GLB. Reconcile the camera with
+  // the measured rig eye height once the real model is available, without
+  // teleporting a player who has already moved away from the spawn.
+  if(playerSpawn&&Math.hypot(camera.position.x-playerSpawn.x,camera.position.z-playerSpawn.z)<1.0){
+   camera.position.set(playerSpawn.x,playerSpawn.y+playerEyeHeight,playerSpawn.z);
+   camera.rotation.set(pitch,yaw,0,'YXZ');
+  }
+  const center=bounds.getCenter(new THREE.Vector3());
+  model.position.set(-center.x,-bounds.min.y,-center.z);
+ }
+ // Hide the head from the first-person camera, but keep the body visible when looking down.
+ model.traverse(o=>{
+  if(o.isMesh){
+   o.castShadow=!isMobile;o.receiveShadow=!isMobile;
+   if(/head|hair|helmet|face/i.test(o.name))o.visible=false;
+  }
+ });
+ playerAvatar=new THREE.Group();
+ playerAvatar.add(model);
+ playerAvatar.position.set(camera.position.x,camera.position.y-playerEyeHeight,camera.position.z);
+ playerAvatar.rotation.y=Math.PI;
+ // Drive every part of the desert soldier rig. Only remove root position
+  // tracks so animation does not pull the character away from the camera.
+  const mixer=new THREE.AnimationMixer(model),clips=soldierClips||[];
+  const findPlayerClip=pattern=>clips.find(c=>pattern.test(c.name));
+  const idleClip=findPlayerClip(/idle|stand|breath/i);
+  const walkClip=findPlayerClip(/walk|walking|jog|run|running|move|locomotion/i);
+  const aimClip=findPlayerClip(/aim|rifle|shoot|combat|fire/i);
+  const actions={};
+  if(idleClip)actions.idle=mixer.clipAction(idleClip);
+  if(walkClip){
+   const tracks=walkClip.tracks.filter(t=>{
+    const path=t.name.toLowerCase(),bone=path.split('.')[0];
+    const rootDrift=/(hips|root|armature)/i.test(bone)&&/\.position$/i.test(path);
+    return !rootDrift;
+   });
+   if(tracks.length)actions.move=mixer.clipAction(new THREE.AnimationClip(walkClip.name+'_player_full_body',walkClip.duration,tracks));
+  }
+  if(aimClip)actions.aim=mixer.clipAction(aimClip);
+  const initial=actions.idle||actions.aim||actions.move;
+ if(initial)initial.reset().setEffectiveWeight(1).play();
+ playerAvatar.userData.mixer=mixer;
+ playerAvatar.userData.actions=actions;
+ playerAvatar.userData.activeAction=initial||null;
+ playerAvatar.userData.model=model;
+ playerAvatar.userData.team=playerTeam;
+ // Keep the head hidden to avoid first-person camera clipping, while the
+ // complete animated body remains visible below the camera.
+ scene.add(playerAvatar);
+ playerAvatar.visible=true;
+ console.info('Full-body animated first-person player rig ready',Object.keys(actions));
+}
+function attachPlayerAK(model){
+ if(!model||!weaponTemplates[0])return;
+ let hand=null;
+ model.traverse(o=>{
+  if(!hand&&o.isBone&&/(right|_r|r_).*(hand|wrist)|(hand|wrist).*(right|_r|r_)/i.test(o.name))hand=o;
+ });
+ if(!hand){console.warn('Desert soldier right-hand bone not found; AK not attached');return}
+ const holder=new THREE.Group(),rifle=weaponTemplates[0].clone(true);
+ rifle.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
+ holder.add(rifle);
+ rifle.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(rifle),size=bounds.getSize(new THREE.Vector3());
+ const longest=Math.max(size.x,size.y,size.z)||1;
+ holder.scale.setScalar(.92/longest);
+ holder.rotation.y=size.x>size.z?Math.PI/2:0;
+ holder.updateMatrixWorld(true);
+ const fitted=new THREE.Box3().setFromObject(holder),center=fitted.getCenter(new THREE.Vector3());
+ holder.position.set(-center.x+.025,-center.y-.025,-center.z-.08);
+ // Slightly roll the receiver into a natural two-handed low-ready grip.
+ holder.rotation.x=-.08;
+ hand.add(holder);
+ playerAvatar.userData.playerWeapon=holder;
+}
+function updatePlayerAvatar(dt=0,moving=false){
+ if(!playerAvatar)return;
+ playerAvatar.position.set(camera.position.x,camera.position.y-playerEyeHeight,camera.position.z);
+ playerAvatar.rotation.y=yaw+Math.PI;
+ const data=playerAvatar.userData,actions=data.actions||{};
+ const desired=moving?(actions.move||actions.aim||actions.idle):(actions.idle||actions.aim||actions.move);
+ if(desired&&desired!==data.activeAction){
+  desired.reset().setEffectiveWeight(1).fadeIn(.18).play();
+  if(data.activeAction)data.activeAction.fadeOut(.18);
+  data.activeAction=desired;
+ }
+ if(data.mixer)data.mixer.update(dt);
+}
+function applySoldierModel(g){
+ if(!soldierTemplate||!g)return;
+ while(g.children.length)g.remove(g.children[0]);
+ const source=(g.userData.variant==='desert'&&desertSoldierTemplate)?desertSoldierTemplate:soldierTemplate;
+ const model=cloneSkinned(source);
+ model.updateMatrixWorld(true);
+ let bounds=new THREE.Box3().setFromObject(model), size=bounds.getSize(new THREE.Vector3());
+ if(size.y>0){
+   model.scale.setScalar(1.8/size.y);
+   model.updateMatrixWorld(true);
+   bounds=new THREE.Box3().setFromObject(model);
+   const center=bounds.getCenter(new THREE.Vector3());
+   model.position.set(-center.x,-bounds.min.y,-center.z);
+ }
+ model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
+ g.add(model);
+ const mixer=new THREE.AnimationMixer(model), clips=soldierClips;
+ const pick=patterns=>{
+   for(const pattern of patterns){
+     const found=clips.find(clip=>pattern.test(clip.name));
+     if(found)return found;
+   }
+   return null;
+ };
+ // Use the complete animation-pack clips on enemies: locomotion animates the
+ // whole soldier, while combat clips drive the upper body and weapon posture.
+ const idleClip=pick([/idle.*(rifle|weapon|combat)/i,/idle|stand|breath/i]);
+ const walkClip=pick([/walk.*(rifle|weapon|combat)/i,/walk|walking|jog|run|running|move|locomotion/i]);
+ const attackClip=pick([/shoot|fire|attack|combat|rifle.*(aim|fire)/i,/aim/i]);
+ const actions={};
+ if(idleClip)actions.idle=mixer.clipAction(idleClip);
+ if(walkClip){
+   const tracks=walkClip.tracks.filter(track=>{
+     const path=track.name.toLowerCase();
+     // Keep all body/arm/hand animation but remove root translation so the
+     // AI movement system, not the animation, controls world position.
+     return !(/(hips|root|armature)/i.test(path)&&/\.position$/i.test(path));
+   });
+   if(tracks.length)actions.move=mixer.clipAction(new THREE.AnimationClip(walkClip.name+'_enemy_full_body',walkClip.duration,tracks));
+ }
+ if(attackClip)actions.attack=mixer.clipAction(attackClip);
+ if(!actions.attack&&actions.move)actions.attack=actions.move;
+ const initial=actions.idle||actions.move||actions.attack;
+ if(initial)initial.reset().setEffectiveWeight(1).play();
+ for(const action of Object.values(actions))if(action!==initial)action.enabled=true;
+ const bones=[];
+ model.traverse(o=>{
+   if(!o.isBone)return;
+   const n=o.name.toLowerCase();
+   let kind=null;
+   if(/left.*(thigh|upleg|leg)|thigh.*left|upleg.*left/.test(n))kind='leftLeg';
+   else if(/right.*(thigh|upleg|leg)|thigh.*right|upleg.*right/.test(n))kind='rightLeg';
+   else if(/left.*(arm|shoulder)|upperarm.*left/.test(n))kind='leftArm';
+   else if(/right.*(arm|shoulder)|upperarm.*right/.test(n))kind='rightArm';
+   else if(/spine|chest/.test(n))kind='spine';
+   else if(/neck|head/.test(n))kind='head';
+   if(kind)bones.push({bone:o,kind,base:o.quaternion.clone()});
+ });
+ g.userData.mixer=mixer;
+ g.userData.actions=actions;
+ g.userData.activeAction=initial||null;
+ g.userData.proceduralBones=bones;
+ g.userData.animTime=Math.random()*Math.PI*2;
+ g.userData.animState='idle';
+ g.userData.model=model;
+ attachEnemyAK(g);
+}
+function setEnemyAnimation(g,state,dt){
+ const data=g.userData,actions=data.actions||{};
+ data.animTime=(data.animTime||0)+dt;
+ const desired=state==='move'?(actions.move||actions.idle||actions.attack):(state==='attack'?(actions.attack||actions.idle||actions.move):(actions.idle||actions.move||actions.attack));
+ if(desired&&desired!==data.activeAction){
+   desired.reset().setEffectiveTimeScale(state==='move'?.88:1).setEffectiveWeight(1).fadeIn(.22).play();
+   if(data.activeAction)data.activeAction.fadeOut(.22);
+   data.activeAction=desired;
+ }
+ if(data.mixer)data.mixer.update(dt);
+ // Procedural movement is only a fallback when the animation library has no walk cycle.
+ if(!actions.move){
+   const swing=state==='move'?Math.sin(data.animTime*7)*.42:Math.sin(data.animTime*1.7)*.025;
+   for(const item of data.proceduralBones||[]){
+     const {bone,kind,base}=item;
+     let angle=0;
+     if(kind==='leftLeg')angle=swing;
+     if(kind==='rightLeg')angle=-swing;
+     if(kind==='leftArm')angle=state==='attack'?.30:0;
+     if(kind==='rightArm')angle=state==='attack'?.38:0;
+     if(kind==='spine')angle=state==='move'?Math.sin(data.animTime*7)*.025:0;
+     bone.quaternion.copy(base).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),angle));
+   }
+ }
+}
+function makeBot(i){
+ const g=new THREE.Group(),red=mat(0x9b3d32),vest=mat(0x343d42),skin=mat(0xb98d70);
+ const torso=new THREE.Mesh(new THREE.BoxGeometry(.72,1,.38),red);torso.position.y=1.25;g.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.23,12,10),skin);head.position.y=1.92;g.add(head);
+ const legs=new THREE.Mesh(new THREE.BoxGeometry(.62,.75,.34),vest);legs.position.y=.42;g.add(legs);
+ const gunMesh=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.7),metal);gunMesh.position.set(.42,1.25,-.3);g.add(gunMesh);
+ g.position.set((i%2?1:-1)*(7+Math.random()*5)*.78,0,-(17+Math.random()*8)*.78);
+ g.userData={hp:100,shoot:1+Math.random()*2,side:Math.random()*6.28,variant:'american',team:botTeam,sightCheck:0,hasSight:false};
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+ scene.add(g);bots.push(g);
+ applySoldierModel(g);
+}
+function findBotSpawn(index){
+ if(!mapLayout?.spawnZones)return null;
+ const zone=mapLayout.spawnZones.defenders;
+ const longSlots=[.12,.30,.48,.66,.84,.42],crossSlots=[.24,.76,.50,.38,.62,.88];
+ const occupied=bots.map(bot=>bot.position);
+ // Try separated, deterministic positions first so bots do not stack on one
+ // spawn point; then sample the full CT pad for a valid floor.
+ for(let attempt=0;attempt<48;attempt++){
+  const slot=attempt<6?attempt:(attempt-6);
+  const lf=attempt<6?longSlots[slot]:.08+Math.random()*.84;
+  const cf=attempt<6?crossSlots[slot]:.08+Math.random()*.84;
+  const target=mapPointAt(
+   THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),
+   THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf)
+  );
+  const found=findWalkableNear(target.x,target.z,2.25,zone);
+  if(!found)continue;
+  if(occupied.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<1.8))continue;
+  return found;
+ }
+ console.warn('No separated collision-safe floor found inside Dust2 CT spawn zone for bot',index);
+ return null;
+}
+function spawnBots(){
+ bots.forEach(b=>scene.remove(b));bots=[];
+ for(let i=0;i<6;i++){
+  makeBot(i);
+  const spawn=findBotSpawn(i);
+  if(!spawn){scene.remove(bots[i]);bots.pop();continue;}
+  bots[i].position.copy(spawn);
+ }
+}
+function resetPlayerToSpawn(){
+ if(!playerSpawn||!mapReady)return;
+ // Revalidate the saved T-side spawn against the current floor and collision mesh.
+ const floorY=floorHeightAt(playerSpawn.x,playerSpawn.z,Infinity,playerSpawn.y+1.2);
+ if(floorY===null||!playerSpawnCapsuleClear(playerSpawn.x,playerSpawn.z,floorY)){
+  const safe=findWalkableNear(playerSpawn.x,playerSpawn.z,10);
+  if(safe)playerSpawn.copy(safe);
+  else console.warn('Saved player spawn obstructed; retaining last valid spawn');
+ }else playerSpawn.y=floorY+.08;
+ jumpHeight=0;jumpVelocity=0;
+ camera.position.set(playerSpawn.x,playerSpawn.y+playerEyeHeight,playerSpawn.z);
+ camera.rotation.set(pitch,yaw,0,'YXZ');
+ if(playerAvatar){
+  playerAvatar.position.set(playerSpawn.x,playerSpawn.y,playerSpawn.z);
+  playerAvatar.rotation.y=yaw+Math.PI;
+ }
+}
+function start(){
+ initAudio();if(!mapReady){$('hint').textContent='Loading Dust2 map… please wait.';return}
+ if(plantedBomb?.mesh)scene.remove(plantedBomb.mesh);
+ plantedBomb=null;bombPlantProgress=0;bombDefuseProgress=0;bombTime=35;bombDefuser=null;
+ resetPlayerToSpawn();
+ active=true;$('overlay').style.display='none';$('mobile').classList.add('on');spawnBots();updateObjectiveHud();
+ if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();last=performance.now()
+}
+$('start').disabled=true;$('start').textContent='LOADING MAP…';$('start').onclick=start;
+document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==renderer.domElement&&active&&matchMedia('(pointer:fine)').matches){/* click to resume aim */}});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.45,Math.min(1.45,pitch));camera.rotation.set(pitch,yaw,0,'YXZ')}});
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'){e.preventDefault();if(jumpHeight<=.02)jumpVelocity=7.2}if(e.code==='KeyB'){e.preventDefault();shopOpen?closeBuyMenu():openBuyMenu()}if(e.code==='KeyR')reload()});document.addEventListener('keyup',e=>keys[e.code]=false);
+renderer.domElement.addEventListener('click',()=>{if(active&&matchMedia('(pointer:fine)').matches&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.()});
+function ejectShell(){
+ const casing=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.075,8),new THREE.MeshStandardMaterial({color:0xc69a42,metalness:.72,roughness:.32}));
+ casing.rotation.z=Math.PI/2;
+ const local=new THREE.Vector3(.12,-.23,-.82);
+ camera.updateMatrixWorld(true);
+ casing.position.copy(gun.localToWorld(local.clone()));
+ casing.quaternion.copy(camera.quaternion);
+ scene.add(casing);
+ const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);
+ const up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);
+ const forward=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+ shellCasings.push({mesh:casing,velocity:right.multiplyScalar(1.8+Math.random()*.7).add(up.multiplyScalar(.8+Math.random()*.5)).add(forward.multiplyScalar(.15)),spin:(Math.random()-.5)*18,life:2.4});
+}
+function triggerMuzzleFlash(){
+ muzzleTimer=.055;
+ if(gun.userData.muzzleFlash)gun.userData.muzzleFlash.visible=true;
+ if(gun.userData.muzzleLight)gun.userData.muzzleLight.intensity=3.8;
+}
+let shotBloom=0;
+const activeProjectiles=[],bulletHoles=[];
+const projectileGeometry=new THREE.SphereGeometry(.022,8,6);
+const projectileMaterial=new THREE.MeshBasicMaterial({color:0xffd36a,toneMapped:false});
+const holeGeometry=new THREE.CircleGeometry(.065,14);
+const holeMaterial=new THREE.MeshBasicMaterial({color:0x100e0c,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4});
+const holeRimGeometry=new THREE.RingGeometry(.045,.078,14);
+const holeRimMaterial=new THREE.MeshBasicMaterial({color:0x51483b,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-5});
+function spawnProjectile(start,end){
+ const mesh=new THREE.Mesh(projectileGeometry,projectileMaterial);
+ mesh.position.copy(start);scene.add(mesh);
+ const distance=start.distanceTo(end);
+ activeProjectiles.push({mesh,start:start.clone(),end:end.clone(),life:0,duration:Math.max(.045,Math.min(.16,distance/420))});
+}
+function placeBulletHole(point,normal,owner=null){
+ // Layered decal for a readable impact mark; normal offset avoids z-fighting.
+ const hole=new THREE.Group();
+ const rim=new THREE.Mesh(holeRimGeometry,holeRimMaterial);
+ const core=new THREE.Mesh(holeGeometry,holeMaterial);
+ rim.scale.setScalar(.82+Math.random()*.32);
+ core.scale.setScalar(.72+Math.random()*.28);
+ hole.add(rim,core);
+ hole.position.copy(point).addScaledVector(normal,.014);
+ hole.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+ hole.rotateZ(Math.random()*Math.PI*2);
+ hole.userData.owner=owner;
+ scene.add(hole);bulletHoles.push(hole);
+ if(bulletHoles.length>180){const oldest=bulletHoles.shift();scene.remove(oldest)}
+}
+function clearEnemyBulletHoles(enemy){
+ for(let i=bulletHoles.length-1;i>=0;i--){
+  if(bulletHoles[i].userData.owner===enemy){
+   scene.remove(bulletHoles[i]);
+   bulletHoles.splice(i,1);
+  }
+ }
+}
+function updateProjectiles(dt){
+ for(let i=activeProjectiles.length-1;i>=0;i--){
+  const p=activeProjectiles[i];p.life+=dt;
+  const t=Math.min(1,p.life/p.duration);
+  p.mesh.position.lerpVectors(p.start,p.end,t);
+  if(t>=1){scene.remove(p.mesh);activeProjectiles.splice(i,1)}
+ }
+}
+
+// --- Bomb defusal objective: sample two walkable zones from the imported Dust2 GLB. ---
+function findObjectiveSite(targetX,targetZ){
+ let best=null,bestScore=Infinity;
+ for(let ring=0;ring<=9;ring+=1.5){
+  for(let dx=-ring;dx<=ring;dx+=1.5){
+   for(const dz of [-ring,ring]){
+    const x=targetX+dx,z=targetZ+dz,y=floorHeightAt(x,z,Infinity,null);
+    if(y===null||!mapWallClear(x,z,1.65,y))continue;
+    const score=dx*dx+dz*dz;
+    if(score<bestScore){bestScore=score;best=new THREE.Vector3(x,y+.035,z)}
+   }
+  }
+  for(let dz=-ring+1.5;dz<ring;dz+=1.5){
+   for(const dx of [-ring,ring]){
+    const x=targetX+dx,z=targetZ+dz,y=floorHeightAt(x,z,Infinity,null);
+    if(y===null||!mapWallClear(x,z,1.65,y))continue;
+    const score=dx*dx+dz*dz;
+    if(score<bestScore){bestScore=score;best=new THREE.Vector3(x,y+.035,z)}
+   }
+  }
+  if(best&&ring>Math.sqrt(bestScore)+1)break;
+ }
+ return best;
+}
+function createObjectiveSites(){
+ objectiveSites.forEach(site=>scene.remove(site.marker));objectiveSites.length=0;
+ if(!mapBounds)return;
+ const span=mapBounds.getSize(new THREE.Vector3());
+ const a=mapPointAt(.31,.34),b=mapPointAt(.69,.66);
+ const candidates=[{name:'A',x:a.x,z:a.z,color:0xe5a64d},
+                  {name:'B',x:b.x,z:b.z,color:0x58b8e8}];
+ candidates.forEach(c=>{
+  const position=findObjectiveSite(c.x,c.z);
+  if(!position)return;
+  const marker=new THREE.Group();
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(2.15,.075,6,40),new THREE.MeshBasicMaterial({color:c.color,transparent:true,opacity:.78}));
+  ring.rotation.x=Math.PI/2;ring.position.y=.08;marker.add(ring);
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(1.9,32),new THREE.MeshBasicMaterial({color:c.color,transparent:true,opacity:.09,depthWrite:false,side:THREE.DoubleSide}));
+  // Floating site beacon and readable A/B label make the GLB bomb zones easy to find.
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.055,.19,2.8,8),new THREE.MeshBasicMaterial({color:c.color,transparent:true,opacity:.22,depthWrite:false}));
+  beam.position.y=1.42;marker.add(beam);
+  const labelCanvas=document.createElement('canvas');labelCanvas.width=128;labelCanvas.height=128;
+  const labelCtx=labelCanvas.getContext('2d');
+  labelCtx.fillStyle='#101820dd';labelCtx.beginPath();labelCtx.arc(64,64,51,0,Math.PI*2);labelCtx.fill();
+  labelCtx.strokeStyle='#ffffffcc';labelCtx.lineWidth=5;labelCtx.stroke();
+  labelCtx.fillStyle='#ffffff';labelCtx.font='bold 76px Arial';labelCtx.textAlign='center';labelCtx.textBaseline='middle';labelCtx.fillText(c.name,64,67);
+  const labelTexture=new THREE.CanvasTexture(labelCanvas);
+  const label=new THREE.Sprite(new THREE.SpriteMaterial({map:labelTexture,transparent:true,depthTest:false}));
+  label.position.y=3.35;label.scale.set(1.35,1.35,1);marker.add(label);
+  disc.rotation.x=-Math.PI/2;disc.position.y=.025;marker.add(disc);
+  marker.position.copy(position);scene.add(marker);
+  objectiveSites.push({name:c.name,position,marker,color:c.color});
+ });
+ console.info('Bomb sites sampled from Dust2 walkable surfaces',objectiveSites.map(s=>s.name));
+ updateObjectiveHud();
+}
+function updateObjectiveHud(){
+ const el=$('objective');if(!el)return;
+ if(plantedBomb){el.textContent='BOMB PLANTED · '+Math.ceil(bombTime)+'s';el.style.color='#ff766b';return}
+ const distances=objectiveSites.map(site=>({site,d:Math.hypot(camera.position.x-site.position.x,camera.position.z-site.position.z)})).sort((a,b)=>a.d-b.d);
+ const closest=distances[0],near=closest?.d<3.2?closest.site:null;
+ if(near){el.textContent=keys.KeyE?'PLANTING '+Math.floor(bombPlantProgress/2.6*100)+'%':'HOLD E TO PLANT AT '+near.name+' · '+(isMobile?'PLANT':'E');el.style.color='#f4c46a'}
+ else if(closest){el.textContent='SITE '+closest.site.name+' · '+Math.round(closest.d)+'m AWAY';el.style.color='#d5dce2'}
+ else{el.textContent='BOMB SITES UNAVAILABLE';el.style.color='#ff8d78'}
+}
+function plantBomb(site){
+ const mesh=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.BoxGeometry(.34,.2,.25),new THREE.MeshStandardMaterial({color:0x292d30,metalness:.55,roughness:.48}));
+ const panel=new THREE.Mesh(new THREE.BoxGeometry(.2,.025,.13),new THREE.MeshStandardMaterial({color:0x5c6b57,emissive:0x15220d}));
+ panel.position.y=.115;mesh.add(body,panel);
+ const led=new THREE.Mesh(new THREE.SphereGeometry(.035,8,6),new THREE.MeshBasicMaterial({color:0xff2920}));
+ led.position.set(.1,.14,.04);mesh.add(led);
+ const light=new THREE.PointLight(0xff2c1c,1.2,4);light.position.y=.4;mesh.add(light);
+ mesh.position.copy(site.position);mesh.position.y+=.18;scene.add(mesh);
+ plantedBomb={site:site.name,position:site.position.clone(),mesh,light,blink:0};
+ bombTime=35;bombDefuseProgress=0;bombDefuser=null;bombPlantProgress=0;
+ $('message').textContent='BOMB PLANTED';setTimeout(()=>$('message').textContent='',900);
+ playSound('round');updateObjectiveHud();
+}
+function updateBombObjective(dt){
+ if(!active)return;
+ if(!plantedBomb){
+  const site=objectiveSites.find(s=>Math.hypot(camera.position.x-s.position.x,camera.position.z-s.position.z)<3.2);
+  if(site&&keys.KeyE){bombPlantProgress=Math.min(2.6,bombPlantProgress+dt);if(bombPlantProgress>=2.6)plantBomb(site)}
+  else bombPlantProgress=Math.max(0,bombPlantProgress-dt*1.8);
+  updateObjectiveHud();return;
+ }
+ bombTime-=dt;plantedBomb.blink+=dt;
+ plantedBomb.light.intensity=1+Math.abs(Math.sin(plantedBomb.blink*7))*3;
+ if(bombTime<=0){endRound(true);return}
+ const defuser=bots.find(b=>Math.hypot(b.position.x-plantedBomb.position.x,b.position.z-plantedBomb.position.z)<2.25);
+ if(defuser){
+  if(bombDefuser!==defuser){bombDefuser=defuser;bombDefuseProgress=0}
+  bombDefuseProgress+=dt;
+  if(bombDefuseProgress>=5){$('message').textContent='BOMB DEFUSED';endRound(false);return}
+ }else{bombDefuser=null;bombDefuseProgress=Math.max(0,bombDefuseProgress-dt*.5)}
+ updateObjectiveHud();
+}
+
+function addKillFeed(textValue){
+ const item=document.createElement('span');item.textContent=textValue;$('killfeed').prepend(item);
+ while($('killfeed').children.length>4)$('killfeed').lastChild.remove();
+ setTimeout(()=>item.remove(),4500);
+}
+function showHitMarker(){
+ const cross=$('cross');cross.classList.add('hit');setTimeout(()=>cross.classList.remove('hit'),105);
+}
+function shoot(){
+ if(!active||shopOpen||reloading)return;
+ const fireRates=[100,75,210,420,145,650,850];
+ const now=performance.now();if(now-lastShot<fireRates[selectedWeapon])return;lastShot=now;
+ if(ammo<=0){playSound('empty');$('message').textContent='PRESS R TO RELOAD';return}
+ ammo--;updateHud();playSound('rifle');
+ weaponKick=Math.min(selectedWeapon===0?.32:.2,weaponKick+(selectedWeapon===0?.105:.075));cameraRecoil=Math.min(selectedWeapon===0?.19:.12,cameraRecoil+(selectedWeapon===0?.032:.022));
+ shotBloom=Math.min(.018,shotBloom+.0022);
+ triggerMuzzleFlash();ejectShell();
+ const moving=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;
+ const spread=shotBloom+(moving ? 0.004 : 0);
+ const ray=new THREE.Raycaster();
+ ray.setFromCamera(new THREE.Vector2((Math.random()-.5)*spread,(Math.random()-.5)*spread),camera);
+ // Raycast against the arena and enemy bodies, never the first-person weapon.
+ const targets=[mapRoot];
+ bots.forEach(b=>{if(b.userData.model)targets.push(b.userData.model)});
+ const hit=ray.intersectObjects(targets,true)[0];
+ const start=camera.getWorldPosition(new THREE.Vector3()).add(ray.ray.direction.clone().multiplyScalar(.8));
+ const end=hit?hit.point.clone():start.clone().add(ray.ray.direction.clone().multiplyScalar(65));
+ spawnProjectile(start,end);
+ if(hit){
+   playAssetSound('impact',.38);
+   const normal=hit.face?hit.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)).normalize():ray.ray.direction.clone().negate();
+   const victim=bots.find(x=>{let found=false;x.userData.model?.traverse(o=>{if(o===hit.object)found=true});return found});
+   placeBulletHole(hit.point,normal,victim||null);
+   if(victim){
+     const headshot=hit.point.y>victim.position.y+1.58;
+     victim.userData.hp-=headshot?(selectedWeapon===6?200:100):(selectedWeapon===5?72:selectedWeapon===6?85:selectedWeapon===2?26:34);showHitMarker();playSound('hit');playAssetSound('impact',.58);
+     $('message').textContent=headshot?'HEADSHOT':'';
+     if(victim.userData.hp<=0){
+       cash+=300;updateCash();
+       clearEnemyBulletHoles(victim);
+       scene.remove(victim);bots=bots.filter(x=>x!==victim);
+       addKillFeed((headshot?'◆ HEADSHOT  ':'')+weaponDefinitions[selectedWeapon].name+'  ▸  ENEMY');
+       $('message').textContent=headshot?'HEADSHOT · ENEMY ELIMINATED':'ENEMY ELIMINATED';
+       setTimeout(()=>{$('message').textContent=''},700);
+       if(!bots.length)endRound(true);
+     } else if(headshot){setTimeout(()=>{$('message').textContent=''},500)}
+   }
+ }
+}
+function reload(){if(!active||shopOpen||reloading||reserve<=0||ammo>=weaponDefinitions[selectedWeapon].mag)return;initAudio();playSound('reload');reloading=true;reloadAnim=1;$('message').textContent='RELOADING';setTimeout(()=>{let cap=weaponDefinitions[selectedWeapon].mag;let n=Math.min(cap-ammo,reserve);ammo+=n;reserve-=n;reloading=false;reloadAnim=0;$('message').textContent='';updateHud()},selectedWeapon===0?1850:1300)}
+document.addEventListener('mousedown',e=>{if(e.button===0&&active&&!shopOpen){mouseFire=true;shoot()}});
+document.addEventListener('mouseup',e=>{if(e.button===0)mouseFire=false});
+document.addEventListener('blur',()=>{mouseFire=false;touchFire=false});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+function endRound(win){playSound('round');active=false;if(win){scoreB++;cash+=3250}else{scoreR++;cash+=1400}updateHud();$('message').textContent=win?'ROUND WON':'ROUND LOST';setTimeout(()=>{round++;health=100;armor=100;ammo=weaponDefinitions[selectedWeapon].mag;reserve=weaponDefinitions[selectedWeapon].reserve;time=120;updateHud();$('overlay').style.display='grid';$('panel').querySelector('h1').textContent='ROUND '+round;$('panel').querySelector('p').textContent='Next round ready. Deploy when you are ready.';$('start').textContent='DEPLOY';$('message').textContent=''},1600)}
+function hurt(n){playSound('hurt');if(armor>0){let a=Math.min(armor,n*.6);armor-=a;n-=a}health=Math.max(0,health-n);updateHud();if(health<=0)endRound(false)}
+function moveArenaEntity(entity,dx,dz,radius=.38){
+  const distance=Math.hypot(dx,dz);
+  if(distance<.0001)return;
+  // Substeps prevent movement-speed tunnelling through thin GLB surfaces.
+  // Short movement increments make the camera capsule sweep continuous,
+  // even during normal movement and on thin door frames.
+  const steps=Math.max(1,Math.ceil(distance/Math.min(.085,radius*.2)));
+  const sx=dx/steps,sz=dz/steps,isPlayer=entity===camera;
+  let x=entity.position.x,z=entity.position.z;
+  let baseY=isPlayer?entity.position.y-playerEyeHeight-jumpHeight:entity.position.y;
+  function insideMap(nx,nz){
+   return !mapBounds||(nx>=mapBounds.min.x+radius&&nx<=mapBounds.max.x-radius&&nz>=mapBounds.min.z+radius&&nz<=mapBounds.max.z-radius);
+  }
+  function nearSolid(nx,nz){
+   for(let i=0;i<colliders.length;i++){
+    const c=colliders[i];
+    if(nx>=c.minX-radius-.12&&nx<=c.maxX+radius+.12&&nz>=c.minZ-radius-.12&&nz<=c.maxZ+radius+.12)return true;
+   }
+   return false;
+  }
+  function canOccupy(nx,nz){
+   if(!insideMap(nx,nz))return false;
+   if(mapOctreeReady){
+    // A vertical capsule sweeps the full player body against actual GLB triangles.
+    // Keep its lower hemisphere just above the sampled floor to avoid floor snagging.
+    mapCollisionCapsule.radius=radius;
+    mapCollisionCapsule.start.set(nx,baseY+jumpHeight+radius+.018,nz);
+    mapCollisionCapsule.end.set(nx,baseY+jumpHeight+1.72-radius,nz);
+    const collision=mapOctree.capsuleIntersect(mapCollisionCapsule);
+    return !collision;
+   }
+   return !nearSolid(nx,nz)||mapWallClear(nx,nz,radius,baseY);
+  }
+  for(let step=0;step<steps;step++){
+   const previousX=x,previousZ=z,previousY=baseY;
+   // Axis-separated resolution lets the player slide along walls and corners.
+   const nextX=x+sx;if(canOccupy(nextX,z))x=nextX;
+   const nextZ=z+sz;if(canOccupy(x,nextZ))z=nextZ;
+   const ground=floorHeightAt(x,z,.42,baseY);
+   // Require a walkable surface; restore the last safe position at pits/edges.
+   if(ground===null||ground<baseY-.72){x=previousX;z=previousZ;baseY=previousY;break}
+   baseY=ground;
+  }
+  entity.position.x=x;entity.position.z=z;
+  entity.position.y=isPlayer?baseY+playerEyeHeight+jumpHeight:baseY;
+ }
+function movePlayer(dx,dz){moveArenaEntity(camera,dx,dz,.48)}
+function updateWeaponEffects(dt){
+ shotBloom=Math.max(0,shotBloom-dt*.012);
+ weaponKick=Math.max(0,weaponKick-dt*.85);
+ cameraRecoil=Math.max(0,cameraRecoil-dt*.19);
+ reloadAnim=Math.max(0,reloadAnim-dt*(selectedWeapon===0?.62:.78));
+ gun.position.set(0,-reloadAnim*.16,-weaponKick);
+ gun.rotation.set(reloadAnim*.42+weaponKick*.45,0,0);
+ camera.rotation.set(pitch+cameraRecoil,yaw,0,'YXZ');
+ if(muzzleTimer>0){muzzleTimer-=dt;if(muzzleTimer<=0){if(gun.userData.muzzleFlash)gun.userData.muzzleFlash.visible=false;if(gun.userData.muzzleLight)gun.userData.muzzleLight.intensity=0}}
+ for(let i=shellCasings.length-1;i>=0;i--){
+   const s=shellCasings[i];s.life-=dt;s.velocity.y-=5.8*dt;s.mesh.position.addScaledVector(s.velocity,dt);
+   s.mesh.rotation.x+=s.spin*dt;s.mesh.rotation.z+=s.spin*.7*dt;
+   if(s.mesh.position.y<.045){s.mesh.position.y=.045;s.velocity.y=Math.abs(s.velocity.y)*.22;s.velocity.x*=.72;s.velocity.z*=.72}
+   if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();s.mesh.material.dispose();shellCasings.splice(i,1)}
+ }
+}
+let tacticalMapClock=0;
+function drawTacticalMap(dt){
+ tacticalMapClock-=dt;if(tacticalMapClock>0)return;tacticalMapClock=.12;
+ const canvas=$('tactical-map');if(!canvas||!mapLayout||!mapBounds)return;
+ const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,pad=22;
+ ctx.clearRect(0,0,w,h);ctx.fillStyle='#0a111bdc';ctx.fillRect(0,0,w,h);
+ const mapW=w-pad*2,mapH=h-pad*2;
+ const coord=(x,z)=>{
+  const long=mapLayout.axis==='x'?x:z,cross=mapLayout.axis==='x'?z:x;
+  const u=(long-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);
+  const v=(cross-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
+  return [pad+u*mapW,pad+v*mapH];
+ };
+ // Tactical footprint and lane guides, mapped from the imported Dust2 GLB bounds.
+ ctx.strokeStyle='#a9b6c455';ctx.lineWidth=2;ctx.strokeRect(pad,pad,mapW,mapH);
+ // Clearly mark the opposing T and CT deployment areas at opposite ends.
+ const zones=mapLayout.spawnZones;
+ if(zones){
+  const drawZone=(zone,fill,stroke,label)=>{
+   const x=pad+zone.longMin*mapW,y=pad+zone.crossMin*mapH;
+   const zw=(zone.longMax-zone.longMin)*mapW,zh=(zone.crossMax-zone.crossMin)*mapH;
+   ctx.fillStyle=fill;ctx.fillRect(x,y,zw,zh);
+   ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.strokeRect(x,y,zw,zh);
+   ctx.fillStyle=stroke;ctx.font='bold 10px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.fillText(label,x+zw/2,y+zh/2);
+  };
+  drawZone(zones.attackers,'#d99b4230','#e6b96d','T SPAWN');
+  drawZone(zones.defenders,'#58b8e830','#75c9ee','CT SPAWN');
+ }
+ ctx.strokeStyle='#a9b6c422';ctx.setLineDash([5,7]);
+ for(let i=1;i<4;i++){const x=pad+mapW*i/4;ctx.beginPath();ctx.moveTo(x,pad);ctx.lineTo(x,pad+mapH);ctx.stroke()}
+ ctx.setLineDash([]);
+ objectiveSites.forEach(site=>{
+  const [x,y]=coord(site.position.x,site.position.z);
+  ctx.fillStyle=site.name==='A'?'#e5a64d':'#58b8e8';ctx.beginPath();ctx.arc(x,y,13,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle='#111820';ctx.font='bold 16px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(site.name,x,y);
+ });
+ bots.forEach(bot=>{
+  const [x,y]=coord(bot.position.x,bot.position.z);
+  ctx.fillStyle='#f15d56';ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fill();
+ });
+ const [px,py]=coord(camera.position.x,camera.position.z);
+ ctx.save();ctx.translate(px,py);ctx.rotate(-yaw);
+ ctx.fillStyle='#f7f5e9';ctx.strokeStyle='#101820';ctx.lineWidth=3;
+ ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(8,9);ctx.lineTo(0,5);ctx.lineTo(-8,9);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+ ctx.fillStyle='#dce4eb';ctx.font='bold 13px Arial';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText('DUST2',pad,5);
+ ctx.fillStyle='#f15d56';ctx.beginPath();ctx.arc(w-23,12,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#dce4eb';ctx.textAlign='right';ctx.fillText('COUNTER-TERRORIST',w-34,5);
+}
+function update(dt){drawTacticalMap(dt);updateDustAtmosphere(dt);updateWeaponEffects(dt);if(shopOpen){updateHud();return}updateProjectiles(dt);updateBombObjective(dt);const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;if(!plantedBomb)time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=6*dt;if(keys.ControlLeft)speed*=.55;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;if(jumpHeight>0||jumpVelocity>0){jumpVelocity-=19*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);if(jumpHeight===0)jumpVelocity=0}movePlayer(dx,dz);if(jumpHeight>0&&mapOctreeReady){mapCollisionCapsule.start.set(camera.position.x,camera.position.y-playerEyeHeight+.5,camera.position.z);mapCollisionCapsule.end.set(camera.position.x,camera.position.y-playerEyeHeight+1.72,camera.position.z);if(jumpVelocity>0&&mapOctree.capsuleIntersect(mapCollisionCapsule)){jumpVelocity=0;jumpHeight=Math.max(0,jumpHeight-.08);camera.position.y-=.08}}updatePlayerAvatar(dt,Math.hypot(dx,dz)>.012);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
+
+if(touchFire||mouseFire)shoot();
+for(const b of bots){
+  const targetPos=plantedBomb?plantedBomb.position:camera.position;
+  const dx=targetPos.x-b.position.x,dz=targetPos.z-b.position.z,dist=Math.hypot(dx,dz);
+  // Recheck visibility a few times per second instead of raycasting every frame.
+  b.userData.sightCheck-=dt;
+  if(!plantedBomb&&b.userData.sightCheck<=0){
+   b.userData.sightCheck=.18+Math.random()*.06;
+   const eye=new THREE.Vector3(b.position.x,b.position.y+1.42,b.position.z);
+   const aim=camera.position.clone();aim.y-=.2;
+   const toPlayer=aim.sub(eye),sightDistance=toPlayer.length();
+   botSightRay.set(eye,toPlayer.normalize());botSightRay.near=.08;botSightRay.far=Math.max(.08,sightDistance-.55);
+   const obstruction=botSightRay.intersectObject(mapRoot,true)[0];
+   b.userData.hasSight=!obstruction;
+  }
+  const canEngage=!plantedBomb&&dist<24&&b.userData.hasSight;
+  const moving=plantedBomb?dist>1.8:(!canEngage||dist>7);
+  if(moving){
+   const step=Math.min(1.1*dt,Math.max(0,dist-(plantedBomb?1.8:6.2)));
+   if(step>0)moveArenaEntity(b,dx/(dist||1)*step,dz/(dist||1)*step,.42);
+  }else{
+   b.userData.shoot-=dt;
+   if(b.userData.shoot<=0){
+    b.userData.shoot=1.3+Math.random()*1.2;
+    // A visible firing window gives the player time to react and take cover.
+    if(Math.random()<.48)hurt(7+Math.random()*7);
+   }
+  }
+  setEnemyAnimation(b,moving?'move':'attack',dt);
+  const targetYaw=Math.atan2(dx,dz);
+  const target=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),targetYaw);
+  b.quaternion.slerp(target,1-Math.exp(-dt*9));
+}
+updateHud();updateObjectiveHud()}
+let lastRender=0;const renderInterval=isMobile?1000/40:0;
+function loop(now){let dt=Math.min((now-last)/1000,.04);last=now;update(dt);if(!renderInterval||now-lastRender>=renderInterval){renderer.render(scene,camera);lastRender=now}requestAnimationFrame(loop)}requestAnimationFrame(loop);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?.72:1.15))});
+// Touch joysticks
+function pad(id,kind){const el=$(id),stick=el.querySelector('.stick');let pid=null;el.addEventListener('pointerdown',e=>{pid=e.pointerId;el.setPointerCapture(pid);move(e)});el.addEventListener('pointermove',e=>{if(e.pointerId===pid)move(e)});function move(e){let r=el.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),k=Math.min(1,48/(len||1));stick.style.transform='translate('+dx*k+'px,'+dy*k+'px)';if(kind==='move')moveTouch={x:dx*k/48,y:dy*k/48};else lookTouch={x:dx*k/48,y:dy*k/48}}function end(){pid=null;stick.style.transform='';if(kind==='move')moveTouch={x:0,y:0};else lookTouch={x:0,y:0}}el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end)}
+pad('move','move');
+let lookPointer=null,lastLookX=0,lastLookY=0;
+renderer.domElement.style.touchAction='none';
+// Mobile look is active only for a single deliberate drag on the right half
+// of the play surface. Clear it on every release/lifecycle event so a lost
+// touch cannot leave the camera receiving stale pointer movement.
+renderer.domElement.addEventListener('pointerdown',e=>{
+ if(!active||e.pointerType!=='touch'||lookPointer!==null||e.clientX<innerWidth*.38)return;
+ lookPointer=e.pointerId;lastLookX=e.clientX;lastLookY=e.clientY;
+ try{renderer.domElement.setPointerCapture(e.pointerId)}catch{}
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(e.pointerId!==lookPointer)return;
+ if(e.pointerType==='touch'&&e.buttons===0){lookPointer=null;return}
+ const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;
+ lastLookX=e.clientX;lastLookY=e.clientY;
+ const sensitivity=.0032;
+ yaw-=dx*sensitivity;
+ pitch=THREE.MathUtils.clamp(pitch-dy*sensitivity,-1.35,1.35);
+ camera.rotation.set(pitch,yaw,0,'YXZ');
+});
+function stopLook(e){if(e.pointerId===lookPointer)lookPointer=null}
+renderer.domElement.addEventListener('pointerup',stopLook);
+renderer.domElement.addEventListener('pointercancel',stopLook);
+renderer.domElement.addEventListener('lostpointercapture',stopLook);
+addEventListener('blur',()=>{lookPointer=null});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)lookPointer=null});
+$('shop-toggle').addEventListener('click',()=>shopOpen?closeBuyMenu():openBuyMenu());$('buy-close').addEventListener('click',closeBuyMenu);$('buy-grid').addEventListener('click',e=>{const card=e.target.closest('[data-weapon]');if(card)buyWeapon(Number(card.dataset.weapon))});$('fire').addEventListener('pointerdown',e=>{e.preventDefault();if(!shopOpen)touchFire=true});$('fire').addEventListener('pointerup',()=>touchFire=false);$('fire').addEventListener('pointercancel',()=>touchFire=false);$('reload').addEventListener('click',reload);function doJump(){if(!active||shopOpen||jumpHeight>.02)return;jumpVelocity=7.2}$('jump').addEventListener('pointerdown',e=>{e.preventDefault();doJump()});$('plant').addEventListener('pointerdown',e=>{e.preventDefault();keys.KeyE=true});$('plant').addEventListener('pointerup',()=>keys.KeyE=false);$('plant').addEventListener('pointercancel',()=>keys.KeyE=false);
+</script></body></html>
