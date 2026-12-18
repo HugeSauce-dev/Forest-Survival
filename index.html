@@ -11,6 +11,7 @@
 body{background:#211d17;color:var(--dust-ink)}
 #top,#stats,#buy-panel{background:rgba(43,36,27,.94);border-color:#c9a87566;color:var(--dust-ink)}
 #top{box-shadow:0 5px 18px #0008}
+#deploy-status{position:fixed;top:14px;right:14px;z-index:7;display:flex;align-items:center;gap:8px;padding:8px 11px;border:1px solid #ffffff35;border-radius:20px;background:#211d17ed;color:#ead5ad;font-size:11px;font-weight:800;letter-spacing:.5px;pointer-events:none;box-shadow:0 3px 12px #0008}#deploy-status-dot{width:10px;height:10px;border-radius:50%;background:#e0443e;box-shadow:0 0 8px #e0443e99;flex:none}#deploy-status.ready #deploy-status-dot{background:#36d66b;box-shadow:0 0 10px #36d66bcc}#deploy-status.ready{border-color:#36d66b88}
 .team{color:var(--dust-light)}
 #stats{border-left:3px solid var(--dust-gold)}
 #weapon{color:var(--dust-light)}
@@ -49,6 +50,7 @@ button:active{filter:brightness(.9);transform:translateY(1px)}
 </style>
 </head>
 <body>
+<div id="deploy-status" role="status" aria-live="polite"><span id="deploy-status-dot"></span><span id="deploy-status-label">MAP LOADING</span></div>
 <div id="hud"><canvas id="tactical-map" width="336" height="336" aria-label="Tactical map showing player, enemies, and bomb sites"></canvas><div id="top"><span class="team">TERRORIST</span><span id="round">ROUND 1</span><span id="score">BLUE 0 : 0 RED</span><span id="clock">02:00</span></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="killfeed"></div><div id="stats">♥ <b id="health">100</b> &nbsp; ▰ <b id="armor">100</b><br><span id="status">Secure a site · Plant the bomb</span><br><span id="objective">OBJECTIVE: FIND SITE A OR B</span></div><div id="weapon">RIFLE <small><span id="ammo">15</span> / <span id="reserve">45</span> &nbsp; • &nbsp; R reload</small></div><div id="message"></div></div>
 <div id="cash">$8000</div><button id="shop-toggle">BUY [B]</button><div id="buy-menu"><div id="buy-panel"><div id="buy-head"><h2>WEAPON BUY MENU</h2><span id="buy-balance">$8000</span></div><div id="buy-grid"></div><div id="buy-foot"><span>Choose a weapon to purchase and equip.</span><button id="buy-close">CLOSE</button></div></div></div><div id="mobile"><div id="move" class="pad"><div class="stick"></div></div><button id="fire">FIRE</button><button id="reload">RELOAD</button><button id="plant">PLANT</button><button id="jump">JUMP</button><button id="smoke">SMOKE</button></div>
 <div id="overlay"><div id="panel"><h1>DUST2 · TERRORIST VS COUNTER-TERRORIST</h1><p>Fight across the imported Dust2 map with Terrorists and Counter-Terrorists spawning on opposite sides.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · B buy weapons · R reload · E plant bomb<br><b>Mobile:</b> Left joystick move · Drag screen to aim · FIRE · JUMP · RELOAD · hold PLANT</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div><div style="margin-top:9px;font-size:10px;color:#9e8d70">Map model: vrchris · Sketchfab · CC BY 4.0</div></div></div>
@@ -469,6 +471,8 @@ mapLoader.load(dust2MapUrl,gltf=>{
   yaw=mapLayout?.axis==='x'?-Math.PI/2:Math.PI;
   camera.rotation.set(pitch,yaw,0,'YXZ');
   mapReady=true;
+  $('deploy-status').classList.add('ready');
+  $('deploy-status-label').textContent='READY TO DEPLOY';
   $('hint').textContent='Dust2 playable · preparing precise collision…';
   // The map, spawn and controls are ready before this expensive one-time build.
   // Until it finishes, movement uses the already-built conservative wall bounds.
