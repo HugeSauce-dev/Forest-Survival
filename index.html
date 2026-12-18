@@ -691,26 +691,37 @@ function resetPlayerToSpawn(){
   playerAvatar.rotation.y=yaw+Math.PI;
  }
 }
+let startInProgress=false;
 function start(){
+ if(active||startInProgress)return;
  if(!mapReady||!playerSpawn){
   $('hint').textContent='Dust2 is still preparing a safe spawn. Please wait for map loading to finish.';
   return;
  }
+ startInProgress=true;
  try{
   initAudio();
   smokeAvailable=true;
   if(plantedBomb?.mesh)scene.remove(plantedBomb.mesh);
   plantedBomb=null;bombPlantProgress=0;bombDefuseProgress=0;bombTime=35;bombDefuser=null;
-  resetPlayerToSpawn();
-  // Enter gameplay before optional bot/Pointer Lock work. A browser refusing
-  // pointer lock must never leave the DEPLOY overlay stuck on screen.
+  // The spawn was already validated against the GLB during map initialization.
+  // Do not repeat expensive full-map raycasts in the tap/click handler.
+  jumpHeight=0;jumpVelocity=0;
+  camera.position.set(playerSpawn.x,playerSpawn.y+playerEyeHeight,playerSpawn.z);
+  camera.rotation.set(pitch,yaw,0,'YXZ');
+  if(playerAvatar)playerAvatar.position.set(playerSpawn.x,playerSpawn.y,playerSpawn.z);
+  // Reveal gameplay immediately; create AI after the browser has painted the scene.
   active=true;
   $('overlay').style.display='none';
   $('mobile').classList.add('on');
   $('message').textContent='';
-  spawnBots();
+  $('hint').textContent='Entering Dust2…';
   updateObjectiveHud();
   last=performance.now();
+  setTimeout(()=>{
+   try{spawnBots();$('hint').textContent='Dust2 ready · T vs CT';}
+   catch(error){console.error('Bot spawn failed',error);$('message').textContent='BOT SPAWN ERROR';}
+  },80);
   if(matchMedia('(pointer:fine)').matches){
    try{renderer.domElement.requestPointerLock?.()}catch(error){console.warn('Pointer lock unavailable; click the game view to aim',error)}
   }
@@ -721,9 +732,11 @@ function start(){
   $('message').textContent='STARTUP ERROR';
   $('hint').textContent='The round could not start: '+(error?.message||String(error));
   console.error('Dust2 round startup failed',error);
+ }finally{
+  startInProgress=false;
  }
 }
-$('start').disabled=true;$('start').textContent='LOADING DUST2 MAP…';$('hint').textContent='Loading Dust2 geometry and concrete surface textures…';$('start').onclick=start;
+$('start').disabled=true;$('start').textContent='LOADING DUST2 MAP…';$('hint').textContent='Loading Dust2 geometry and concrete surface textures…';$('start').onclick=start;$('start').addEventListener('pointerup',e=>{if(e.pointerType==='touch'||e.pointerType==='pen'){e.preventDefault();start()}},{passive:false});$('start').addEventListener('click',start);
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==renderer.domElement&&active&&matchMedia('(pointer:fine)').matches){/* click to resume aim */}});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.45,Math.min(1.45,pitch));camera.rotation.set(pitch,yaw,0,'YXZ')}});
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyG'){e.preventDefault();throwSmoke()}if(e.code==='Space'){e.preventDefault();if(jumpHeight<=.02)jumpVelocity=7.2}if(e.code==='KeyB'){e.preventDefault();shopOpen?closeBuyMenu():openBuyMenu()}if(e.code==='KeyR')reload()});document.addEventListener('keyup',e=>keys[e.code]=false);
