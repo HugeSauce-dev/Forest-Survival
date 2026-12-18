@@ -661,7 +661,7 @@ flashGlow.rotation.z=.7;muzzleFlash.add(flashCore,flashGlow);
 muzzleFlash.position.set(.36,-.31,-1.55);muzzleFlash.visible=false;gun.add(muzzleFlash);
 const muzzleLight=new THREE.PointLight(0xff9b32,0,3,2);muzzleLight.position.copy(muzzleFlash.position);gun.add(muzzleLight);
 gun.userData.muzzleFlash=muzzleFlash;gun.userData.muzzleLight=muzzleLight;
-let yaw=0,pitch=0,health=100,armor=100,ammo=15,reserve=45,scoreB=0,scoreR=0,round=1,time=120,active=false,reloading=false,lastShot=0,playerVel=new THREE.Vector3(),keys={},bots=[],last=performance.now(),moveTouch={x:0,y:0},touchFire=false,mouseFire=false;
+let yaw=0,pitch=0,playerActionState='idle',playerActionUntil=0,health=100,armor=100,ammo=15,reserve=45,scoreB=0,scoreR=0,round=1,time=120,active=false,reloading=false,lastShot=0,playerVel=new THREE.Vector3(),keys={},bots=[],last=performance.now(),moveTouch={x:0,y:0},touchFire=false,mouseFire=false;
 let weaponKick=0,cameraRecoil=0,reloadAnim=0,muzzleTimer=0,jumpHeight=0,jumpVelocity=0;
 const shellCasings=[];
 const $=id=>document.getElementById(id);function updateHud(){$('health').textContent=health;$('armor').textContent=armor;$('ammo').textContent=ammo;$('reserve').textContent=reserve;$('score').textContent='BLUE '+scoreB+' : '+scoreR+' RED';$('round').textContent='ROUND '+round;$('clock').textContent=String(Math.floor(time/60)).padStart(2,'0')+':'+String(Math.max(0,Math.floor(time%60))).padStart(2,'0');updateCash()}
@@ -753,16 +753,20 @@ function setupPlayerAvatar(){
    if(!clip)return null;
    const tracks=clip.tracks.filter(t=>{
     const path=t.name.toLowerCase(),bone=path.split('.')[0];
-    // Strip only root translation; preserve pelvis, spine, arm, hand and leg motion.
+    // Strip only root translation; preserve pelvis, spine, arms, hands and legs.
     return !(/(hips|root|armature)/i.test(bone)&&/\.position$/i.test(path));
    });
    return tracks.length?mixer.clipAction(new THREE.AnimationClip(clip.name+'_player_'+label,clip.duration,tracks)):null;
   };
   actions.move=makeBodyAction(walkClip,'full_body_walk');
-  if(aimClip)actions.aim=mixer.clipAction(aimClip);
-  actions.jump=makeBodyAction(jumpClip,'full_body_jump');
+  if(aimClip)actions.aim=makeBodyAction(aimClip,'full_body_aim')||mixer.clipAction(aimClip);
+  const jumpAction=makeBodyAction(jumpClip,'full_body_jump');if(jumpAction)actions.jump=jumpAction;
+  const fireClip=findPlayerClip(/fire|shoot|attack|rifle.*(shot|fire)/i);
+  const reloadClip=findPlayerClip(/reload|magazine/i);
+  if(fireClip)actions.fire=makeBodyAction(fireClip,'full_body_fire')||mixer.clipAction(fireClip);
+  if(reloadClip)actions.reload=makeBodyAction(reloadClip,'full_body_reload')||mixer.clipAction(reloadClip);
   const initial=actions.idle||actions.aim||actions.move||actions.jump;
- if(initial)initial.reset().setEffectiveWeight(1).play();
+  if(initial)initial.reset().setEffectiveWeight(1).play();
  playerAvatar.userData.mixer=mixer;
  playerAvatar.userData.actions=actions;
  playerAvatar.userData.activeAction=initial||null;
@@ -801,16 +805,21 @@ function attachPlayerAK(model){
 }
 function updatePlayerAvatar(dt=0,moving=false,jumping=false){
  if(!playerAvatar)return;
- // The full-body rig is anchored to the collision-controlled player capsule.
- // Its head stays hidden; looking around never switches to a third-person camera.
+ // First-person camera remains the only player camera. The complete animated
+ // Terrorist rig follows the collision capsule; head meshes stay hidden.
  playerAvatar.position.set(camera.position.x,camera.position.y-playerEyeHeight-jumpHeight,camera.position.z);
  playerAvatar.rotation.y=yaw+Math.PI;
  const data=playerAvatar.userData,actions=data.actions||{};
- const desired=jumping?(actions.jump||actions.move||actions.idle):
-  (moving?(actions.move||actions.aim||actions.idle):(actions.idle||actions.aim||actions.move));
+ const now=performance.now();
+ if(playerActionUntil&&now>=playerActionUntil)playerActionState='idle';
+ let desired;
+ if(jumping)desired=actions.jump||actions.move||actions.aim||actions.idle;
+ else if(playerActionState==='reload')desired=actions.reload||actions.aim||actions.idle;
+ else if(playerActionState==='fire')desired=actions.fire||actions.aim||actions.idle;
+ else desired=moving?(actions.move||actions.aim||actions.idle):(actions.aim||actions.idle||actions.move);
  if(desired&&desired!==data.activeAction){
-  desired.reset().setEffectiveWeight(1).fadeIn(.16).play();
-  if(data.activeAction)data.activeAction.fadeOut(.16);
+  desired.reset().setEffectiveTimeScale(playerActionState==='fire'?1.12:1).setEffectiveWeight(1).fadeIn(.12).play();
+  if(data.activeAction)data.activeAction.fadeOut(.12);
   data.activeAction=desired;
  }
  if(data.mixer)data.mixer.update(dt);
@@ -1157,7 +1166,7 @@ function shoot(){
  const fireRates=[100,75,210,420,145,650,850];
  const now=performance.now();if(now-lastShot<fireRates[selectedWeapon])return;lastShot=now;
  if(ammo<=0){playSound('empty');$('message').textContent='PRESS R TO RELOAD';return}
- ammo--;updateHud();playSound('rifle');
+ ammo--;updateHud();playSound('rifle');playerActionState='fire';playerActionUntil=performance.now()+240;
  weaponKick=Math.min(selectedWeapon===0?.32:.2,weaponKick+(selectedWeapon===0?.105:.075));cameraRecoil=Math.min(selectedWeapon===0?.19:.12,cameraRecoil+(selectedWeapon===0?.032:.022));
  shotBloom=Math.min(.018,shotBloom+.0022);
  triggerMuzzleFlash();ejectShell();
@@ -1193,7 +1202,7 @@ function shoot(){
    }
  }
 }
-function reload(){if(!active||shopOpen||reloading||reserve<=0||ammo>=weaponDefinitions[selectedWeapon].mag)return;initAudio();playSound('reload');reloading=true;reloadAnim=1;$('message').textContent='RELOADING';setTimeout(()=>{let cap=weaponDefinitions[selectedWeapon].mag;let n=Math.min(cap-ammo,reserve);ammo+=n;reserve-=n;reloading=false;reloadAnim=0;$('message').textContent='';updateHud()},selectedWeapon===0?1850:1300)}
+function reload(){if(!active||shopOpen||reloading||reserve<=0||ammo>=weaponDefinitions[selectedWeapon].mag)return;initAudio();playSound('reload');playerActionState='reload';playerActionUntil=performance.now()+1250;reloading=true;reloadAnim=1;$('message').textContent='RELOADING';setTimeout(()=>{let cap=weaponDefinitions[selectedWeapon].mag;let n=Math.min(cap-ammo,reserve);ammo+=n;reserve-=n;reloading=false;reloadAnim=0;$('message').textContent='';updateHud()},selectedWeapon===0?1850:1300)}
 document.addEventListener('mousedown',e=>{if(e.button===0&&active&&!shopOpen){mouseFire=true;shoot()}});
 document.addEventListener('mouseup',e=>{if(e.button===0)mouseFire=false});
 document.addEventListener('blur',()=>{mouseFire=false;touchFire=false});
