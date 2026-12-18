@@ -848,7 +848,7 @@ function selectPlayerSpawn(team=selectedSpawnTeam){
  const points=mapLayout?.teamSpawnPoints?.[team]||[];
  if(!points.length){
   $('hint').textContent=(team==='defenders'?'CT':'T')+' spawn zone has no verified safe pads on this map. Choose the other side.';
-  return playerSpawn;
+  return null;
  }
  selectedSpawnTeam=team;
  playerSpawn=points[Math.floor(Math.random()*points.length)].clone();
@@ -894,12 +894,17 @@ function faceMapFromSpawn(){
 }
 function resetPlayerToSpawn(){
  if(!playerSpawn||!mapReady)return;
- // Revalidate the saved T-side spawn against the current floor and collision mesh.
+ // Revalidate the selected team's saved spawn against the current floor and collision mesh.
+ const teamZone=mapLayout?.spawnZones?.[selectedSpawnTeam]||null;
  const floorY=floorHeightAt(playerSpawn.x,playerSpawn.z,Infinity,playerSpawn.y+1.2);
  if(floorY===null||!playerSpawnCapsuleClear(playerSpawn.x,playerSpawn.z,floorY)){
-  const safe=findWalkableNear(playerSpawn.x,playerSpawn.z,10,mapLayout?.spawnZones?.attackers||null);
+  const safe=findWalkableNear(playerSpawn.x,playerSpawn.z,10,teamZone);
   if(safe)playerSpawn.copy(safe);
-  else console.warn('Saved player spawn obstructed; retaining last valid spawn');
+  else {
+   const alternatives=mapLayout?.teamSpawnPoints?.[selectedSpawnTeam]||[];
+   if(alternatives.length)playerSpawn.copy(alternatives[0]);
+   else {console.error('No safe spawn remains for selected team:',selectedSpawnTeam);return false;}
+  }
  }else playerSpawn.y=floorY+.08;
  jumpHeight=0;jumpVelocity=0;
  camera.position.set(playerSpawn.x,playerSpawn.y+playerEyeHeight,playerSpawn.z);
@@ -908,6 +913,7 @@ function resetPlayerToSpawn(){
   playerAvatar.position.set(playerSpawn.x,playerSpawn.y,playerSpawn.z);
   playerAvatar.rotation.y=yaw+Math.PI;
  }
+ return true;
 }
 let startInProgress=false;
 let startRequested=false;
