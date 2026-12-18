@@ -174,10 +174,80 @@ async function loadAKViewModel() {
     model.position.x += 0.02;
     model.position.y -= 0.02;
     model.position.z -= 0.02;
+    createAKGripHands();
   } catch (error) {
     console.error('Repository AK-47 model failed to load:', error);
   }
 }
+
+function createAKGripHands() {
+  // Character-matched first-person sleeves and tactical gloves. These are
+  // attached to the AK viewmodel so both hands stay locked to their grips.
+  const hands = new THREE.Group();
+  hands.name = 'PlayableCharacter_AK_GripHands';
+  const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x666348, roughness: 0.94 });
+  const gloveMat = new THREE.MeshStandardMaterial({ color: 0x242722, roughness: 0.86 });
+  const seamMat = new THREE.MeshStandardMaterial({ color: 0x44483b, roughness: 0.9 });
+
+  const sphere = (parent, position, scale, material, segments = 10) => {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, segments, Math.max(6, segments - 2)), material);
+    mesh.position.set(...position);
+    mesh.scale.set(...scale);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 32;
+    parent.add(mesh);
+    return mesh;
+  };
+  const link = (parent, a, b, radius, material, radial = 8) => {
+    const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
+    const delta = end.clone().sub(start);
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.88, radius, delta.length(), radial), material);
+    mesh.position.copy(start).add(end).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 33;
+    parent.add(mesh);
+    return mesh;
+  };
+  const makeHand = (side, wrist, palm, grip, fingerSpread = 1) => {
+    const group = new THREE.Group();
+    group.name = side + '_AK_Glove';
+    // Sleeve tapers into a reinforced glove cuff.
+    link(group, wrist, palm, 0.075, sleeveMat, 10);
+    sphere(group, [wrist[0], wrist[1], wrist[2]], [0.085, 0.09, 0.095], seamMat);
+    sphere(group, palm, [0.082, 0.052, 0.105], gloveMat, 12);
+    // Four curled fingers reach around the weapon; the thumb crosses the grip.
+    const px = palm[0], py = palm[1], pz = palm[2];
+    for (let i = 0; i < 4; i++) {
+      const x = px + (i - 1.5) * 0.034 * fingerSpread;
+      const start = [x, py - 0.012, pz - 0.035];
+      const bend = [x + 0.012, py - 0.040, pz - 0.012];
+      const end = [x + 0.008, py - 0.046, pz + 0.035];
+      link(group, start, bend, 0.014, gloveMat, 7);
+      sphere(group, bend, [0.015, 0.015, 0.016], gloveMat, 7);
+      link(group, bend, end, 0.012, gloveMat, 7);
+    }
+    link(group,
+      [px + side * 0.065, py + 0.012, pz - 0.015],
+      [px + side * 0.035, py - 0.025, pz + 0.055],
+      0.018, gloveMat, 7);
+    group.userData.gripPoint = grip;
+    hands.add(group);
+  };
+
+  // Support hand wraps the forward handguard; firing hand closes around the
+  // pistol grip. The forearms extend naturally down from the lower screen.
+  makeHand(-1, [-0.43, -0.35, 0.26], [-0.15, -0.105, -0.20], [-0.10, -0.12, -0.20], -1);
+  makeHand(1, [0.43, -0.36, 0.30], [0.145, -0.105, 0.105], [0.12, -0.13, 0.12], 1);
+  hands.traverse(obj => {
+    if (obj.isMesh && obj.material) {
+      obj.material.depthTest = false;
+      obj.material.depthWrite = false;
+    }
+  });
+  rifle.add(hands);
+}
+
 loadAKViewModel();
 
 async function loadPlayableCharacter() {
