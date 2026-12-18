@@ -27,7 +27,7 @@ soldierLoader.load(soldierModelUrl, gltf=>{
   console.info('American Soldier GLB loaded', soldierClips.length, 'animation clips');
 }, undefined, err=>console.error('Could not load american_soldier_rigged.glb',err));
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9eb4c1);scene.fog=new THREE.Fog(0x9eb4c1,35,105);
-const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,180);camera.position.set(0,1.7,12);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,180);camera.position.set(0,1.7,25);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xdcecff,0x4a5146,2));const sun=new THREE.DirectionalLight(0xffe2b8,2.5);sun.position.set(-18,28,14);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-38;sun.shadow.camera.right=38;sun.shadow.camera.top=38;sun.shadow.camera.bottom=-38;scene.add(sun);
 const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
@@ -36,30 +36,58 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),mat(0x777d72));grou
 const grid=new THREE.GridHelper(100,50,0x59635e,0x68736b);grid.position.y=.015;grid.material.opacity=.18;grid.material.transparent=true;scene.add(grid);
 function box(x,y,z,sx,sy,sz,color){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color));o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);if(y-sy/2<1.7&&y+sy/2>.1)colliders.push({minX:x-sx/2,maxX:x+sx/2,minZ:z-sz/2,maxZ:z+sz/2});return o}
 function cylinder(x,y,z,rt,rb,h,color){const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,12),mat(color));o.position.set(x,y,z);o.castShadow=true;scene.add(o);if(y-h/2<1.7&&y+h/2>.1)colliders.push({minX:x-Math.max(rt,rb),maxX:x+Math.max(rt,rb),minZ:z-Math.max(rt,rb),maxZ:z+Math.max(rt,rb)});return o}
-// DUST II-INSPIRED ARENA: original sandstone geometry and three tactical lanes.
-ground.material=mat(0xb5a17e);scene.background=new THREE.Color(0x9ab6c8);scene.fog=new THREE.Fog(0x9ab6c8,48,125);
-function wall(x,z,w,d,h=4.2,c=0xc2a77d){return box(x,h/2,z,w,h,d,c)}
-function building(x,z,w,d,h=7){box(x,h/2,z,w,h,d,0xc8b18b);box(x,h+.12,z,w+.25,.24,d+.25,0x8b7659);box(x,h*.28,z+d/2+.015,1.55,h*.55,.08,0x594735);box(x,h*.58,z+d/2+.07,1.25,.12,.08,0x302b26)}
-function crate(x,z,s=2,c=0x98764d){box(x,s*.34,z,s,s*.68,s,c);for(let k=-1;k<=1;k++)box(x+k*s*.28,s*.69,z,.09,.06,s*.98,0x5d4934)}
-// Outer walls and mid
-wall(0,-29,62,1,5,0x85765f);wall(0,29,62,1,5,0x85765f);wall(-31,0,1,58,5,0x85765f);wall(31,0,1,58,5,0x85765f);
-wall(-11,-8,1,22);wall(11,-8,1,22);wall(-11,7,1,13);wall(11,7,1,13);
-wall(-6,-18,10,1);wall(6,-18,10,1);wall(-5,15,10,1);wall(5,15,10,1);
-building(-18,-15,9,12);building(18,-15,9,12);building(-19,18,10,9,6.5);building(19,18,10,9,6.5);
-wall(-3,-3,5,.55,3.1,0x9c835e);wall(3,-3,5,.55,3.1,0x9c835e);crate(-6,2,1.8);crate(6,2,1.8);crate(0,10,2.2,0x8c704c);
-// A long lane and bombsite (east)
-wall(15,1,1,18);wall(27,1,1,18);wall(21,-8,12,1);wall(21,10,12,1);wall(15,18,1,13);wall(27,18,1,13);building(21,22,10,7,6.8);
-crate(18,5,2.1);crate(24,5,2.1);crate(21,13,2.6,0x9b7950);box(21,.12,2,10,.22,8,0xb69b70);
-const aMark=new THREE.Mesh(new THREE.RingGeometry(3.5,3.68,48),mat(0xcaa64e));aMark.rotation.x=-Math.PI/2;aMark.position.set(21,.245,2);scene.add(aMark);
-// B tunnels and bombsite (west)
-wall(-15,1,1,18);wall(-27,1,1,18);wall(-21,-8,12,1);wall(-21,10,12,1);wall(-15,18,1,13);wall(-27,18,1,13);building(-21,22,10,7,6.8);
-crate(-18,5,2.1);crate(-24,5,2.1);crate(-21,13,2.6,0x9b7950);box(-21,.12,2,10,.22,8,0xb69b70);
-const bMark=new THREE.Mesh(new THREE.RingGeometry(3.5,3.68,48),mat(0xcaa64e));bMark.rotation.x=-Math.PI/2;bMark.position.set(-21,.245,2);scene.add(bMark);
-// Spawn approaches, rooftop detail and barrels
-wall(-17,-25,16,1,3.8,0x9d896b);wall(17,-25,16,1,3.8,0x9d896b);crate(-8,-21,1.7);crate(8,-21,1.7);
-for(const x of [-21,21])for(const z of [-15,22]){box(x,6.9,z,7,.22,.22,0x756047);for(let j=-1;j<=1;j++)box(x+j*2.2,7.25,z,1.1,.5,.8,0x8e795d)}
-for(const p of [[-14,0,0],[14,0,0],[-4,0,12],[4,0,12],[0,0,-12]]){cylinder(p[0],.8,p[2],.48,.48,1.6,0x68777a);cylinder(p[0],1.62,p[2],.49,.49,.08,0x9a9d98)}
-for(let i=0;i<36;i++){const x=(Math.sin(i*12.37)*.5+.5)*54-27,z=(Math.cos(i*7.13)*.5+.5)*50-25;const pebble=new THREE.Mesh(new THREE.DodecahedronGeometry(.12+(i%3)*.05,0),mat(i%2?0x8b806e:0x9a8b73));pebble.position.set(x,.08,z);pebble.scale.y=.45;scene.add(pebble)}
+// Dust2-inspired layout: T spawn south, CT spawn north, Mid center, Long A east, B tunnels west.
+ground.material=mat(0xb9a17b);scene.background=new THREE.Color(0x9db8c7);scene.fog=new THREE.Fog(0x9db8c7,58,145);
+function wall(x,z,w,d,h=4.6,c=0xc6ad83){return box(x,h/2,z,w,h,d,c)}
+function house(x,z,w,d,h=7,c=0xc9b38f){box(x,h/2,z,w,h,d,c);box(x,h+.12,z,w+.25,.24,d+.25,0x887456)}
+function doorway(x,z,w=2.2,h=3.1){box(x,h/2,z,w,h,.18,0x514332);box(x,h+.12,z,w+.35,.2,.28,0x776044)}
+function crate(x,z,s=2,c=0x94734b){box(x,s*.34,z,s,s*.68,s,c);for(let k=-1;k<=1;k++)box(x+k*s*.28,s*.69,z,.08,.06,s*.98,0x59452f)}
+function barrel(x,z){cylinder(x,.72,z,.43,.43,1.44,0x657174);cylinder(x,1.46,z,.45,.45,.08,0x9b9c91)}
+// perimeter
+wall(0,-31,66,1,5,0x85745c);wall(0,31,66,1,5,0x85745c);wall(-33,0,1,62,5,0x85745c);wall(33,0,1,62,5,0x85745c);
+// T spawn courtyard and rear buildings
+house(-12,27,11,7,7);house(12,27,11,7,7);wall(0,23,9,.7,3.5,0x9d896b);
+crate(-7,19,1.8);crate(7,19,1.8);
+// Mid: long open central lane, mid doors, CT mid boxes and window
+wall(-10,-10,1,35);wall(10,-10,1,35);
+wall(-10,-28,10,1);wall(10,-28,10,1);
+wall(-10,9,1,8);wall(10,9,1,8);
+wall(-3,-3,4,.55,3.4,0x9b8059);wall(3,-3,4,.55,3.4,0x9b8059);
+doorway(-1.8,-3.05,1.7,3.2);doorway(1.8,-3.05,1.7,3.2);
+crate(-6,-13,2);crate(6,-13,2);crate(0,-19,2.4,0x856b49);
+// CT spawn at the north end
+house(-13,-27,10,7,7);house(13,-27,10,7,7);crate(-5,-24,1.8);crate(5,-24,1.8);
+// A long: eastern edge route from T spawn, long doors and corner
+wall(15,15,1,29);wall(30,15,1,29);wall(22.5,0,15,1);
+wall(15,22,1,9);wall(30,22,1,9);
+doorway(22.5,22,2.6,3.4);crate(18,14,2);crate(27,14,2);
+house(22.5,29,14,5,6.5);
+// A site, open approach from short/catwalk and long
+wall(15,-5,1,15);wall(30,-5,1,15);wall(22.5,-13,15,1);
+crate(18,-7,2.1);crate(26,-7,2.1);crate(22,-3,2.8,0x96744a);
+house(22.5,-18,14,5,6.5);
+box(22.5,.12,-9,12,.22,9,0xb69b70);
+const aMark=new THREE.Mesh(new THREE.RingGeometry(3.7,3.9,48),mat(0xcaa64e));aMark.rotation.x=-Math.PI/2;aMark.position.set(22.5,.245,-9);scene.add(aMark);
+// Catwalk / short A connector from mid to A
+wall(12,0,1,14,3.5,0xb39a73);wall(14,-7,8,1,3.5,0xb39a73);crate(13,-4,1.5,0x8b704d);
+// B route: lower and upper tunnels through west side
+wall(-15,12,1,24);wall(-29,12,1,24);wall(-22,0,14,1);
+house(-22,20,12,7,6.5);doorway(-22,15.8,2.4,3.2);
+wall(-15,-7,1,15);wall(-29,-7,1,15);wall(-22,-15,14,1);
+crate(-18,-7,2);crate(-26,-7,2);barrel(-18,1);barrel(-26,1);
+// B site courtyard and recognizable back-plat / car cover
+wall(-15,-22,1,14);wall(-29,-22,1,14);wall(-22,-29,14,1);
+crate(-18,-20,2.1);crate(-26,-20,2.1);crate(-22,-24,2.6,0x9b7950);
+house(-22,-29,9,4,6);
+box(-22,.12,-21,12,.22,10,0xb69b70);
+const bMark=new THREE.Mesh(new THREE.RingGeometry(3.7,3.9,48),mat(0xcaa64e));bMark.rotation.x=-Math.PI/2;bMark.position.set(-22,.245,-21);scene.add(bMark);
+// Mid-to-B lower tunnel entrance and shadowed interior lintels
+wall(-12,1,1,9,3.5,0xa58d69);wall(-12,-7,1,8,3.5,0xa58d69);wall(-22,-3,10,.6,3.6,0x8e795b);
+doorway(-17,-3,2.2,3.2);
+// Cover props, barrels, rooftop lips and desert details
+for(const p of [[-8,5],[8,5],[-5,-17],[5,-17],[18,3],[27,3],[-18,-12],[-26,-12]])barrel(p[0],p[1]);
+for(const x of [-22,22])for(const z of [-27,-18,20,28]){box(x,6.9,z,8,.22,.22,0x756047);for(let j=-1;j<=1;j++)box(x+j*2.4,7.25,z,1.1,.5,.8,0x8e795d)}
+for(let i=0;i<48;i++){const x=(Math.sin(i*12.37)*.5+.5)*60-30,z=(Math.cos(i*7.13)*.5+.5)*56-28;const pebble=new THREE.Mesh(new THREE.DodecahedronGeometry(.11+(i%3)*.045,0),mat(i%2?0x8b806e:0x9a8b73));pebble.position.set(x,.07,z);pebble.scale.y=.42;scene.add(pebble)}
 // simple weapon held in view
 const gun=new THREE.Group();const metal=mat(0x242b30,.35,.7),dark=mat(0x111518,.55,.2);let receiver=new THREE.Mesh(new THREE.BoxGeometry(.18,.16,.55),metal);receiver.position.set(.36,-.28,-.65);gun.add(receiver);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.65,10),dark);barrel.rotation.x=-Math.PI/2;barrel.position.set(.36,-.24,-1.1);gun.add(barrel);let grip=new THREE.Mesh(new THREE.BoxGeometry(.12,.28,.16),dark);grip.position.set(.36,-.47,-.48);grip.rotation.x=-.2;gun.add(grip);camera.add(gun);scene.add(camera);
 // Load the CS2 AK-47 from the repository and replace the primitive placeholder.
@@ -194,7 +222,7 @@ function makeBot(i){
  const head=new THREE.Mesh(new THREE.SphereGeometry(.23,12,10),skin);head.position.y=1.92;g.add(head);
  const legs=new THREE.Mesh(new THREE.BoxGeometry(.62,.75,.34),vest);legs.position.y=.42;g.add(legs);
  const gunMesh=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.7),metal);gunMesh.position.set(.42,1.25,-.3);g.add(gunMesh);
- g.position.set((i%2?1:-1)*(12+Math.random()*8),0,(i<3?-1:1)*(10+Math.random()*8));
+ g.position.set((i%2?1:-1)*(7+Math.random()*5),0,-(17+Math.random()*8));
  g.userData={hp:100,shoot:1+Math.random()*2,side:Math.random()*6.28};
  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
  scene.add(g);bots.push(g);
