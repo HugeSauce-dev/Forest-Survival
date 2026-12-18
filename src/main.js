@@ -293,12 +293,20 @@ async function loadPlayableCharacter() {
       cameraHeadLocal.set(0, 1.58, 0);
       console.warn('No named head mesh found; using fallback camera position.');
     }
-    // Keep the soldier body visible in first person. Hide only head geometry
-    // so the camera does not sit inside the face/helmet and block the view.
+    // Hide the head in first person. Some imported soldier meshes have
+    // generic names, so use both semantic names and geometry proximity to the
+    // detected head center; this also catches unnamed helmet/head submeshes.
+    characterRoot.updateMatrixWorld(true);
+    const headCenterLocal = cameraHeadLocal.clone();
     characterModel.traverse((obj) => {
       if (!obj.isMesh && !obj.isSkinnedMesh) return;
       const partName = [obj.name, obj.parent?.name].join(' ');
-      if (/(head|helmet|face|hair|eyes)/i.test(partName)) obj.visible = false;
+      const namedHeadPart = /(head|helmet|face|hair|eyes|skull)/i.test(partName);
+      const meshBounds = new THREE.Box3().setFromObject(obj);
+      const meshCenterLocal = characterRoot.worldToLocal(meshBounds.getCenter(new THREE.Vector3()));
+      const nearHead = meshCenterLocal.distanceTo(headCenterLocal) < 0.43
+        && meshCenterLocal.y > headCenterLocal.y - 0.38;
+      if (namedHeadPart || nearHead) obj.visible = false;
     });
     characterModel.visible = true;
     characterRoot.visible = true;
