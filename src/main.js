@@ -124,7 +124,8 @@ let firstPersonArms = null;
 let firstPersonArmMixer = null;
 
 const rifle = new THREE.Group();
-rifle.position.set(0.18, -0.31, -0.88);
+// Raise the weapon into the natural first-person sightline.
+rifle.position.set(0.18, -0.14, -0.82);
 rifle.rotation.set(-0.02, -0.16, -0.035);
 viewArms.add(rifle);
 
@@ -142,7 +143,9 @@ async function loadAKViewModel() {
     model.scale.setScalar(scale);
     model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
     if (axis === 'x') model.rotation.y = Math.PI / 2;
-    else if (axis === 'y') model.rotation.x = Math.PI / 2;
+    else if (axis === 'y') model.rotation.x = -Math.PI / 2;
+    // The source AK asset faces backward relative to the camera's -Z view.
+    // Turn the aligned model around so its muzzle points forward.
     model.traverse((obj) => {
       if (!obj.isMesh) return;
       obj.frustumCulled = false;
@@ -157,6 +160,7 @@ async function loadAKViewModel() {
     });
     rifle.clear();
     rifle.add(model);
+    model.rotation.y += Math.PI;
     model.position.x += 0.02;
     model.position.y -= 0.02;
     model.position.z -= 0.02;
