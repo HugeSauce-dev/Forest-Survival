@@ -132,11 +132,12 @@ viewArms.position.set(0, -0.46, -0.10);
 viewArms.visible = false;
 let firstPersonArms = null;
 let firstPersonArmMixer = null;
+let viewBobTime = 0;
 
 const rifle = new THREE.Group();
 // Keep the AK centered in the lower-right sightline, close enough to read clearly.
-rifle.position.set(0.17, 0.08, -0.68);
-rifle.rotation.set(-0.015, -0.10, -0.025);
+rifle.position.set(0.20, -0.035, -0.72);
+rifle.rotation.set(-0.02, -0.08, -0.02);
 viewArms.add(rifle);
 
 async function loadAKViewModel() {
@@ -332,67 +333,7 @@ async function loadPlayableCharacter() {
       makeLimb([0.24, -0.13, -0.80], [0.19, -0.20, -0.91], 0.075, gloveMat);
       viewArms.add(fallbackArms);
     }
-    // Build a matched pair of tactical gloves around the repository AK.
-    // Keep the soldier's forearms, but replace extracted hand meshes so the
-    // grip is clean and both hands are deliberately posed on the weapon.
-    firstPersonArms?.traverse((obj) => {
-      if (!obj.isMesh && !obj.isSkinnedMesh) return;
-      if (/(hand|palm|glove|finger)/i.test([obj.name, obj.parent?.name].join(' '))) obj.visible = false;
-    });
-    const gloveMat = new THREE.MeshStandardMaterial({ color: 0x30352b, roughness: 0.96 });
-    const gloveEdgeMat = new THREE.MeshStandardMaterial({ color: 0x1d231d, roughness: 0.9 });
-    const addSegment = (group, a, b, radius, material) => {
-      const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b);
-      const delta = to.clone().sub(from);
-      const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, Math.max(0.008, delta.length() - radius * 2), 3, 7), material);
-      mesh.position.copy(from).add(to).multiplyScalar(0.5);
-      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
-      mesh.frustumCulled = false;
-      mesh.renderOrder = 32;
-      mesh.material.depthTest = false;
-      mesh.material.depthWrite = false;
-      group.add(mesh);
-    };
-    const makeGripHand = ({x, y, z, rotation, thumbSide, support}) => {
-      const hand = new THREE.Group();
-      hand.position.set(x, y, z);
-      hand.rotation.set(rotation[0], rotation[1], rotation[2]);
-      const palm = new THREE.Mesh(new THREE.SphereGeometry(0.073, 16, 12), gloveMat);
-      palm.scale.set(support ? 0.88 : 0.78, 1.12, 0.62);
-      palm.renderOrder = 32;
-      hand.add(palm);
-      for (let finger = 0; finger < 4; finger++) {
-        const fx = (finger - 1.5) * 0.030;
-        const length = 0.067 - Math.abs(finger - 1.5) * 0.006;
-        addSegment(hand, [fx, -0.035, -0.025], [fx + thumbSide * 0.006, -0.035 - length * 0.58, -0.006], 0.014, gloveMat);
-        addSegment(hand, [fx + thumbSide * 0.006, -0.035 - length * 0.58, -0.006], [fx + thumbSide * 0.010, -0.035 - length, 0.025], 0.012, gloveMat);
-      }
-      addSegment(hand, [thumbSide * 0.060, 0.015, -0.005], [thumbSide * 0.075, -0.005, 0.045], 0.017, gloveMat);
-      addSegment(hand, [thumbSide * 0.075, -0.005, 0.045], [thumbSide * 0.025, -0.035, 0.055], 0.015, gloveMat);
-      for (let k = 0; k < 4; k++) {
-        const pad = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), gloveEdgeMat);
-        pad.scale.set(1.0, 0.72, 0.55);
-        pad.position.set((k - 1.5) * 0.030, 0.012, -0.036);
-        pad.renderOrder = 33;
-        hand.add(pad);
-      }
-      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.055, 10), gloveEdgeMat);
-      cuff.rotation.x = Math.PI / 2;
-      cuff.position.set(0, 0.082, 0.005);
-      cuff.renderOrder = 31;
-      hand.add(cuff);
-      hand.traverse(obj => {
-        if (!obj.isMesh) return;
-        obj.frustumCulled = false;
-        obj.renderOrder = Math.max(obj.renderOrder || 0, 32);
-        obj.material.depthTest = false;
-        obj.material.depthWrite = false;
-      });
-      viewArms.add(hand);
-    };
-    // Left support hand clamps the handguard; right hand wraps the pistol grip.
-    makeGripHand({ x: -0.205, y: -0.205, z: -0.91, rotation: [-0.48, -0.22, -0.34], thumbSide: 1, support: true });
-    makeGripHand({ x: 0.205, y: -0.205, z: -0.75, rotation: [-0.34, 0.28, 0.28], thumbSide: -1, support: false });
+    // Use only the AK-mounted grip hands so the hands do not float separately from the weapon.
 
     characterModel.traverse((obj) => {
       if (obj.isMesh) {
@@ -872,6 +813,14 @@ function update(dt) {
   if (characterMixer) characterMixer.update(dt);
   if (firstPersonArmMixer) firstPersonArmMixer.update(dt);
   const moving = Math.hypot(sx, sy) > 0.12;
+  // CS2-style first-person presentation: compact lower-right weapon,
+  // restrained movement bob, and subtle counter-sway.
+  viewBobTime += dt * (moving ? 8.2 : 2.1);
+  const bobAmount = moving ? Math.abs(Math.sin(viewBobTime)) * 0.014 : Math.sin(viewBobTime) * 0.002;
+  viewArms.position.x = Math.sin(viewBobTime * 0.5) * (moving ? 0.009 : 0.002);
+  viewArms.position.y = -0.46 + bobAmount;
+  viewArms.rotation.z = Math.sin(viewBobTime * 0.5) * (moving ? 0.012 : 0.003);
+  viewArms.rotation.x = -pitch * 0.018;
   const nextAnimation = verticalVelocity > 0.8 && characterActions.jump ? 'jump' : (moving ? (Math.hypot(sx, sy) > 0.78 ? 'run' : 'walk') : 'idle');
   setCharacterAnimation(characterActions[nextAnimation] ? nextAnimation : (characterActions.idle ? 'idle' : nextAnimation));
   // First-person eye-level camera; yaw and pitch remain driven by touch-look.
@@ -911,7 +860,7 @@ loadPlayableCharacter();
 function createDebugMenu(){
 const trigger=document.createElement('button');trigger.id='debug-toggle';trigger.type='button';trigger.textContent='DEBUG';document.body.appendChild(trigger);
 const panel=document.createElement('section');panel.id='debug-panel';panel.className='hidden';panel.innerHTML="<header class='debug-header'><div><b>GAME DEBUG</b><small>LIVE SETTINGS</small></div><button id='debug-close' type='button'>×</button></header><div class='debug-actions'><button id='debug-pause' type='button'>PAUSE GAME</button><button id='debug-resume' type='button'>RESUME</button></div><details open><summary>PLAYER & MOVEMENT</summary><label>Move speed <output data-out='speed'></output><input data-key='speed' type='range' min='1' max='16' step='.1'></label><label>Jump strength <output data-out='jump'></output><input data-key='jump' type='range' min='0' max='18' step='.1'></label><label>Gravity <output data-out='gravity'></output><input data-key='gravity' type='range' min='2' max='45' step='.5'></label><label>Terminal fall speed <output data-out='terminal'></output><input data-key='terminal' type='range' min='5' max='45' step='.5'></label><label>Step height <output data-out='step'></output><input data-key='step' type='range' min='.1' max='1.5' step='.01'></label></details><details open><summary>COLLISION</summary><label class='debug-check'>Player collision <input data-key='collision' type='checkbox' checked></label><label>Player radius <output data-out='playerRadius'></output><input data-key='playerRadius' type='range' min='.15' max='.8' step='.01'></label><label>Camera collision <output data-out='cameraRadius'></output><input data-key='cameraRadius' type='range' min='.05' max='.6' step='.01'></label></details><details open><summary>CAMERA</summary><label>Field of view <output data-out='fov'></output><input data-key='fov' type='range' min='45' max='110' step='1'></label><label>Eye height <output data-out='eye'></output><input data-key='eye' type='range' min='1.1' max='2' step='.01'></label><label class='debug-check'>Show crosshair <input data-key='crosshair' type='checkbox' checked></label></details><details open><summary>AK / VIEWMODEL</summary><label>Gun left / right <output data-out='gunX'></output><input data-key='gunX' type='range' min='-.8' max='.8' step='.01'></label><label>Gun up / down <output data-out='gunY'></output><input data-key='gunY' type='range' min='-.6' max='.6' step='.01'></label><label>Gun near / far <output data-out='gunZ'></output><input data-key='gunZ' type='range' min='-1.5' max='-.2' step='.01'></label><label>Gun pitch <output data-out='gunPitch'></output><input data-key='gunPitch' type='range' min='-1.5' max='1.5' step='.01'></label><label>Gun yaw <output data-out='gunYaw'></output><input data-key='gunYaw' type='range' min='-3.14' max='3.14' step='.01'></label><label>Gun roll <output data-out='gunRoll'></output><input data-key='gunRoll' type='range' min='-1.5' max='1.5' step='.01'></label><label>Arm height <output data-out='armsY'></output><input data-key='armsY' type='range' min='-.9' max='-.1' step='.01'></label></details><details><summary>WORLD & GRAPHICS</summary><label>Fog near <output data-out='fogNear'></output><input data-key='fogNear' type='range' min='10' max='250' step='1'></label><label>Fog far <output data-out='fogFar'></output><input data-key='fogFar' type='range' min='50' max='500' step='1'></label><label>Sun intensity <output data-out='sun'></output><input data-key='sun' type='range' min='0' max='5' step='.1'></label><label class='debug-check'>Show player body <input data-key='body' type='checkbox' checked></label><label class='debug-check'>Show first-person arms <input data-key='arms' type='checkbox' checked></label></details><footer><button id='debug-reset' type='button'>RESET DEFAULTS</button></footer>";document.body.appendChild(panel);
-const defaults={speed:5.4,jump:8.2,gravity:24,terminal:22,step:.62,collision:true,playerRadius:.42,cameraRadius:.30,fov:74,eye:1.58,crosshair:true,gunX:.17,gunY:.08,gunZ:-.68,gunPitch:-.015,gunYaw:-.10,gunRoll:-.025,armsY:-.46,fogNear:95,fogFar:260,sun:2.2,body:true,arms:true};const controls={};
+const defaults={speed:5.4,jump:8.2,gravity:24,terminal:22,step:.62,collision:true,playerRadius:.42,cameraRadius:.30,fov:74,eye:1.58,crosshair:true,gunX:.20,gunY:-.035,gunZ:-.72,gunPitch:-.02,gunYaw:-.08,gunRoll:-.02,armsY:-.46,fogNear:95,fogFar:260,sun:2.2,body:true,arms:true};const controls={};
 const apply=(k,v)=>{switch(k){case'speed':player.speed=v;break;case'jump':JUMP_SPEED=v;break;case'gravity':gravityStrength=v;break;case'terminal':terminalVelocity=v;break;case'step':STEP_HEIGHT=v;break;case'collision':collisionEnabled=v;break;case'playerRadius':playerRadius=v;break;case'cameraRadius':cameraCollisionRadius=v;break;case'fov':camera.fov=v;camera.updateProjectionMatrix();break;case'eye':cameraEyeHeight=v;break;case'crosshair':document.querySelector('#crosshair').style.display=v?'block':'none';break;case'gunX':rifle.position.x=v;break;case'gunY':rifle.position.y=v;break;case'gunZ':rifle.position.z=v;break;case'gunPitch':rifle.rotation.x=v;break;case'gunYaw':rifle.rotation.y=v;break;case'gunRoll':rifle.rotation.z=v;break;case'armsY':viewArms.position.y=v;break;case'fogNear':scene.fog.near=v;break;case'fogFar':scene.fog.far=Math.max(v,scene.fog.near+1);break;case'sun':sun.intensity=v;break;case'body':if(characterModel)characterModel.visible=v;break;case'arms':debugArmsEnabled=v;viewArms.visible=v&&active;break;}};
 const fmt=v=>typeof v==='number'?(Math.abs(v)<1?v.toFixed(2):v.toFixed(1)):'';
 Object.entries(defaults).forEach(([k,v])=>{const el=panel.querySelector('[data-key="'+k+'"]');if(!el)return;controls[k]=el;if(el.type==='checkbox')el.checked=v;else el.value=v;const out=panel.querySelector('[data-out="'+k+'"]');if(out)out.textContent=fmt(v);el.addEventListener('input',()=>{const n=el.type==='checkbox'?el.checked:Number(el.value);apply(k,n);if(out)out.textContent=fmt(n);});});
