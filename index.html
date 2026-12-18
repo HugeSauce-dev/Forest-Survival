@@ -101,6 +101,13 @@ function mapWallClear(x,z,radius=.42){
  }
  return true;
 }
+function floorHeightAt(x,z){
+ const ray=new THREE.Raycaster();
+ ray.set(new THREE.Vector3(x,35,z),new THREE.Vector3(0,-1,0));
+ const hits=ray.intersectObject(mapRoot,true);
+ const floor=hits.find(h=>h.face&&h.point.y<2.5&&h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).y>.65);
+ return floor?floor.point.y:null;
+}
 function findWalkableSpawn(model,bounds){
  const floorRay=new THREE.Raycaster();
  let best=null,bestScore=Infinity;
@@ -114,7 +121,7 @@ function findWalkableSpawn(model,bounds){
     floorRay.set(new THREE.Vector3(px,35,pz),new THREE.Vector3(0,-1,0));
     const hits=floorRay.intersectObject(model,true);
     const floor=hits.find(h=>h.face&&h.point.y<2.5&&h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).y>.65);
-    if(!floor)continue;
+    if(!floor||!mapWallClear(px,pz,.55))continue;
     const score=px*px+pz*pz;
     if(score>=bestScore)continue;
     bestScore=score;best=new THREE.Vector3(px,floor.point.y+.02,pz);
@@ -127,7 +134,7 @@ function findWalkableSpawn(model,bounds){
     floorRay.set(new THREE.Vector3(px,35,pz),new THREE.Vector3(0,-1,0));
     const hits=floorRay.intersectObject(model,true);
     const floor=hits.find(h=>h.face&&h.point.y<2.5&&h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).y>.65);
-    if(!floor)continue;
+    if(!floor||!mapWallClear(px,pz,.55))continue;
     const score=px*px+pz*pz;
     if(score<bestScore){bestScore=score;best=new THREE.Vector3(px,floor.point.y+.02,pz)}
    }
@@ -435,6 +442,8 @@ function moveArenaEntity(entity,dx,dz,radius=.38){
    if(!pushed)break;
   }
   entity.position.x=x;entity.position.z=z;
+  const ground=floorHeightAt(x,z);
+  if(ground!==null)entity.position.y=entity===camera?ground+1.7:ground;
  }
 }
 function movePlayer(dx,dz){moveArenaEntity(camera,dx,dz,.4)}
@@ -454,7 +463,7 @@ function updateWeaponEffects(dt){
    if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();s.mesh.material.dispose();shellCasings.splice(i,1)}
  }
 }
-function update(dt){updateWeaponEffects(dt);updateProjectiles(dt);if(!active)return;time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,0);movePlayer(0,dz);camera.position.y=1.7;
+function update(dt){updateWeaponEffects(dt);updateProjectiles(dt);if(!active)return;time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,0);movePlayer(0,dz);
 
 if(touchFire)shoot();
 for(const b of bots){let dx=camera.position.x-b.position.x,dz=camera.position.z-b.position.z,dist=Math.hypot(dx,dz);const moving=dist>7;let attacking=false;if(moving){const step=Math.min(1.1*dt,Math.max(0,dist-6.2));moveArenaEntity(b,dx/(dist||1)*step,0,.42,21.7);moveArenaEntity(b,0,dz/(dist||1)*step,.42,21.7)}else{b.userData.shoot-=dt;if(b.userData.shoot<=0){b.userData.shoot=1.3+Math.random()*1.2;attacking=true;if(Math.random()<.48)hurt(7+Math.random()*7)}}setEnemyAnimation(b,moving?'move':'attack',dt);const targetYaw=Math.atan2(dx,dz);const target=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),targetYaw);b.quaternion.slerp(target,1-Math.exp(-dt*9));}
