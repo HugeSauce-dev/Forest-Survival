@@ -14,11 +14,12 @@
 <div id="overlay"><div id="panel"><h1>COUNTER-STRIKE 3D</h1><p>A tactical first-person team shooter prototype. Fight through a compact industrial training arena against the red team.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · R reload · Shift sprint<br><b>Mobile:</b> Left pad move · Swipe screen to look · FIRE button shoot</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div></div></div>
 <script type="module">
 import * as THREE from 'three';
+import soldierModelUrl from './american_soldier_rigged.glb?url';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 let soldierTemplate=null, soldierClips=[];
 const soldierLoader=new GLTFLoader();
-soldierLoader.load('./american_soldier_rigged.glb', gltf=>{
+soldierLoader.load(soldierModelUrl, gltf=>{
   soldierTemplate=gltf.scene;
   soldierClips=gltf.animations||[];
   bots.forEach(applySoldierModel);
