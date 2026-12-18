@@ -245,6 +245,9 @@ async function loadPlayableCharacter() {
       }
     });
     scene.add(characterRoot);
+    // Make the first-person camera a true child of the playable character.
+    // Its world position is still wall-collision corrected each frame below.
+    characterRoot.add(camera);
     characterMixer = new THREE.AnimationMixer(characterModel);
     const packs = [
       {url: locomotionUrl, fallback: soldier.animations},
@@ -655,11 +658,13 @@ function update(dt) {
     jumpRequested = false;
   }
   if (characterRoot) {
+    // The character root is the single source of truth for player position
+    // and heading. The camera is parented to this root, so it cannot drift
+    // away from the playable character during movement, jumping, or turning.
     characterRoot.position.set(player.x, player.y, player.z);
     characterRoot.rotation.y = yaw + Math.PI;
-    // Keep the full soldier model hidden in first person; camera-mounted
-    // sleeves and gloves provide the visible first-person arms.
     characterRoot.visible = false;
+    characterRoot.updateMatrixWorld(true);
   }
   if (characterMixer) characterMixer.update(dt);
   if (firstPersonArmMixer) firstPersonArmMixer.update(dt);
@@ -672,8 +677,18 @@ function update(dt) {
     Math.sin(pitch),
     -Math.cos(yaw) * Math.cos(pitch)
   );
-  const eye = getWallSafeCameraPosition(player.x, player.y + 1.62, player.z);
-  camera.position.copy(eye);
+  const eye = getWallSafeCameraPosition(
+    characterRoot ? characterRoot.position.x : player.x,
+    (characterRoot ? characterRoot.position.y : player.y) + 1.62,
+    characterRoot ? characterRoot.position.z : player.z
+  );
+  // Convert the collision-corrected world eye position into character-local
+  // space because camera is attached to the playable character root.
+  if (characterRoot && camera.parent === characterRoot) {
+    camera.position.copy(characterRoot.worldToLocal(eye.clone()));
+  } else {
+    camera.position.copy(eye);
+  }
   viewArms.visible = active;
   camera.lookAt(
     eye.x + viewDirection.x,
