@@ -264,6 +264,9 @@ mapLoader.load(dust2MapUrl,gltf=>{
  if(playerSpawn){
   camera.position.copy(playerSpawn);
   camera.position.y+=playerEyeHeight;
+  // Face from the T-side spawn down the map's long axis toward the opposite team.
+  yaw=mapLayout?.axis==='x'?-Math.PI/2:Math.PI;
+  camera.rotation.set(pitch,yaw,0,'YXZ');
   mapReady=true;
   setupPlayerAvatar();
   createObjectiveSites();
