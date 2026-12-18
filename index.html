@@ -571,7 +571,7 @@ flashGlow.rotation.z=.7;muzzleFlash.add(flashCore,flashGlow);
 muzzleFlash.position.set(.36,-.31,-1.55);muzzleFlash.visible=false;gun.add(muzzleFlash);
 const muzzleLight=new THREE.PointLight(0xff9b32,0,3,2);muzzleLight.position.copy(muzzleFlash.position);gun.add(muzzleLight);
 gun.userData.muzzleFlash=muzzleFlash;gun.userData.muzzleLight=muzzleLight;
-let yaw=0,pitch=0,health=100,armor=100,ammo=30,reserve=90,scoreB=0,scoreR=0,round=1,time=120,active=false,reloading=false,lastShot=0,playerVel=new THREE.Vector3(),keys={},bots=[],last=performance.now(),moveTouch={x:0,y:0},touchFire=false;
+let yaw=0,pitch=0,health=100,armor=100,ammo=30,reserve=90,scoreB=0,scoreR=0,round=1,time=120,active=false,reloading=false,lastShot=0,playerVel=new THREE.Vector3(),keys={},bots=[],last=performance.now(),moveTouch={x:0,y:0},touchFire=false,mouseFire=false;
 let weaponKick=0,cameraRecoil=0,reloadAnim=0,muzzleTimer=0;
 const shellCasings=[];
 const $=id=>document.getElementById(id);function updateHud(){$('health').textContent=health;$('armor').textContent=armor;$('ammo').textContent=ammo;$('score').textContent='BLUE '+scoreB+' : '+scoreR+' RED';$('round').textContent='ROUND '+round;$('clock').textContent=String(Math.floor(time/60)).padStart(2,'0')+':'+String(Math.max(0,Math.floor(time%60))).padStart(2,'0')}
@@ -1044,11 +1044,11 @@ function showHitMarker(){
 }
 function shoot(){
  if(!active||reloading)return;
- const fireRates=[115,75,210,420,145,650,850];
+ const fireRates=[100,75,210,420,145,650,850];
  const now=performance.now();if(now-lastShot<fireRates[selectedWeapon])return;lastShot=now;
  if(ammo<=0){playSound('empty');$('message').textContent='PRESS R TO RELOAD';return}
  ammo--;updateHud();playSound('rifle');
- weaponKick=Math.min(.2,weaponKick+.075);cameraRecoil=Math.min(.12,cameraRecoil+.022);
+ weaponKick=Math.min(selectedWeapon===0?.32:.2,weaponKick+(selectedWeapon===0?.105:.075));cameraRecoil=Math.min(selectedWeapon===0?.19:.12,cameraRecoil+(selectedWeapon===0?.032:.022));
  shotBloom=Math.min(.018,shotBloom+.0022);
  triggerMuzzleFlash();ejectShell();
  const moving=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;
@@ -1082,8 +1082,8 @@ function shoot(){
    }
  }
 }
-function reload(){if(reloading||reserve<=0||ammo>=(selectedWeapon===0?30:selectedWeapon===1?50:selectedWeapon===2?15:selectedWeapon===3?6:selectedWeapon===4?30:selectedWeapon===5?8:10))return;initAudio();playSound('reload');reloading=true;reloadAnim=1;$('message').textContent='RELOADING';setTimeout(()=>{let cap=selectedWeapon===0?30:selectedWeapon===1?50:selectedWeapon===2?15:selectedWeapon===3?6:selectedWeapon===4?30:selectedWeapon===5?8:10;let n=Math.min(cap-ammo,reserve);ammo+=n;reserve-=n;reloading=false;reloadAnim=0;$('message').textContent='';updateHud()},1300)}
-document.addEventListener('mousedown',e=>{if(e.button===0)shoot()});
+function reload(){if(reloading||reserve<=0||ammo>=(selectedWeapon===0?30:selectedWeapon===1?50:selectedWeapon===2?15:selectedWeapon===3?6:selectedWeapon===4?30:selectedWeapon===5?8:10))return;initAudio();playSound('reload');reloading=true;reloadAnim=1;$('message').textContent='RELOADING';setTimeout(()=>{let cap=selectedWeapon===0?30:selectedWeapon===1?50:selectedWeapon===2?15:selectedWeapon===3?6:selectedWeapon===4?30:selectedWeapon===5?8:10;let n=Math.min(cap-ammo,reserve);ammo+=n;reserve-=n;reloading=false;reloadAnim=0;$('message').textContent='';updateHud()},selectedWeapon===0?1850:1300)}
+document.addEventListener('mousedown',e=>{if(e.button===0&&active){mouseFire=true;shoot()}});\ndocument.addEventListener('mouseup',e=>{if(e.button===0)mouseFire=false});\ndocument.addEventListener('blur',()=>{mouseFire=false;touchFire=false});\ndocument.addEventListener('contextmenu',e=>e.preventDefault());
 function endRound(win){playSound('round');active=false;if(win)scoreB++;else scoreR++;updateHud();$('message').textContent=win?'ROUND WON':'ROUND LOST';setTimeout(()=>{round++;health=100;armor=100;ammo=30;reserve=90;time=120;updateHud();$('overlay').style.display='grid';$('panel').querySelector('h1').textContent='ROUND '+round;$('panel').querySelector('p').textContent='Next round ready. Deploy when you are ready.';$('start').textContent='DEPLOY';$('message').textContent=''},1600)}
 function hurt(n){playSound('hurt');if(armor>0){let a=Math.min(armor,n*.6);armor-=a;n-=a}health=Math.max(0,health-n);updateHud();if(health<=0)endRound(false)}
 function moveArenaEntity(entity,dx,dz,radius=.38){
@@ -1137,7 +1137,7 @@ function updateWeaponEffects(dt){
  shotBloom=Math.max(0,shotBloom-dt*.012);
  weaponKick=Math.max(0,weaponKick-dt*.85);
  cameraRecoil=Math.max(0,cameraRecoil-dt*.19);
- reloadAnim=Math.max(0,reloadAnim-dt*.78);
+ reloadAnim=Math.max(0,reloadAnim-dt*(selectedWeapon===0?.62:.78));
  gun.position.set(0,-reloadAnim*.16,-weaponKick);
  gun.rotation.set(reloadAnim*.42+weaponKick*.45,0,0);
  camera.rotation.set(pitch+cameraRecoil,yaw,0,'YXZ');
@@ -1186,7 +1186,7 @@ function drawTacticalMap(dt){
 }
 function update(dt){drawTacticalMap(dt);updateDustAtmosphere(dt);updateWeaponEffects(dt);updateProjectiles(dt);updateBombObjective(dt);const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;if(!plantedBomb)time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,dz);updatePlayerAvatar(dt,Math.hypot(dx,dz)>.012);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=keys.ShiftLeft?.29:.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
 
-if(touchFire)shoot();
+if(touchFire||mouseFire)shoot();
 for(const b of bots){const targetPos=plantedBomb?plantedBomb.position:camera.position;let dx=targetPos.x-b.position.x,dz=targetPos.z-b.position.z,dist=Math.hypot(dx,dz);const moving=dist>(plantedBomb?1.8:7);let attacking=false;if(moving){const step=Math.min(1.1*dt,Math.max(0,dist-6.2));moveArenaEntity(b,dx/(dist||1)*step,dz/(dist||1)*step,.42)}else{b.userData.shoot-=dt;if(b.userData.shoot<=0){b.userData.shoot=1.3+Math.random()*1.2;attacking=true;if(Math.random()<.48)hurt(7+Math.random()*7)}}setEnemyAnimation(b,moving?'move':'attack',dt);const targetYaw=Math.atan2(dx,dz);const target=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),targetYaw);b.quaternion.slerp(target,1-Math.exp(-dt*9));}
 updateHud();updateObjectiveHud()}
 let lastRender=0;const renderInterval=isMobile?1000/40:0;
