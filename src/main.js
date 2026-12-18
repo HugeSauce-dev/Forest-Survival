@@ -247,12 +247,23 @@ async function loadPlayableCharacter() {
     const soldierGltf = await loader.loadAsync(soldierModelUrl);
     playerCharacter = cloneSkinned(soldierGltf.scene);
     playerCharacter.updateMatrixWorld(true);
+    // Rebase the imported GLB around the feet and horizontal body center so
+    // the controller's x/z position is the character's actual center.
     const bounds = new THREE.Box3().setFromObject(playerCharacter);
     const size = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
     const scale = size.y > 0 ? 1.78 / size.y : 1;
     playerCharacter.scale.setScalar(scale);
-    playerCharacter.position.set(player.x, player.y, player.z);
-    playerCharacter.rotation.y = yaw;
+    playerCharacter.userData.footOffset = bounds.min.y * scale;
+    playerCharacter.userData.centerOffsetX = center.x * scale;
+    playerCharacter.userData.centerOffsetZ = center.z * scale;
+    playerCharacter.position.set(
+      player.x - playerCharacter.userData.centerOffsetX,
+      player.y - playerCharacter.userData.footOffset,
+      player.z - playerCharacter.userData.centerOffsetZ
+    );
+    // The soldier asset faces local +Z; camera yaw faces local -Z.
+    playerCharacter.rotation.y = yaw + Math.PI;
     playerCharacter.traverse((node) => {
       if (node.isMesh) {
         node.frustumCulled = false;
@@ -601,8 +612,11 @@ function getWallSafeCameraPosition(x, y, z) {
 
 function update(dt) {
   if (characterReady && playerCharacter) {
-    playerCharacter.position.set(player.x, player.y, player.z);
-    playerCharacter.rotation.y = yaw;
+    // Keep the feet planted on the same controller position as the camera.
+    playerCharacter.position.y = player.y - (playerCharacter.userData.footOffset || 0);
+    playerCharacter.position.x = player.x - (playerCharacter.userData.centerOffsetX || 0);
+    playerCharacter.position.z = player.z - (playerCharacter.userData.centerOffsetZ || 0);
+    playerCharacter.rotation.y = yaw + Math.PI;
     if (characterMixer) characterMixer.update(dt);
     const movingNow = Math.hypot(moveX, moveY) > 0.12;
     if (!grounded) setCharacterAction(verticalVelocity > 0 ? 'Jump In Place' : 'Fall Loop');
