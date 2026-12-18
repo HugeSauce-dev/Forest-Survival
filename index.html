@@ -497,6 +497,7 @@ mapLoader.load(dust2MapUrl,gltf=>{
   $('start').textContent='DEPLOY';
   $('hint').textContent='Full-scale Dust2 GLB loaded · 1 Source unit = 1 inch · WASD / touch controls';
   console.info('Dust2 map ready at 1:1 Source-unit scale (0.0254 m/unit)',size.toArray(),'world size',mapSpan.toArray(),'spawn',playerSpawn.toArray());
+  if(startRequested)requestAnimationFrame(()=>start());
  }else{
   $('message').textContent='NO WALKABLE SPAWN FOUND';
   $('hint').textContent='Map loaded, but no safe floor position was found. Tap RETRY MAP to reload.';
@@ -796,12 +797,17 @@ function resetPlayerToSpawn(){
  }
 }
 let startInProgress=false;
+let startRequested=false;
 function start(){
  if(active||startInProgress)return;
  if(!mapReady||!playerSpawn){
-  $('hint').textContent='Dust2 is still preparing a safe spawn. Please wait for map loading to finish.';
+  startRequested=true;
+  $('start').disabled=false;
+  $('start').textContent='START WHEN READY';
+  $('hint').textContent='Dust2 is still loading its map and safe spawn. Your start request is queued; the round will begin automatically when ready.';
   return;
  }
+ startRequested=false;
  startInProgress=true;
  try{
   initAudio();
@@ -840,7 +846,7 @@ function start(){
   startInProgress=false;
  }
 }
-$('start').disabled=true;$('start').textContent='LOADING DUST2 MAP…';$('hint').textContent='Loading Dust2 geometry and concrete surface textures…';$('start').onclick=start;$('start').addEventListener('pointerup',e=>{if(e.pointerType==='touch'||e.pointerType==='pen'){e.preventDefault();start()}},{passive:false});$('start').addEventListener('click',start);
+$('start').disabled=false;$('start').textContent='LOADING MAP · TAP TO QUEUE';$('hint').textContent='Loading Dust2 geometry and concrete surface textures…';$('start').onclick=start;
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==renderer.domElement&&active&&matchMedia('(pointer:fine)').matches){/* click to resume aim */}});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.45,Math.min(1.45,pitch));camera.rotation.set(pitch,yaw,0,'YXZ')}});
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyG'){e.preventDefault();throwSmoke()}if(e.code==='Space'){e.preventDefault();if(jumpHeight<=.02)jumpVelocity=7.2}if(e.code==='KeyB'){e.preventDefault();shopOpen?closeBuyMenu():openBuyMenu()}if(e.code==='KeyR')reload()});document.addEventListener('keyup',e=>keys[e.code]=false);
