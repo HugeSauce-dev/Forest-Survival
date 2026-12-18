@@ -85,7 +85,8 @@ const impactSoftPool=Object.values(import.meta.glob('./impactSoft_medium_*.ogg',
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null, desertSoldierTemplate=null;
 let playerAvatar=null,playerEyeHeight=1.62;
-const playerTeam={id:'terrorist',name:'Terrorist',model:'desert-soldier.glb'};\nconst botTeam={id:'counter-terrorist',name:'Counter-Terrorist',model:'american_soldier_rigged.glb'};
+const playerTeam={id:'terrorist',name:'Terrorist',model:'desert-soldier.glb'};
+const botTeam={id:'counter-terrorist',name:'Counter-Terrorist',model:'american_soldier_rigged.glb'};
 const animationPackUrls=[locomotionUrl,idlePackUrl,jumpPackUrl,actionPackUrl,combatPackUrl];
 const soldierLoader=new GLTFLoader();
 const idleQueue=(task,timeout=1800)=>{
@@ -693,7 +694,8 @@ function setupPlayerAvatar(){
  playerAvatar.userData.mixer=mixer;
  playerAvatar.userData.actions=actions;
  playerAvatar.userData.activeAction=initial||null;
- playerAvatar.userData.model=model;\n playerAvatar.userData.team=playerTeam;
+ playerAvatar.userData.model=model;
+ playerAvatar.userData.team=playerTeam;
  // Keep the head hidden to avoid first-person camera clipping, while the
  // complete animated body remains visible below the camera.
  scene.add(playerAvatar);
