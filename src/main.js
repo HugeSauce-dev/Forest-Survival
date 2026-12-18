@@ -559,35 +559,32 @@ function canMove(x, z, dx, dz) {
   // box: a forward-only sweep can otherwise point away from the nearest face.
   const feetY = player.y;
   const radius = playerRadius;
-  const heights = [0.20, 0.86, 1.55];
+  // Four capsule sample heights cover feet, torso, shoulders, and head.
+  const heights = [0.16,  0.58, 1.04, 1.52];
   const offsets = [-radius, 0, radius];
-  const radialDirs = [
-    new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0),
-    new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1),
-    new THREE.Vector3(0.707, 0, 0.707), new THREE.Vector3(-0.707, 0, 0.707),
-    new THREE.Vector3(0.707, 0, -0.707), new THREE.Vector3(-0.707, 0, -0.707)
-  ];
+  // Sixteen radial samples prevent the capsule slipping through diagonal corners.
+  const radialDirs = Array.from({length:16}, (_,i) => {
+    const angle = i * Math.PI / 8;
+    return new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+  });
+  const isBlockingWall = (hit) => {
+    if (!hit.face) return true;
+    normalMatrix.getNormalMatrix(hit.object.matrixWorld);
+    const n = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
+    // Walkable floors, stair treads, and ramps must not stop horizontal movement.
+    return Math.abs(n.y) < Math.cos(55 * Math.PI / 180);
+  };
   for (const height of heights) {
     const origin = new THREE.Vector3(x, feetY + height, z);
     for (const dir of radialDirs) {
       raycaster.set(origin, dir);
       raycaster.far = radius;
       const nearby = raycaster.intersectObjects(mapMeshes, false);
-      if (nearby.length && nearby[0].distance < radius - 0.025) {
-        const hit = nearby[0];
-        if (hit.face) {
-          normalMatrix.getNormalMatrix(hit.object.matrixWorld);
-          const wallNormal = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
-          // Ignore walkable treads and sloped floor surfaces in this overlap test.
-          if (Math.abs(wallNormal.y) < Math.cos(55 * Math.PI / 180)) return false;
-        }
-      }
+      if (nearby.some(hit => hit.distance < radius - 0.025 && isBlockingWall(hit))) return false;
     }
   }
 
-  // Sweep a small upright player capsule using several horizontal rays.
-  // Multiple heights catch low walls, waist-high cover, and tall walls;
-  // side-offset rays stop the player's shoulders from clipping corners.
+  // Sweep the full capsule forward at each height and side offset.
   forward.set(dx / len, 0, dz / len);
   const side = new THREE.Vector3(-forward.z, 0, forward.x);
   raycaster.far = len + radius + 0.08;
@@ -601,7 +598,7 @@ function canMove(x, z, dx, dz) {
       );
       raycaster.set(origin, forward);
       const hits = raycaster.intersectObjects(mapMeshes, false);
-      if (hits.length && hits[0].distance < raycaster.far) return false;
+      if (hits.some(hit => hit.distance < raycaster.far && isBlockingWall(hit))) return false;
     }
   }
 
