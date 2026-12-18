@@ -407,12 +407,10 @@ function playerSpawnCapsuleClear(x,z,floorY){
  mapCollisionCapsule.end.set(x,floorY+1.24,z);
  return !mapOctree.capsuleIntersect(mapCollisionCapsule);
 }
-function findWalkableNear(targetX,targetZ,maxRadius=8){
+function findWalkableNear(targetX,targetZ,maxRadius=8,zone=null){
  const floorRay=new THREE.Raycaster();
  const rayTop=mapBounds.max.y+Math.max(10,mapBounds.getSize(new THREE.Vector3()).y*.1);
  const verticalSpan=mapBounds.getSize(new THREE.Vector3()).y;
- // Prefer the actual ground-level play surface. This prevents a ray from
- // selecting a roof or balcony above the intended team spawn.
  const groundLimit=mapBounds.min.y+Math.max(3.5,verticalSpan*.12);
  const samples=32,normalMatrix=new THREE.Matrix3();
  for(let ring=0;ring<=maxRadius;ring+=.5){
@@ -421,6 +419,12 @@ function findWalkableNear(targetX,targetZ,maxRadius=8){
    const angle=i*Math.PI*2/count;
    const x=targetX+Math.cos(angle)*ring,z=targetZ+Math.sin(angle)*ring;
    if(x<mapBounds.min.x+1||x>mapBounds.max.x-1||z<mapBounds.min.z+1||z>mapBounds.max.z-1)continue;
+   if(zone){
+    const long=mapLayout.axis==='x'?x:z,cross=mapLayout.axis==='x'?z:x;
+    const lf=(long-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);
+    const cf=(cross-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
+    if(lf<zone.longMin||lf>zone.longMax||cf<zone.crossMin||cf>zone.crossMax)continue;
+   }
    floorRay.set(new THREE.Vector3(x,rayTop,z),new THREE.Vector3(0,-1,0));
    const floors=floorRay.intersectObject(mapRoot,true);
    const floor=floors.find(h=>{
@@ -429,11 +433,8 @@ function findWalkableNear(targetX,targetZ,maxRadius=8){
     return normal.y>.72;
    });
    if(!floor||!mapWallClear(x,z,.55,floor.point.y)||!playerSpawnCapsuleClear(x,z,floor.point.y))continue;
-   // Make sure the soldier can stand upright without a ceiling, arch or
-   // overhanging piece of the imported GLB intersecting the spawn capsule.
    const headRay=new THREE.Raycaster();
-   headRay.set(new THREE.Vector3(x,floor.point.y+1.72,z),new THREE.Vector3(0,1,0));
-   headRay.far=.42;
+   headRay.set(new THREE.Vector3(x,floor.point.y+1.72,z),new THREE.Vector3(0,1,0));headRay.far=.42;
    if(headRay.intersectObject(mapRoot,true).length)continue;
    return new THREE.Vector3(x,floor.point.y+.08,z);
   }
@@ -444,56 +445,19 @@ function findWalkableSpawn(model,bounds){
  const center=bounds.getCenter(new THREE.Vector3());
  const axis=mapLongAxis(bounds),crossAxis=axis==='x'?'z':'x';
  mapLayout={axis,minLong:bounds.min[axis],maxLong:bounds.max[axis],minCross:bounds.min[crossAxis],maxCross:bounds.max[crossAxis],center};
- // Two team spawn zones occupy opposite ends of the imported Dust2 map.
- // Keep a buffer from the map edge and spread teammates across the width.
+ // Team deployment areas sit at opposite short ends of Dust2, never at mid-map.
  mapLayout.spawnZones={
-  attackers:{name:'T SPAWN',longMin:.12,longMax:.25,crossMin:.34,crossMax:.66},
-  defenders:{name:'CT SPAWN',longMin:.75,longMax:.88,crossMin:.34,crossMax:.66}
+  attackers:{name:'T SPAWN',longMin:.075,longMax:.235,crossMin:.34,crossMax:.66},
+  defenders:{name:'CT SPAWN',longMin:.765,longMax:.925,crossMin:.34,crossMax:.66}
  };
- const playerZone=mapLayout.spawnZones.attackers;
- const crossFractions=[.38,.5,.62,.44,.56];
- for(const fraction of [.15,.19,.23, .25]){
-  for(const crossFraction of crossFractions){
-   const target=mapPointAt(fraction,crossFraction);
-   const spawn=findWalkableNear(target.x,target.z,8);
-   if(spawn){
-    mapLayout.playerSpawnFraction=fraction;
-    mapLayout.playerSpawnCrossFraction=crossFraction;
-    mapLayout.playerSpawnZone='attackers';
-    return spawn;
-   }
-  }
+ const zone=mapLayout.spawnZones.attackers;
+ const longSlots=[.18,.34,.50,.66,.82],crossSlots=[.22,.38,.50,.62,.78];
+ for(const lf of longSlots)for(const cf of crossSlots){
+  const target=mapPointAt(THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf));
+  const spawn=findWalkableNear(target.x,target.z,5,zone);
+  if(spawn){mapLayout.playerSpawnFraction=(spawn[axis]-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);mapLayout.playerSpawnCrossFraction=(spawn[crossAxis]-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);mapLayout.playerSpawnZone='attackers';return spawn;}
  }
- // Last-resort search across the full map. Some imported GLBs have
- // overlapping decorative meshes that make the strict wall-clearance test
- // reject every otherwise valid floor tile; still require a real upward floor
- // face and enough headroom before allowing a spawn.
- const fallback=findWalkableNear(center.x,center.z,24);
- if(fallback){mapLayout.playerSpawnFraction=.5;mapLayout.playerSpawnCrossFraction=.5;return fallback}
- const ray=new THREE.Raycaster(),normalMatrix=new THREE.Matrix3();
- const span=bounds.getSize(new THREE.Vector3());
- const top=bounds.max.y+Math.max(12,span.y*.15);
- const low=bounds.min.y+Math.max(8,span.y*.28);
- for(let ring=0;ring<5;ring++){
-  const fraction=ring/5;
-  for(let i=0;i<11;i++)for(let j=0;j<11;j++){
-   const x=THREE.MathUtils.lerp(bounds.min.x+2,bounds.max.x-2,i/10);
-   const z=THREE.MathUtils.lerp(bounds.min.z+2,bounds.max.z-2,j/10);
-   ray.set(new THREE.Vector3(x,top,z),new THREE.Vector3(0,-1,0));
-   const floor=ray.intersectObject(mapRoot,true).find(hit=>{
-    if(!hit.face||hit.point.y>low)return false;
-    return hit.face.normal.clone().applyMatrix3(normalMatrix.getNormalMatrix(hit.object.matrixWorld)).normalize().y>.72;
-   });
-   if(!floor)continue;
-   const headRay=new THREE.Raycaster(new THREE.Vector3(x,floor.point.y+1.72,z),new THREE.Vector3(0,1,0),0,.42);
-   if(headRay.intersectObject(mapRoot,true).length)continue;
-   mapLayout.playerSpawnFraction=.15+fraction*.7;
-   mapLayout.playerSpawnCrossFraction=.5;
-   mapLayout.playerSpawnZone='fallback';
-   console.warn('Using fallback Dust2 floor spawn',x,floor.point.y,z);
-   return new THREE.Vector3(x,floor.point.y+.035,z);
-  }
- }
+ console.warn('No collision-safe floor found inside Dust2 T spawn zone');
  return null;
 }
 // simple weapon held in view
@@ -876,35 +840,22 @@ function makeBot(i){
  applySoldierModel(g);
 }
 function findBotSpawn(index){
- const center=playerSpawn||new THREE.Vector3(0,0,0);
- if(mapLayout?.spawnZones){
-  const zone=mapLayout.spawnZones.defenders;
-  // Deterministic spread plus small variation prevents the CT team stacking
-  // on one point while keeping every spawn inside its designated zone.
-  const longSlots=[.18,.38,.58,.78,.88,.48];
-  const crossSlots=[.38,.62,.5,.44,.56,.34];
-  const offset=(Math.random()-.5)*.025;
-  const longFraction=THREE.MathUtils.lerp(zone.longMin,zone.longMax,longSlots[index%longSlots.length])+offset;
-  const crossFraction=THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,crossSlots[index%crossSlots.length]);
-  const target=mapPointAt(longFraction,crossFraction);
-  const found=findWalkableNear(target.x,target.z,10);
+ if(!mapLayout?.spawnZones)return null;
+ const zone=mapLayout.spawnZones.defenders;
+ const longSlots=[.18,.38,.58,.78,.88,.48],crossSlots=[.38,.62,.5,.44,.56,.34];
+ const offset=(Math.random()-.5)*.012;
+ const lf=THREE.MathUtils.clamp(longSlots[index%longSlots.length]+offset,.08,.92);
+ const cf=crossSlots[index%crossSlots.length];
+ const target=mapPointAt(THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf));
+ let found=findWalkableNear(target.x,target.z,3,zone);
+ if(found)return found;
+ for(let n=0;n<30;n++){
+  const alt=mapPointAt(zone.longMin+Math.random()*(zone.longMax-zone.longMin),zone.crossMin+Math.random()*(zone.crossMax-zone.crossMin));
+  found=findWalkableNear(alt.x,alt.z,2,zone);
   if(found)return found;
-  // Try alternate points within the same CT zone before falling back.
-  for(let n=0;n<12;n++){
-   const alt=mapPointAt(zone.longMin+Math.random()*(zone.longMax-zone.longMin),zone.crossMin+Math.random()*(zone.crossMax-zone.crossMin));
-   const safe=findWalkableNear(alt.x,alt.z,5);
-   if(safe)return safe;
-  }
  }
- for(let attempt=0;attempt<90;attempt++){
-  const angle=(index/6)*Math.PI*2+Math.random()*.8;
-  const distance=8+Math.random()*11;
-  const x=THREE.MathUtils.clamp(center.x+Math.cos(angle)*distance,mapBounds.min.x+1,mapBounds.max.x-1);
-  const z=THREE.MathUtils.clamp(center.z+Math.sin(angle)*distance,mapBounds.min.z+1,mapBounds.max.z-1);
-  const y=floorHeightAt(x,z);
-  if(y!==null&&mapWallClear(x,z,.55,y))return new THREE.Vector3(x,y,z);
- }
- return center.clone().add(new THREE.Vector3((index%2?1:-1)*4,0,-8));
+ console.warn('No collision-safe floor found inside Dust2 CT spawn zone for bot',index);
+ return null;
 }
 function spawnBots(){
  bots.forEach(b=>scene.remove(b));bots=[];
