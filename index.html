@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import soldierModelUrl from './american_soldier_rigged.glb?url';
 import ak47ModelUrl from './rifle__ak-47_ver.2_weapon_model_cs2.glb?url';
+import dust2MapUrl from './de_dust2_-_cs_map.glb?url';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null;
@@ -43,107 +44,44 @@ function makeSurfaceTexture(base,variation,streaks=0){
 const sandstoneMap=makeSurfaceTexture('#b9a17b',18,65),sandMap=makeSurfaceTexture('#bca77f',13,110),woodMap=makeSurfaceTexture('#8d7049',23,90);
 const stoneMaterials=new Map();
 const stoneMaterial=(c)=>{if(!stoneMaterials.has(c))stoneMaterials.set(c,new THREE.MeshStandardMaterial({color:c,map:sandstoneMap,bumpMap:sandstoneMap,bumpScale:.045,roughness:.96}));return stoneMaterials.get(c)};
-const groundMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:sandMap,bumpMap:sandMap,bumpScale:.11,roughness:1});
-
-const colliders=[]; // solid arena obstacles
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100,1,1),groundMaterial);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
-const grid=new THREE.GridHelper(100,50,0x59635e,0x68736b);grid.position.y=.015;grid.material.opacity=.18;grid.material.transparent=true;scene.add(grid);
-function box(x,y,z,sx,sy,sz,color){const o=new THREE.Mesh(boxGeometry(sx,sy,sz),stoneMaterial(color));o.position.set(x,y,z);o.castShadow=sy>=2.5&&sx>=2;o.receiveShadow=sy>=2.5;scene.add(o);if(y-sy/2<1.7&&y+sy/2>.1)colliders.push({minX:x-sx/2,maxX:x+sx/2,minZ:z-sz/2,maxZ:z+sz/2});return o}
-function cylinder(x,y,z,rt,rb,h,color){const key=[rt,rb,h].join(':');if(!cylinderGeometryCache.has(key))cylinderGeometryCache.set(key,new THREE.CylinderGeometry(rt,rb,h,10));const o=new THREE.Mesh(cylinderGeometryCache.get(key),mat(color));o.position.set(x,y,z);o.castShadow=false;scene.add(o);if(y-h/2<1.7&&y+h/2>.1)colliders.push({minX:x-Math.max(rt,rb),maxX:x+Math.max(rt,rb),minZ:z-Math.max(rt,rb),maxZ:z+Math.max(rt,rb)});return o}
-// Dust2-inspired layout: T spawn south, CT spawn north, Mid center, Long A east, B tunnels west.
-ground.material=groundMaterial;scene.background=new THREE.Color(0x9db8c7);scene.fog=new THREE.Fog(0x9db8c7,58,145);
-function wall(x,z,w,d,h=4.6,c=0xc6ad83){return box(x,h/2,z,w,h,d,c)}
-function house(x,z,w,d,h=7,c=0xc9b38f){box(x,h/2,z,w,h,d,c);box(x,h+.12,z,w+.25,.24,d+.25,0x887456)}
-function doorway(x,z,w=2.2,h=3.1){
- // Open, traversable sandstone archway with heavy side piers and a curved crown.
- box(x-w/2-.12,h/2,z,.24,h,.42,0x9d8662);
- box(x+w/2+.12,h/2,z,.24,h,.42,0x9d8662);
- box(x,h+.13,z,w+.48,.26,.44,0x80694c);
- const arch=new THREE.Mesh(new THREE.TorusGeometry(w/2,.16,7,18,Math.PI),mat(0xb19a74));
- arch.position.set(x,h/2,z-.015);scene.add(arch);
- trim(x,h+.32,z,w+.5,.5,.14,0x80694c);
-}
-function crate(x,z,s=2,c=0x94734b){box(x,s*.34,z,s,s*.68,s,c);for(let k=-1;k<=1;k++)box(x+k*s*.28,s*.69,z,.08,.06,s*.98,0x59452f)}
-function makeBarrel(x,z){cylinder(x,.72,z,.43,.43,1.44,0x657174);cylinder(x,1.46,z,.45,.45,.08,0x9b9c91)}
-// Architectural surface detail: layered parapets, recessed windows, stone lintels and weathered trim.
-function trim(x,y,z,w,d,h=.16,c=0x806b50){const o=new THREE.Mesh(boxGeometry(w,h,d),mat(c,.98));o.position.set(x,y,z);o.castShadow=false;o.receiveShadow=false;scene.add(o);return o}
-function windowRecess(x,y,z,w=1.25,h=1.5,front=1){
- const depth=.16;box(x,y,z,w,h,depth,0x594b3a);
- box(x-w/2-.12,y,z,.18,h+.28,.28,0x9a8261);box(x+w/2+.12,y,z,.18,h+.28,.28,0x9a8261);
- box(x,y+h/2+.12,z,w+.4,.2,.3,0x8a7455);
- box(x,y-h/2-.12,z,w+.4,.2,.3,0x8a7455);
- const sill=box(x,y-h/2-.24,z+front*.12,w+.55,.16,.55,0xa18a67);
- return sill;
-}
-function stoneSteps(x,z,count=4,dir=1){for(let i=0;i<count;i++)box(x,((i+1)*.22)/2,z+dir*i*.48,2.3,(i+1)*.22,.55,0x9e8969)}
-function facade(x,z,w,h,frontZ){
- for(let y=1.2;y<h-1;y+=1.65){trim(x,y,frontZ,w,.12,.1,0xa58e6b)}
- for(let xx=x-w/2+.7;xx<x+w/2;xx+=2.1){box(xx,h*.52,frontZ,.12,h*.88,.16,0x9c8665)}
-}
-// perimeter
-wall(0,-31,66,1,5,0x85745c);wall(0,31,66,1,5,0x85745c);wall(-33,0,1,62,5,0x85745c);wall(33,0,1,62,5,0x85745c);
-// T spawn courtyard and rear buildings
-house(-12,27,11,7,7);house(12,27,11,7,7);wall(0,23,9,.7,3.5,0x9d896b);
-crate(-7,19,1.8);crate(7,19,1.8);
-// Mid: long open central lane, mid doors, CT mid boxes and window
-wall(-10,-10,1,35);wall(10,-10,1,35);
-wall(-10,-28,10,1);wall(10,-28,10,1);
-wall(-10,9,1,8);wall(10,9,1,8);
-wall(-3,-3,4,.55,3.4,0x9b8059);wall(3,-3,4,.55,3.4,0x9b8059);
-doorway(-1.8,-3.05,1.7,3.2);doorway(1.8,-3.05,1.7,3.2);
-crate(-6,-13,2);crate(6,-13,2);crate(0,-19,2.4,0x856b49);
-// CT spawn at the north end
-house(-13,-27,10,7,7);house(13,-27,10,7,7);crate(-5,-24,1.8);crate(5,-24,1.8);
-// A long: eastern edge route from T spawn, long doors and corner
-wall(15,15,1,29);wall(30,15,1,29);wall(22.5,0,15,1);
-wall(15,22,1,9);wall(30,22,1,9);
-doorway(22.5,22,2.6,3.4);crate(18,14,2);crate(27,14,2);
-house(22.5,29,14,5,6.5);
-// A site, open approach from short/catwalk and long
-wall(15,-5,1,15);wall(30,-5,1,15);wall(22.5,-13,15,1);
-crate(18,-7,2.1);crate(26,-7,2.1);crate(22,-3,2.8,0x96744a);
-house(22.5,-18,14,5,6.5);
-box(22.5,.12,-9,12,.22,9,0xb69b70);
-const aMark=new THREE.Mesh(new THREE.RingGeometry(3.7,3.9,48),mat(0xcaa64e));aMark.rotation.x=-Math.PI/2;aMark.position.set(22.5,.245,-9);scene.add(aMark);
-// Catwalk / short A connector from mid to A
-wall(12,0,1,14,3.5,0xb39a73);wall(14,-7,8,1,3.5,0xb39a73);crate(13,-4,1.5,0x8b704d);
-// B route: lower and upper tunnels through west side
-wall(-15,12,1,24);wall(-29,12,1,24);wall(-22,0,14,1);
-house(-22,20,12,7,6.5);doorway(-22,15.8,2.4,3.2);
-wall(-15,-7,1,15);wall(-29,-7,1,15);wall(-22,-15,14,1);
-crate(-18,-7,2);crate(-26,-7,2);makeBarrel(-18,1);makeBarrel(-26,1);
-// B site courtyard and recognizable back-plat / car cover
-wall(-15,-22,1,14);wall(-29,-22,1,14);wall(-22,-29,14,1);
-crate(-18,-20,2.1);crate(-26,-20,2.1);crate(-22,-24,2.6,0x9b7950);
-house(-22,-29,9,4,6);
-box(-22,.12,-21,12,.22,10,0xb69b70);
-const bMark=new THREE.Mesh(new THREE.RingGeometry(3.7,3.9,48),mat(0xcaa64e));bMark.rotation.x=-Math.PI/2;bMark.position.set(-22,.245,-21);scene.add(bMark);
-// Mid-to-B lower tunnel entrance and shadowed interior lintels
-wall(-12,1,1,9,3.5,0xa58d69);wall(-12,-7,1,8,3.5,0xa58d69);wall(-22,-3,10,.6,3.6,0x8e795b);
-doorway(-17,-3,2.2,3.2);
-// Distinct CS-style landmarks and building articulation on the main sightlines.
-windowRecess(-13,4.5,-23,1.5,1.8,-1);windowRecess(13,4.5,-23,1.5,1.8,-1);
-windowRecess(22.5,4.3,-20,1.7,1.5,1);windowRecess(-22,4.2,16,1.6,1.4,-1);
-facade(-12,27,10,7,23.42);facade(12,27,10,7,23.42);
-facade(-13,-27,9,7,-23.42);facade(13,-27,9,7,-23.42);
-facade(22.5,29,13,6.5,26.42);facade(-22,-29,8,6,-26.42);
-stoneSteps(0,18,4,1);stoneSteps(13,-1,3,-1);
-trim(22.5,.3,-13,13,.12,.12,0x806c51);trim(-22,.3,-25,13,.12,.12,0x806c51);
-// Cover props, barrels, rooftop lips and desert details
-for(const p of [[-8,5],[8,5],[-5,-17],[5,-17],[18,3],[27,3],[-18,-12],[-26,-12]])makeBarrel(p[0],p[1]);
-for(const x of [-22,22])for(const z of [-27,-18,20,28]){box(x,6.9,z,8,.22,.22,0x756047);for(let j=-1;j<=1;j++)box(x+j*2.4,7.25,z,1.1,.5,.8,0x8e795d)}
-const pebbleGeo=new THREE.DodecahedronGeometry(.15,0),pebbleMat=mat(0x8b806e),pebbles=new THREE.InstancedMesh(pebbleGeo,pebbleMat,48);const pebbleDummy=new THREE.Object3D();for(let i=0;i<48;i++){const x=(Math.sin(i*12.37)*.5+.5)*60-30,z=(Math.cos(i*7.13)*.5+.5)*56-28;pebbleDummy.position.set(x,.07,z);const scale=.75+(i%3)*.3;pebbleDummy.scale.set(scale,scale*.42,scale);pebbleDummy.rotation.y=i*1.7;pebbleDummy.updateMatrix();pebbles.setMatrixAt(i,pebbleDummy.matrix)}pebbles.instanceMatrix.needsUpdate=true;pebbles.castShadow=false;pebbles.receiveShadow=false;scene.add(pebbles);
-// Dust2 orientation: Long A runs down the west/left side, B tunnels sit east/right,
- // with Mid and its doors between T spawn and CT spawn. Mirror the authored blockout
- // to match that familiar callout orientation without changing any model geometry.
- // Scale the complete arena as one unit so every lane, building and prop stays aligned.
+const groundMaterial=new THREE.MeshStandardMaterial({color:0xffffff,mapconst colliders=[];
 const mapRoot=new THREE.Group();
-for(const obj of [...scene.children]){
-  if(obj.isLight)continue;
-  scene.remove(obj);mapRoot.add(obj);
-}
-mapRoot.scale.set(-.78,.78,.78);scene.add(mapRoot);
-for(const c of colliders){const minX=c.minX,maxX=c.maxX;c.minX=-maxX*.78;c.maxX=-minX*.78;c.minZ*=.78;c.maxZ*=.78;}
+scene.add(mapRoot);
+const mapLoader=new GLTFLoader();
+mapLoader.load(dust2MapUrl,gltf=>{
+ const model=gltf.scene;
+ model.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(model);
+ const size=bounds.getSize(new THREE.Vector3());
+ const center=bounds.getCenter(new THREE.Vector3());
+ const horizontal=Math.max(size.x,size.z)||1;
+ const scale=52/horizontal;
+ model.scale.setScalar(scale);
+ model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+ model.traverse(o=>{
+  if(o.isMesh){
+   o.castShadow=!isMobile;
+   o.receiveShadow=true;
+   if(o.material){
+    const materials=Array.isArray(o.material)?o.material:[o.material];
+    materials.forEach(m=>{if(m.map)m.map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());m.side=THREE.DoubleSide});
+   }
+  }
+ });
+ mapRoot.add(model);
+ mapRoot.updateMatrixWorld(true);
+ // Build lightweight walk-blocking boxes from the imported map's solid architectural meshes.
+ model.traverse(o=>{
+  if(!o.isMesh||!o.geometry)return;
+  const b=new THREE.Box3().setFromObject(o),v=b.getSize(new THREE.Vector3());
+  if(v.y>1.45&&v.y<18&&v.x>.25&&v.z>.25&&v.x<18&&v.z<18){
+   const c=b.getCenter(new THREE.Vector3());
+   colliders.push({minX:c.x-v.x*.48,maxX:c.x+v.x*.48,minZ:c.z-v.z*.48,maxZ:c.z+v.z*.48});
+  }
+ });
+ console.info('Dust2 GLB loaded',size.toArray(),'collision meshes',colliders.length);
+},undefined,err=>{console.error('Could not load Dust2 map GLB',err);$('message').textContent='MAP LOAD ERROR';});
+X=-maxX*.78;c.maxX=-minX*.78;c.minZ*=.78;c.maxZ*=.78;}
 // simple weapon held in view
 const gun=new THREE.Group();const metal=mat(0x242b30,.35,.7),dark=mat(0x111518,.55,.2);let receiver=new THREE.Mesh(new THREE.BoxGeometry(.18,.16,.55),metal);receiver.position.set(.36,-.28,-.65);gun.add(receiver);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.65,10),dark);barrel.rotation.x=-Math.PI/2;barrel.position.set(.36,-.24,-1.1);gun.add(barrel);let grip=new THREE.Mesh(new THREE.BoxGeometry(.12,.28,.16),dark);grip.position.set(.36,-.47,-.48);grip.rotation.x=-.2;gun.add(grip);camera.add(gun);scene.add(camera);
 // Load the CS2 AK-47 from the repository and replace the primitive placeholder.
