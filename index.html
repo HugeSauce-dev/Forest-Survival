@@ -89,6 +89,94 @@ import concreteBumpUrl from './concrete_1k/textures/concrete_disp_1k.png?url';
 import concreteDiffuseUrl from './concrete_1k/textures/concrete_diff_1k.jpg?url';
 let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null, desertSoldierTemplate=null;
 let playerAvatar=null,playerEyeHeight=1.62;
+let bots=[];
+let playerActionState='idle',playerActionUntil=0;
+const animationNames={idle:/idle|stand|breath/i,move:/walk|run|locomotion|move/i,jump:/jump|climb|vault/i,attack:/aim|fire|shoot|combat|rifle/i,reload:/reload|weapon.?handling/i};
+function chooseRigClip(state){
+ const re=animationNames[state]||animationNames.idle;
+ return soldierClips.find(c=>re.test(c.name||''))||null;
+}
+function setRigAction(actor,state,dt=0){
+ const data=actor?.userData;if(!data?.mixer)return;
+ const clip=chooseRigClip(state);
+ if(clip&&data.currentClip!==clip){
+  try{
+   const next=data.mixer.clipAction(clip);next.reset().fadeIn(.16).play();
+   if(data.currentAction&&data.currentAction!==next)data.currentAction.fadeOut(.16);
+   data.currentAction=next;data.currentClip=clip;
+  }catch(error){console.warn('Character animation could not be applied:',clip.name,error)}
+ }
+ data.mixer.update(Math.min(dt,.05));
+}
+function makeFallbackSoldier(){
+ const rig=new THREE.Group();rig.name='AnimatedSoldierFallback';
+ const skin=mat(0xb99a76,.92),cloth=mat(0x6c725d,.94),dark=mat(0x353b38,.88),boot=mat(0x292a28,.9);
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.24,.48,4,8),cloth);torso.position.y=1.12;rig.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.145,10,8),skin);head.position.y=1.63;rig.add(head);
+ const helmet=new THREE.Mesh(new THREE.SphereGeometry(.17,10,7,0,Math.PI*2,0,Math.PI*.55),dark);helmet.position.y=1.69;rig.add(helmet);
+ const limbs=[];
+ for(const side of [-1,1]){
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.39,3,6),cloth);arm.position.set(side*.31,1.18,.02);arm.rotation.z=side*-.18;rig.add(arm);limbs.push(arm);
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.095,.48,3,6),dark);leg.position.set(side*.13,.48,0);rig.add(leg);limbs.push(leg);
+  const foot=new THREE.Mesh(new THREE.BoxGeometry(.16,.11,.28),boot);foot.position.set(side*.13,.12,-.055);rig.add(foot);
+ }
+ rig.userData.fallbackLimbs=limbs;return rig;
+}
+function attachRigModel(actor,template,clips=soldierClips){
+ if(!actor||!template)return;
+ const previous=actor.userData.model;
+ if(previous)actor.remove(previous);
+ const model=cloneSkinned(template);model.name='CharacterRig';
+ const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3());
+ if(size.y>0){const scale=1.72/size.y;model.scale.setScalar(scale);model.position.y=-box.min.y*scale}
+ model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+ actor.add(model);actor.userData.model=model;actor.userData.fallbackLimbs=null;
+ actor.userData.mixer=new THREE.AnimationMixer(model);actor.userData.currentAction=null;actor.userData.currentClip=null;
+ if(clips?.length)clips.forEach(c=>{try{actor.userData.mixer.clipAction(c)}catch{}});
+}
+function applySoldierModel(actor){
+ if(!actor)return;
+ const template=actor.userData.team==='terrorist'?desertSoldierTemplate:soldierTemplate;
+ if(template)attachRigModel(actor,template,soldierClips);
+}
+function setupPlayerAvatar(){
+ if(!desertSoldierTemplate||playerAvatar)return;
+ playerAvatar=new THREE.Group();playerAvatar.name='Terrorist_Player_Animated';
+ scene.add(playerAvatar);attachRigModel(playerAvatar,desertSoldierTemplate,soldierClips);
+ // First-person view: retain the full animated body but hide only the head mesh
+ // to prevent the camera from clipping through the face at eye level.
+ playerAvatar.userData.model?.traverse(o=>{
+  if(o.isMesh&&/head|helmet|hair/i.test(o.name||''))o.visible=false;
+ });
+ if(playerSpawn)playerAvatar.position.copy(playerSpawn);
+}
+function updatePlayerAvatar(dt,moving=false,airborne=false){
+ if(!playerAvatar)return;
+ playerAvatar.position.set(camera.position.x,camera.position.y-playerEyeHeight-jumpHeight,camera.position.z);
+ playerAvatar.rotation.y=yaw+Math.PI;
+ const now=performance.now();
+ const state=now<playerActionUntil?playerActionState:(airborne?'jump':moving?'move':'idle');
+ setRigAction(playerAvatar,state,dt);
+ if(playerAvatar.userData.fallbackLimbs){
+  const phase=now*.012*(moving?1.7:.25),swing=moving?.48:0;
+  playerAvatar.userData.fallbackLimbs.forEach((limb,i)=>{limb.rotation.x=Math.sin(phase+(i%2)*Math.PI)*swing});
+ }
+}
+function makeBot(index){
+ const bot=new THREE.Group();bot.name='CounterTerrorist_'+index;bot.userData.team='counter-terrorist';
+ bot.userData.hp=100;bot.userData.shoot=.8+Math.random();bot.userData.sightCheck=0;bot.userData.hasSight=false;
+ const fallback=makeFallbackSoldier();bot.add(fallback);bot.userData.model=fallback;bot.userData.fallbackLimbs=fallback.userData.fallbackLimbs;
+ bot.userData.mixer=null;bot.userData.currentAction=null;bot.userData.currentClip=null;
+ scene.add(bot);bots.push(bot);applySoldierModel(bot);return bot;
+}
+function setEnemyAnimation(bot,state,dt){
+ if(!bot)return;
+ setRigAction(bot,state,dt);
+ if(bot.userData.fallbackLimbs){
+  const moving=state==='move',phase=performance.now()*.012;
+  bot.userData.fallbackLimbs.forEach((limb,i)=>{limb.rotation.x=moving?Math.sin(phase+(i%2)*Math.PI)*.48:THREE.MathUtils.damp(limb.rotation.x,0,9,dt)});
+ }
+}
 const playerTeam={id:'terrorist',name:'Terrorist',model:'desert-soldier.glb'};
 const botTeam={id:'counter-terrorist',name:'Counter-Terrorist',model:'american_soldier_rigged.glb'};
 const animationPackUrls=[locomotionUrl,idlePackUrl,jumpPackUrl,actionPackUrl,combatPackUrl];
