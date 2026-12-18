@@ -583,34 +583,37 @@ gun.clear();
 // They live on the camera-mounted weapon rig, so they remain aligned with the
 // weapon during aiming, recoil and mobile touch-look.
 const viewArms=new THREE.Group();
-const sleeveMat=new THREE.MeshStandardMaterial({color:0x75684d,roughness:.94,metalness:0});
-const cuffMat=new THREE.MeshStandardMaterial({color:0x4b493b,roughness:.9,metalness:0});
-const gloveMat=new THREE.MeshStandardMaterial({color:0x242a28,roughness:.82,metalness:.02});
-const gloveDetailMat=new THREE.MeshStandardMaterial({color:0x55564a,roughness:.88,metalness:0});
-function viewArmSegment(a,b,r1,r2,material){
- const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),delta=end.clone().sub(start);
- const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,delta.length(),10,1),material);
- mesh.position.copy(start).add(end).multiplyScalar(.5);
- mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
- mesh.frustumCulled=false;mesh.renderOrder=2;viewArms.add(mesh);return mesh;
-}
-function viewArmJoint(p,r,material){
- const mesh=new THREE.Mesh(new THREE.SphereGeometry(r,12,9),material);
- mesh.position.set(...p);mesh.scale.y=.88;mesh.frustumCulled=false;mesh.renderOrder=2;viewArms.add(mesh);return mesh;
-}
-// Left support arm reaches beneath the fore-end; right arm wraps the pistol grip.
-viewArmSegment([-.76,-1.02,-.30],[-.40,-.62,-.78],.145,.115,sleeveMat);
-viewArmSegment([-.40,-.62,-.78],[-.10,-.39,-.93],.115,.085,cuffMat);
-viewArmJoint([-.10,-.39,-.93],.105,gloveMat);
-viewArmSegment([-.10,-.39,-.93],[.12,-.34,-.82],.078,.062,gloveMat);
-viewArmSegment([.82,-.98,-.22],[.61,-.59,-.65],.15,.12,sleeveMat);
-viewArmSegment([.61,-.59,-.65],[.43,-.43,-.82],.12,.085,cuffMat);
-viewArmJoint([.43,-.43,-.82],.11,gloveMat);
-viewArmSegment([.43,-.43,-.82],[.34,-.39,-.67],.078,.055,gloveMat);
-viewArmSegment([-.12,-.40,-.93],[-.02,-.36,-.88],.038,.028,gloveDetailMat);
-viewArmSegment([.40,-.42,-.84],[.36,-.38,-.79],.035,.026,gloveDetailMat);
-viewArms.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
-gun.add(viewArms);
+ // Raise the forearms into the lower camera frame and keep the hands close to
+ // the weapon. The previous rig sat too far below the camera.
+ viewArms.position.set(0,.22,0);
+ const sleeveMat=new THREE.MeshStandardMaterial({color:0x75684d,roughness:.94,metalness:0});
+ const cuffMat=new THREE.MeshStandardMaterial({color:0x4b493b,roughness:.9,metalness:0});
+ const gloveMat=new THREE.MeshStandardMaterial({color:0x242a28,roughness:.82,metalness:.02});
+ const gloveDetailMat=new THREE.MeshStandardMaterial({color:0x55564a,roughness:.88,metalness:0});
+ function viewArmSegment(a,b,r1,r2,material){
+  const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),delta=end.clone().sub(start);
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,delta.length(),14,1),material);
+  mesh.position.copy(start).add(end).multiplyScalar(.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+  mesh.frustumCulled=false;mesh.renderOrder=2;viewArms.add(mesh);return mesh;
+ }
+ function viewArmJoint(p,r,material){
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),material);
+  mesh.position.set(...p);mesh.scale.y=.9;mesh.frustumCulled=false;mesh.renderOrder=2;viewArms.add(mesh);return mesh;
+ }
+ // Sleeves enter from the bottom corners; gloved hands meet the fore-end and grip.
+ viewArmSegment([-.70,-.79,-.22],[-.43,-.53,-.62],.17,.135,sleeveMat);
+ viewArmSegment([-.43,-.53,-.62],[-.19,-.40,-.83],.135,.095,cuffMat);
+ viewArmJoint([-.16,-.39,-.84],.105,gloveMat);
+ viewArmSegment([-.16,-.39,-.84],[.07,-.35,-.83],.082,.065,gloveMat);
+ viewArmSegment([.72,-.78,-.18],[.55,-.52,-.56],.17,.135,sleeveMat);
+ viewArmSegment([.55,-.52,-.56],[.43,-.43,-.72],.135,.095,cuffMat);
+ viewArmJoint([.42,-.42,-.74],.105,gloveMat);
+ viewArmSegment([.42,-.42,-.74],[.32,-.39,-.60],.08,.06,gloveMat);
+ viewArmSegment([-.13,-.40,-.86],[-.02,-.37,-.81],.04,.03,gloveDetailMat);
+ viewArmSegment([.40,-.43,-.75],[.35,-.40,-.68],.038,.028,gloveDetailMat);
+ viewArms.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
+ gun.add(viewArms);
 const muzzleFlash=new THREE.Group();
 const flashMat=new THREE.MeshBasicMaterial({color:0xffb12b,transparent:true,opacity:.95,side:THREE.DoubleSide,depthWrite:false});
 const flashCore=new THREE.Mesh(new THREE.PlaneGeometry(.24,.24),flashMat);
