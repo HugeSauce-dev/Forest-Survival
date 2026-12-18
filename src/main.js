@@ -104,24 +104,26 @@ let verticalVelocity = 0;
 let grounded = false;
 const player = { x: 0, y: 0, z: 0, speed: 5.4 };
 let characterRoot = null;
+let characterModel = null;
 let characterMixer = null;
 let characterActions = {};
 let currentCharacterAction = null;
-let characterMoving = false;
 
 async function loadPlayableCharacter() {
   const loader = new GLTFLoader();
   try {
     const soldier = await loader.loadAsync(desertSoldierUrl);
-    characterRoot = soldier.scene;
-    characterRoot.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(characterRoot);
+    characterModel = soldier.scene;
+    characterModel.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(characterModel);
     const size = bounds.getSize(new THREE.Vector3());
     const center = bounds.getCenter(new THREE.Vector3());
     const scale = size.y > 0 ? 1.78 / size.y : 1;
-    characterRoot.scale.setScalar(scale);
-    characterRoot.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
-    characterRoot.traverse((obj) => {
+    characterModel.scale.setScalar(scale);
+    characterModel.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+    characterRoot = new THREE.Group();
+    characterRoot.add(characterModel);
+    characterModel.traverse((obj) => {
       if (obj.isMesh) {
         obj.frustumCulled = true;
         obj.castShadow = false;
@@ -133,7 +135,7 @@ async function loadPlayableCharacter() {
       }
     });
     scene.add(characterRoot);
-    characterMixer = new THREE.AnimationMixer(characterRoot);
+    characterMixer = new THREE.AnimationMixer(characterModel);
     const packs = [
       {url: locomotionUrl, fallback: soldier.animations},
       {url: idlesUrl}, {url: jumpsUrl}, {url: actionsUrl}, {url: combatUrl}
@@ -448,7 +450,7 @@ function update(dt) {
   // Keep the player's feet on actual upward-facing world surfaces.
   // GLB meshes may be rotated/scaled, so face.normal must be transformed
   // from geometry-local space before deciding whether a triangle is floor.
-  const feetY = camera.position.y - 1.7;
+  const feetY = player.y;
   // A higher probe prevents small gaps in the GLB floor triangulation
   // from making the player fall through stairs and uneven floor sections.
   downRay.set(new THREE.Vector3(player.x, feetY + 1.25, player.z), down);
@@ -494,7 +496,7 @@ function update(dt) {
   }
   if (characterMixer) characterMixer.update(dt);
   const moving = Math.hypot(sx, sy) > 0.12;
-  const nextAnimation = moving ? (Math.hypot(sx, sy) > 0.78 ? 'run' : 'walk') : 'idle';
+  const nextAnimation = verticalVelocity > 0.8 && characterActions.jump ? 'jump' : (moving ? (Math.hypot(sx, sy) > 0.78 ? 'run' : 'walk') : 'idle');
   setCharacterAnimation(characterActions[nextAnimation] ? nextAnimation : (characterActions.idle ? 'idle' : nextAnimation));
   // Third-person follow camera keeps the animated soldier visible while
   // retaining the same touch joystick and drag-to-look controls.
