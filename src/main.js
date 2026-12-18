@@ -219,66 +219,131 @@ function attachAKToCharacter() {
 loadAKViewModel();
 
 function addArticulatedFingerRig(armModel) {
-  const gloveMaterial = new THREE.MeshStandardMaterial({
-    color: 0x34372f, roughness: 0.86, metalness: 0.02
+  // Build the glove directly on the playable soldier's cloned hand bones.
+  // The original skinned palm/arm remains underneath; these pieces complete
+  // the glove silhouette and add independently articulated finger segments.
+  const glove = new THREE.MeshStandardMaterial({
+    color: 0x34372f, roughness: 0.88, metalness: 0.015
+  });
+  const gloveEdge = new THREE.MeshStandardMaterial({
+    color: 0x242820, roughness: 0.92, metalness: 0.01
   });
   const yAxis = new THREE.Vector3(0, 1, 0);
   const worldUp = new THREE.Vector3(0, 1, 0);
   const created = [];
+  const fingerNames = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
+  const segmentRatios = [
+    [0.31, 0.25, 0.20],
+    [0.35, 0.28, 0.22],
+    [0.38, 0.30, 0.23],
+    [0.34, 0.27, 0.21],
+    [0.28, 0.23, 0.18]
+  ];
+
+  const addCapsule = (parent, radius, length, material, y) => {
+    const mesh = new THREE.Mesh(
+      new THREE.CapsuleGeometry(radius, Math.max(0.002, length), 4, 8),
+      material
+    );
+    mesh.position.y = y;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 24;
+    parent.add(mesh);
+    return mesh;
+  };
+
   for (const side of ['L', 'R']) {
     const hand = armModel.getObjectByName(`Hand_${side}`);
     const forearm = armModel.getObjectByName(`LowerArm_${side}`);
-    if (!hand || !forearm || !hand.isBone || !forearm.isBone) {
-      console.warn('Finger rig skipped: playable soldier hand/forearm bones were not found for', side);
+    if (!hand?.isBone || !forearm?.isBone) {
+      console.warn('Finger rig skipped: missing playable soldier hand bones on', side);
       continue;
     }
+
     armModel.updateMatrixWorld(true);
     const handWorld = new THREE.Vector3().setFromMatrixPosition(hand.matrixWorld);
     const forearmWorld = new THREE.Vector3().setFromMatrixPosition(forearm.matrixWorld);
-    const handWorldQuaternion = hand.getWorldQuaternion(new THREE.Quaternion());
-    const inverseHandQuaternion = handWorldQuaternion.clone().invert();
-    const forward = handWorld.clone().sub(forearmWorld).applyQuaternion(inverseHandQuaternion).normalize();
+    const handQ = hand.getWorldQuaternion(new THREE.Quaternion());
+    const invHandQ = handQ.clone().invert();
+    const forward = handWorld.clone().sub(forearmWorld).applyQuaternion(invHandQ).normalize();
     if (forward.lengthSq() < 0.5) forward.set(0, 1, 0);
-    const upLocal = worldUp.clone().applyQuaternion(inverseHandQuaternion);
-    let across = new THREE.Vector3().crossVectors(forward, upLocal).normalize();
+    const across = new THREE.Vector3().crossVectors(
+      forward, worldUp.clone().applyQuaternion(invHandQ)
+    ).normalize();
     if (across.lengthSq() < 0.2) across.set(1, 0, 0);
-    const curlAxis = new THREE.Vector3().crossVectors(forward, across).normalize();
-    const forearmLength = handWorld.distanceTo(forearmWorld);
-    const fingerLength = THREE.MathUtils.clamp(forearmLength * 0.62, 0.052, 0.092);
-    const fingerRadius = THREE.MathUtils.clamp(fingerLength * 0.115, 0.006, 0.010);
-    const spacing = fingerLength * 0.19;
-    const fingerNames = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
-    const lengths = [
-      [0.34, 0.28, 0.22],
-      [0.37, 0.29, 0.23],
-      [0.40, 0.31, 0.24],
-      [0.36, 0.29, 0.22],
-      [0.29, 0.25, 0.20]
-    ];
+
+    const wristLength = handWorld.distanceTo(forearmWorld);
+    const fingerLength = THREE.MathUtils.clamp(wristLength * 0.66, 0.064, 0.105);
+    const fingerRadius = THREE.MathUtils.clamp(fingerLength * 0.095, 0.0065, 0.0095);
+    const palmLength = fingerLength * 0.58;
+    const palmWidth = fingerLength * 0.66;
+    const palm = new THREE.Group();
+    palm.name = `Integrated_Glove_Palm_${side}`;
+    palm.position.copy(forward).multiplyScalar(fingerLength * 0.12);
+    palm.quaternion.setFromUnitVectors(yAxis, forward);
+    hand.add(palm);
+
+    // A rounded palm and back-of-hand shell make the fingers read as one glove,
+    // instead of isolated floating capsules.
+    addCapsule(palm, palmWidth * 0.43, palmLength * 0.72, glove, palmLength * 0.34);
+    const backPlate = new THREE.Mesh(
+      new THREE.BoxGeometry(palmWidth * 0.78, palmLength * 0.62, fingerRadius * 1.5),
+      gloveEdge
+    );
+    backPlate.position.set(0, palmLength * 0.38, -palmWidth * 0.22);
+    backPlate.castShadow = false;
+    backPlate.frustumCulled = false;
+    backPlate.renderOrder = 25;
+    palm.add(backPlate);
+
+    // Reinforced wrist cuff joins the original soldier sleeve to the glove.
+    const cuff = new THREE.Mesh(
+      new THREE.TorusGeometry(palmWidth * 0.39, fingerRadius * 1.25, 7, 14),
+      gloveEdge
+    );
+    cuff.rotation.x = Math.PI / 2;
+    cuff.position.y = -fingerLength * 0.035;
+    cuff.frustumCulled = false;
+    cuff.renderOrder = 25;
+    palm.add(cuff);
+
+    const fingerSpread = fingerLength * 0.155;
     for (let finger = 0; finger < fingerNames.length; finger++) {
       const isThumb = finger === 0;
-      const spread = (finger - 2) * spacing;
+      const spread = (finger - 2) * fingerSpread;
       const root = new THREE.Bone();
       root.name = `Finger_${fingerNames[finger]}_01_${side}`;
-      root.position.copy(forward).multiplyScalar(fingerLength * (isThumb ? 0.02 : 0.13));
-      root.position.addScaledVector(across, spread + (isThumb ? -spacing * 1.35 : 0));
+      root.position.set(
+        isThumb ? -palmWidth * 0.43 : spread,
+        isThumb ? palmLength * 0.12 : palmLength * 0.73,
+        isThumb ? fingerRadius * 1.1 : 0
+      );
       root.quaternion.setFromUnitVectors(yAxis, forward);
-      hand.add(root);
+      if (isThumb) root.rotation.z += side === 'L' ? -0.65 : 0.65;
+      palm.add(root);
+
       let joint = root;
+      const ratios = segmentRatios[finger];
       for (let segment = 0; segment < 3; segment++) {
-        const segmentLength = fingerLength * lengths[finger][segment];
-        const geometry = new THREE.CapsuleGeometry(fingerRadius * (segment === 0 ? 1.05 : 0.9), segmentLength, 3, 7);
-        const mesh = new THREE.Mesh(geometry, gloveMaterial);
-        mesh.position.y = segmentLength * 0.5;
-        mesh.frustumCulled = false;
-        mesh.renderOrder = 24;
-        joint.add(mesh);
+        const segmentLength = fingerLength * ratios[segment];
+        addCapsule(joint, fingerRadius * (segment === 0 ? 1.08 : 0.92),
+          segmentLength * 0.76, glove, segmentLength * 0.43);
+        const knuckle = new THREE.Mesh(
+          new THREE.SphereGeometry(fingerRadius * 1.02, 8, 6), glove
+        );
+        knuckle.position.y = segmentLength * 0.88;
+        knuckle.frustumCulled = false;
+        knuckle.renderOrder = 25;
+        joint.add(knuckle);
+
         if (segment < 2) {
           const next = new THREE.Bone();
           next.name = `Finger_${fingerNames[finger]}_0${segment + 2}_${side}`;
-          next.position.y = segmentLength;
-          // Curled knuckles create a closed, weapon-ready grip pose.
-          next.rotation.x = isThumb ? 0.24 : 0.34 + segment * 0.18;
+          next.position.y = segmentLength * 0.88;
+          // Curved phalanges hold a natural closed grip pose around the AK.
+          next.rotation.x = isThumb ? 0.22 : 0.30 + segment * 0.16;
           joint.add(next);
           joint = next;
         }
