@@ -14,6 +14,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xb8c5ca);
 scene.fog = new THREE.Fog(0xb8c5ca, 95, 260);
 const camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.1, 600);
+// Camera-mounted first-person arms must be in the scene graph to render.
+scene.add(camera);
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
 renderer.setSize(innerWidth, innerHeight);
