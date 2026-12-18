@@ -531,7 +531,21 @@ function findWalkableSpawn(model,bounds){
   return points;
  };
  const attackers=collectZone(mapLayout.spawnZones.attackers,8,2.2);
- const defenders=collectZone(mapLayout.spawnZones.defenders,8,2.2);
+ let defenders=collectZone(mapLayout.spawnZones.defenders,8,2.2);
+ // If the coarse grid misses the CT compound's narrow walkable lanes,
+ // perform a denser one-time scan over the full defender-side footprint.
+ if(defenders.length<6){
+  for(let lf=.025;lf<=.975&&defenders.length<8;lf+=.045){
+   for(let cf=.035;cf<=.965&&defenders.length<8;cf+=.055){
+    const target=mapPointAt(
+     THREE.MathUtils.lerp(mapLayout.spawnZones.defenders.longMin,mapLayout.spawnZones.defenders.longMax,lf),
+     THREE.MathUtils.lerp(mapLayout.spawnZones.defenders.crossMin,mapLayout.spawnZones.defenders.crossMax,cf)
+    );
+    const found=findWalkableNear(target.x,target.z,1.5,mapLayout.spawnZones.defenders);
+    if(found&&!defenders.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<2.2))defenders.push(found);
+   }
+  }
+ }
  mapLayout.teamSpawnPoints={attackers,defenders};
  if(attackers.length){
   const spawn=attackers[0].clone();
@@ -585,7 +599,7 @@ function resetPlayerToSpawn(){
  // Revalidate the saved T-side spawn against the current floor and collision mesh.
  const floorY=floorHeightAt(playerSpawn.x,playerSpawn.z,Infinity,playerSpawn.y+1.2);
  if(floorY===null||!playerSpawnCapsuleClear(playerSpawn.x,playerSpawn.z,floorY)){
-  const safe=findWalkableNear(playerSpawn.x,playerSpawn.z,10);
+  const safe=findWalkableNear(playerSpawn.x,playerSpawn.z,10,mapLayout?.spawnZones?.attackers||null);
   if(safe)playerSpawn.copy(safe);
   else console.warn('Saved player spawn obstructed; retaining last valid spawn');
  }else playerSpawn.y=floorY+.08;
