@@ -234,8 +234,18 @@ async function loadPlayableCharacter() {
       if (!isArmPart && obj.isSkinnedMesh && obj.geometry?.attributes?.skinIndex && obj.geometry?.attributes?.skinWeight) {
         const bones = obj.skeleton?.bones || [];
         const armBoneIndices = new Set();
+        // Prefer semantic rig names, but also support GLBs whose arm bones are
+        // exported with generic names. The soldier is normalized to ~1.78m,
+        // so lateral bones in the upper-body band are a safe arm fallback.
+        firstPersonArms.updateMatrixWorld(true);
         bones.forEach((bone, index) => {
-          if (/(arm|forearm|hand|wrist|clavicle|shoulder)/i.test(bone.name || '')) armBoneIndices.add(index);
+          const boneName = bone.name || '';
+          if (/(arm|forearm|hand|wrist|clavicle|shoulder|palm|finger|thumb|upper.?limb|lower.?limb)/i.test(boneName)) {
+            armBoneIndices.add(index);
+            return;
+          }
+          const p = bone.getWorldPosition(new THREE.Vector3());
+          if (Math.abs(p.x) > 0.16 && p.y > 0.55 && p.y < 1.72) armBoneIndices.add(index);
         });
         const skinIndex = obj.geometry.attributes.skinIndex;
         const skinWeight = obj.geometry.attributes.skinWeight;
@@ -262,7 +272,7 @@ async function loadPlayableCharacter() {
           const ib = sourceIndex ? sourceIndex.getX(i + 1) : i + 1;
           const ic = sourceIndex ? sourceIndex.getX(i + 2) : i + 2;
           const averageArmWeight = (armWeightAt(ia) + armWeightAt(ib) + armWeightAt(ic)) / 3;
-          if (averageArmWeight >= 0.12) kept.push(ia, ib, ic);
+          if (averageArmWeight >= 0.035) kept.push(ia, ib, ic);
         }
         if (kept.length) {
           const armGeometry = obj.geometry.clone();
