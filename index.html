@@ -24,6 +24,7 @@ import jumpPackUrl from './a4-jumps-climbing.glb?url';
 import actionPackUrl from './a6-actions.glb?url';
 import combatPackUrl from './a8-weapon-combat.glb?url';
 import desertSoldierUrl from './desert-soldier.glb?url';
+import concreteDetailUrl from './concrete_1k/textures/concrete_diff_1k.jpg?url';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/FBXLoader.js';
 import p90Url from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/Animated FPS Guns - Jun 2018/FBX/P90.fbx?url';
@@ -165,6 +166,47 @@ const mapRaycaster=new THREE.Raycaster();
 const mapRoot=new THREE.Group();
 scene.add(mapRoot);
 const mapLoader=new GLTFLoader();
+let concreteDetailMap=null;
+function applyDust2MaterialPass(root){
+ if(!root||!concreteDetailMap)return;
+ root.traverse(o=>{
+  if(!o.isMesh||!o.material)return;
+  const materials=Array.isArray(o.material)?o.material:[o.material];
+  materials.forEach(m=>{
+   const name=(m.name||o.name||'').toLowerCase();
+   if(/concrete|cement|plaster|stone_wall/.test(name)&&!m.map){
+    const detail=concreteDetailMap.clone();
+    detail.needsUpdate=true;
+    m.map=detail;
+    m.roughness=Math.max(m.roughness??.82,.9);
+    m.metalness=Math.min(m.metalness??0,.04);
+    m.needsUpdate=true;
+   }
+   if(/sand|sandstone|desert|stucco/.test(name)){
+    if(m.color)m.color.lerp(new THREE.Color(0xd8bd91),.10);
+    m.roughness=Math.max(m.roughness??.84,.88);
+    m.metalness=Math.min(m.metalness??0,.03);
+   }else if(/metal|steel|iron/.test(name)){
+    m.roughness=Math.min(m.roughness??.7,.58);
+    m.metalness=Math.max(m.metalness??0,.28);
+   }else if(/glass/.test(name)){
+    m.roughness=Math.min(m.roughness??.5,.24);
+    m.metalness=Math.min(m.metalness??0,.08);
+   }
+  });
+ });
+}
+new THREE.TextureLoader().load(concreteDetailUrl,texture=>{
+ concreteDetailMap=texture;
+ texture.colorSpace=THREE.SRGBColorSpace;
+ texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+ texture.repeat.set(2,2);
+ texture.anisotropy=Math.min(isMobile?2:8,renderer.capabilities.getMaxAnisotropy());
+ texture.minFilter=THREE.LinearMipmapLinearFilter;
+ texture.magFilter=THREE.LinearFilter;
+ texture.generateMipmaps=true;
+ applyDust2MaterialPass(mapRoot);
+},undefined,error=>console.warn('Dust2 concrete detail texture unavailable',error));
 function mapSpanY(object){const b=new THREE.Box3().setFromObject(object);return b.max.y-b.min.y;}
 mapLoader.load(dust2MapUrl,gltf=>{
  const model=gltf.scene;
@@ -193,6 +235,7 @@ mapLoader.load(dust2MapUrl,gltf=>{
   }
  });
  mapRoot.add(model);
+ applyDust2MaterialPass(model);
  mapRoot.updateMatrixWorld(true);
  // Confirm the imported map contains actual 3D geometry and retain its full
  // vertical range for camera clipping, fog and floor/collision queries.
