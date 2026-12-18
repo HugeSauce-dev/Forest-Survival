@@ -10,7 +10,7 @@ scene.background = new THREE.Color(0xb8c5ca);
 scene.fog = new THREE.Fog(0xb8c5ca, 95, 260);
 const camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.08, 600);
 camera.rotation.order = 'YXZ';
-// Camera-mounted first-person arms must be in the scene graph to render.
+// Camera-mounted weapon viewmodel renders in the first-person camera.
 scene.add(camera);
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
@@ -117,8 +117,7 @@ weaponViewModel.visible = true;
 let akModelReady = false;
 let viewBobTime = 0;
 
-// The camera-space socket positions the standalone AK without inheriting
-// the skeleton's local bone scale.
+// Standalone camera-space socket for the AK viewmodel.
 const weaponGrip = new THREE.Group();
 weaponViewModel.add(weaponGrip);
 const rifle = new THREE.Group();
@@ -168,7 +167,6 @@ async function loadAKViewModel() {
   }
 }
 
-loadAKViewModel();
 loadAKViewModel();
 
 const jumpButton = document.querySelector('#jump-button');
@@ -530,7 +528,7 @@ function update(dt) {
     }
     jumpRequested = false;
   }
-  const moving = Math.hypot(sx, sy) > 0.12;  const moving = Math.hypot(sx, sy) > 0.12;
+  const moving = Math.hypot(sx, sy) > 0.12;
   // CS2-style first-person presentation: compact lower-right weapon,
   // restrained movement bob, and subtle counter-sway.
   viewBobTime += dt * (moving ? 8.2 : 2.1);
