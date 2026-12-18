@@ -175,7 +175,7 @@ async function loadAKViewModel() {
     model.position.x += 0.02;
     model.position.y -= 0.02;
     model.position.z -= 0.02;
-    createAKGripHands(model);
+    // First-person hands come from the playable soldier rig, not procedural gloves.
   } catch (error) {
     console.error('Repository AK-47 model failed to load:', error);
   }
@@ -311,10 +311,10 @@ async function loadPlayableCharacter() {
         -0.76 - fittedCenter.z
       );
       firstPersonArms.updateMatrixWorld(true);
-      // The soldier's full arm meshes overlap the weapon-mounted grip gloves.
-      // Keep the compatible rig available for animation/debugging, but hide its
-      // duplicate geometry so only the AK-anchored hands are rendered.
-      firstPersonArms.visible = false;
+      // Render the actual playable-character arm and hand meshes in the first-person view.
+      // The clone preserves the source GLB's skinned geometry and bone weights.
+      firstPersonArms.visible = true;
+      viewArms.add(firstPersonArms);
       firstPersonArmMixer = new THREE.AnimationMixer(firstPersonArms);
     } else {
       // Some soldier GLBs combine the entire body into one unnamed mesh.
@@ -342,10 +342,11 @@ async function loadPlayableCharacter() {
       makeLimb([0.43, 0.18, -0.48], [0.24, -0.13, -0.80], 0.105, sleeveMat);
       makeLimb([-0.20, -0.16, -0.83], [-0.15, -0.22, -0.91], 0.075, gloveMat);
       makeLimb([0.24, -0.13, -0.80], [0.19, -0.20, -0.91], 0.075, gloveMat);
-      // The AK-mounted sleeves and gloves are the single visible hand set.
+      // If the character asset has no separable arm meshes, keep the fallback
+      // hidden rather than substituting arms that do not match the playable model.
       fallbackArms.visible = false;
     }
-    // Use only the AK-mounted grip hands so the hands do not float separately from the weapon.
+    // Use the playable character's own sleeves, hands, and gloves in first person.
 
     characterModel.traverse((obj) => {
       if (obj.isMesh) {
