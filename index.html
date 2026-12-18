@@ -1124,7 +1124,10 @@ function shoot(){
  }
 }
 function reload(){if(!active||shopOpen||reloading||reserve<=0||ammo>=weaponDefinitions[selectedWeapon].mag)return;initAudio();playSound('reload');reloading=true;reloadAnim=1;$('message').textContent='RELOADING';setTimeout(()=>{let cap=weaponDefinitions[selectedWeapon].mag;let n=Math.min(cap-ammo,reserve);ammo+=n;reserve-=n;reloading=false;reloadAnim=0;$('message').textContent='';updateHud()},selectedWeapon===0?1850:1300)}
-document.addEventListener('mousedown',e=>{if(e.button===0&&active&&!shopOpen){mouseFire=true;shoot()}});\ndocument.addEventListener('mouseup',e=>{if(e.button===0)mouseFire=false});\ndocument.addEventListener('blur',()=>{mouseFire=false;touchFire=false});\ndocument.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('mousedown',e=>{if(e.button===0&&active&&!shopOpen){mouseFire=true;shoot()}});
+document.addEventListener('mouseup',e=>{if(e.button===0)mouseFire=false});
+document.addEventListener('blur',()=>{mouseFire=false;touchFire=false});
+document.addEventListener('contextmenu',e=>e.preventDefault());
 function endRound(win){playSound('round');active=false;if(win){scoreB++;cash+=3250}else{scoreR++;cash+=1400}updateHud();$('message').textContent=win?'ROUND WON':'ROUND LOST';setTimeout(()=>{round++;health=100;armor=100;ammo=weaponDefinitions[selectedWeapon].mag;reserve=weaponDefinitions[selectedWeapon].reserve;time=120;updateHud();$('overlay').style.display='grid';$('panel').querySelector('h1').textContent='ROUND '+round;$('panel').querySelector('p').textContent='Next round ready. Deploy when you are ready.';$('start').textContent='DEPLOY';$('message').textContent=''},1600)}
 function hurt(n){playSound('hurt');if(armor>0){let a=Math.min(armor,n*.6);armor-=a;n-=a}health=Math.max(0,health-n);updateHud();if(health<=0)endRound(false)}
 function moveArenaEntity(entity,dx,dz,radius=.38){
