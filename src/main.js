@@ -84,6 +84,7 @@ new GLTFLoader().load(dust2Url, (gltf) => {
   mapFloorY = floorHits.length ? floorHits[0].point.y : 0;
   camera.position.set(0, mapFloorY + 1.7, 0);
   mapReady = true;
+  initializeSpawnZones();
   finishLoading('DUST2 READY');
 }, undefined, (error) => {
   console.error('Dust2 map failed to load:', error);
@@ -238,6 +239,73 @@ function hasHeadroom(x, z, floorY) {
     if (hits.length && hits[0].distance < 1.72) return false;
   }
   return true;
+}
+
+let teamASpawn = null;
+let teamBSpawn = null;
+
+function findSafeSpawn(centerX, centerZ) {
+  const offsets = [0, -2.5, 2.5, -5, 5, -7.5, 7.5, -10, 10];
+  for (const ox of offsets) for (const oz of offsets) {
+    const x = centerX + ox, z = centerZ + oz;
+    if (Math.abs(x) > worldHalf - 2 || Math.abs(z) > worldHalf - 2) continue;
+    downRay.set(new THREE.Vector3(x, mapFloorY + 40, z), down);
+    downRay.far = 500;
+    const hits = downRay.intersectObjects(mapMeshes, false);
+    let floor = null;
+    for (const hit of hits) {
+      if (!hit.face) continue;
+      normalMatrix.getNormalMatrix(hit.object.matrixWorld);
+      const n = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
+      if (n.y >= Math.cos(48 * Math.PI / 180)) { floor = hit; break; }
+    }
+    if (!floor || !hasHeadroom(x, z, floor.point.y)) continue;
+    let blocked = false;
+    for (const dir of [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[.707,0,.707],[-.707,0,.707],[.707,0,-.707],[-.707,0,-.707]]) {
+      raycaster.set(new THREE.Vector3(x, floor.point.y + .35, z), new THREE.Vector3(...dir));
+      raycaster.far = .62;
+      const near = raycaster.intersectObjects(mapMeshes, false);
+      if (near.length && near[0].distance < .42 && near[0].face) {
+        normalMatrix.getNormalMatrix(near[0].object.matrixWorld);
+        const n = near[0].face.normal.clone().applyMatrix3(normalMatrix).normalize();
+        if (Math.abs(n.y) < Math.cos(48 * Math.PI / 180)) { blocked = true; break; }
+      }
+    }
+    if (!blocked) return {x, z, y:floor.point.y};
+  }
+  return null;
+}
+
+function addSpawnZone(spawn, color) {
+  const zone = new THREE.Group();
+  zone.position.set(spawn.x, spawn.y + .035, spawn.z);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(2.4, 32),
+    new THREE.MeshBasicMaterial({color, transparent:true, opacity:.2, depthWrite:false, side:THREE.DoubleSide}));
+  disc.rotation.x = -Math.PI/2;
+  zone.add(disc);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(2.25, 2.38, 40),
+    new THREE.MeshBasicMaterial({color, side:THREE.DoubleSide}));
+  ring.rotation.x = -Math.PI/2;
+  zone.add(ring);
+  mapRoot.add(zone);
+}
+
+function initializeSpawnZones() {
+  const side = Math.min(worldHalf * .62, 48);
+  teamASpawn = findSafeSpawn(-side, 0) || findSafeSpawn(-side, -worldHalf*.25);
+  teamBSpawn = findSafeSpawn(side, 0) || findSafeSpawn(side, worldHalf*.25);
+  if (!teamASpawn || !teamBSpawn) {
+    console.error('Unable to find two safe opposing spawn locations.');
+    finishLoading('MAP LOADED — SPAWN ERROR');
+    return;
+  }
+  addSpawnZone(teamASpawn, 0x42a5ff);
+  addSpawnZone(teamBSpawn, 0xffb347);
+  player.x = teamASpawn.x;
+  player.z = teamASpawn.z;
+  mapFloorY = teamASpawn.y;
+  camera.position.set(player.x, mapFloorY + 1.7, player.z);
+  grounded = true;
 }
 
 function moveAxis(dx, dz) {
