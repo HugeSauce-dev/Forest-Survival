@@ -610,8 +610,8 @@ function playerSpawnCapsuleClear(x,z,floorY){
 function findWalkableNear(targetX,targetZ,maxRadius=3,zone=null){
  const floorRay=new THREE.Raycaster();
  const rayTop=mapBounds.max.y+Math.max(12,mapBounds.getSize(new THREE.Vector3()).y*.15);
- const samples=16,normalMatrix=new THREE.Matrix3();
- for(let ring=0;ring<=maxRadius+.001;ring+=.5){
+ const samples=8,normalMatrix=new THREE.Matrix3();
+ for(let ring=0;ring<=maxRadius+.001;ring+=.75){
   const count=ring===0?1:samples;
   for(let i=0;i<count;i++){
    const angle=i*Math.PI*2/count;
@@ -673,7 +673,7 @@ function findWalkableSpawn(model,bounds){
      THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),
      THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf)
     );
-    const found=findWalkableNear(target.x,target.z,1.25,zone);
+    const found=findWalkableNear(target.x,target.z,.9,zone);
     if(!found||points.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<minSpacing))continue;
     points.push(found);
     if(points.length>=maxPoints)return points;
@@ -686,17 +686,17 @@ function findWalkableSpawn(model,bounds){
  // If the first compact scan misses valid floor patches in an exported GLB,
  // make one wider, still bounded pass before declaring the map unplayable.
  const supplementZone=(zone,points)=>{
-  if(points.length>=6)return;
+  if(points.length>=3)return;
   for(const lf of [.12,.31,.5,.69,.88]){
    for(const cf of [.12,.31,.5,.69,.88]){
     const target=mapPointAt(
      THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),
      THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf)
     );
-    const found=findWalkableNear(target.x,target.z,2.5,zone);
+    const found=findWalkableNear(target.x,target.z,1.25,zone);
     if(!found||points.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<2.2))continue;
     points.push(found);
-    if(points.length>=6)return;
+    if(points.length>=3)return;
    }
   }
  };
