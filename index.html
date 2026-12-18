@@ -1215,10 +1215,11 @@ function hurt(n){playSound('hurt');if(armor>0){let a=Math.min(armor,n*.6);armor-
 function moveArenaEntity(entity,dx,dz,radius=.38){
   const distance=Math.hypot(dx,dz);
   if(distance<.0001)return;
-  // Substeps prevent movement-speed tunnelling through thin GLB surfaces.
-  // Short movement increments make the camera capsule sweep continuous,
-  // even during normal movement and on thin door frames.
-  const steps=Math.max(1,Math.ceil(distance/Math.min(.085,radius*.2)));
+  // Sweep the complete player capsule through very short increments.
+  // A 4 cm maximum step prevents tunnelling through thin Dust2 walls,
+  // door frames, pillars and angled geometry even on high-delta frames.
+  const sweepStep=Math.min(.04,radius*.08);
+  const steps=Math.max(1,Math.ceil(distance/sweepStep));
   const sx=dx/steps,sz=dz/steps,isPlayer=entity===camera;
   let x=entity.position.x,z=entity.position.z;
   let baseY=isPlayer?entity.position.y-playerEyeHeight-jumpHeight:entity.position.y;
@@ -1235,13 +1236,14 @@ function moveArenaEntity(entity,dx,dz,radius=.38){
   function canOccupy(nx,nz){
    if(!insideMap(nx,nz))return false;
    if(mapOctreeReady){
-    // A vertical capsule sweeps the full player body against actual GLB triangles.
-    // Keep its lower hemisphere just above the sampled floor to avoid floor snagging.
+    // Full-height capsule collision against the transformed Dust2 triangle
+    // octree. The radius includes shoulders/gear so the camera cannot pass
+    // through a wall while the visible soldier body is still beside it.
     mapCollisionCapsule.radius=radius;
-    mapCollisionCapsule.start.set(nx,baseY+jumpHeight+radius+.018,nz);
+    mapCollisionCapsule.start.set(nx,baseY+jumpHeight+radius+.025,nz);
     mapCollisionCapsule.end.set(nx,baseY+jumpHeight+1.72-radius,nz);
     const collision=mapOctree.capsuleIntersect(mapCollisionCapsule);
-    return !collision;
+    return collision===false||collision===null;
    }
    return !nearSolid(nx,nz)||mapWallClear(nx,nz,radius,baseY);
   }
@@ -1254,6 +1256,13 @@ function moveArenaEntity(entity,dx,dz,radius=.38){
    // Require a walkable surface; restore the last safe position at pits/edges.
    if(ground===null||ground<baseY-.72){x=previousX;z=previousZ;baseY=previousY;break}
    baseY=ground;
+  }
+  // Final guard: never commit a position whose full player capsule overlaps
+  // imported map triangles. Restore the last accepted position if a numerical
+  // edge case or unusually large frame delta bypassed a substep.
+  if(mapOctreeReady&&!canOccupy(x,z)){
+   x=entity.position.x;z=entity.position.z;
+   baseY=isPlayer?entity.position.y-playerEyeHeight-jumpHeight:entity.position.y;
   }
   entity.position.x=x;entity.position.z=z;
   entity.position.y=isPlayer?baseY+playerEyeHeight+jumpHeight:baseY;
