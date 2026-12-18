@@ -645,6 +645,25 @@ function findWalkableSpawn(model,bounds){
  };
  const attackers=collectZone(mapLayout.spawnZones.attackers,6,2.2);
  const defenders=collectZone(mapLayout.spawnZones.defenders,6,2.2);
+ // If the first compact scan misses valid floor patches in an exported GLB,
+ // make one wider, still bounded pass before declaring the map unplayable.
+ const supplementZone=(zone,points)=>{
+  if(points.length>=6)return;
+  for(const lf of [.12,.31,.5,.69,.88]){
+   for(const cf of [.12,.31,.5,.69,.88]){
+    const target=mapPointAt(
+     THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),
+     THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf)
+    );
+    const found=findWalkableNear(target.x,target.z,2.5,zone);
+    if(!found||points.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<2.2))continue;
+    points.push(found);
+    if(points.length>=6)return;
+   }
+  }
+ };
+ supplementZone(mapLayout.spawnZones.attackers,attackers);
+ supplementZone(mapLayout.spawnZones.defenders,defenders);
  mapLayout.teamSpawnPoints={attackers,defenders};
  if(attackers.length){
   const spawn=attackers[0].clone();
