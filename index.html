@@ -48,7 +48,7 @@ button:active{filter:brightness(.9);transform:translateY(1px)}
 <body>
 <div id="hud"><canvas id="tactical-map" width="336" height="336" aria-label="Tactical map showing player, enemies, and bomb sites"></canvas><div id="top"><span class="team">TERRORIST</span><span id="round">ROUND 1</span><span id="score">BLUE 0 : 0 RED</span><span id="clock">02:00</span></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="killfeed"></div><div id="stats">♥ <b id="health">100</b> &nbsp; ▰ <b id="armor">100</b><br><span id="status">Secure a site · Plant the bomb</span><br><span id="objective">OBJECTIVE: FIND SITE A OR B</span></div><div id="weapon">RIFLE <small><span id="ammo">15</span> / <span id="reserve">45</span> &nbsp; • &nbsp; R reload</small></div><div id="message"></div></div>
 <div id="cash">$8000</div><button id="shop-toggle">BUY [B]</button><div id="buy-menu"><div id="buy-panel"><div id="buy-head"><h2>WEAPON BUY MENU</h2><span id="buy-balance">$8000</span></div><div id="buy-grid"></div><div id="buy-foot"><span>Choose a weapon to purchase and equip.</span><button id="buy-close">CLOSE</button></div></div></div><div id="mobile"><div id="move" class="pad"><div class="stick"></div></div><button id="fire">FIRE</button><button id="reload">RELOAD</button><button id="plant">PLANT</button><button id="jump">JUMP</button></div>
-<div id="overlay"><div id="panel"><h1>DUST2 · TERRORIST VS COUNTER-TERRORIST</h1><p>Fight across the imported Dust2 map with Terrorists and Counter-Terrorists spawning on opposite sides.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · B buy weapons · R reload · E plant bomb<br><b>Mobile:</b> Left joystick move · Drag screen to aim · FIRE · JUMP · RELOAD · hold PLANT</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div></div></div>
+<div id="overlay"><div id="panel"><h1>DUST2 · TERRORIST VS COUNTER-TERRORIST</h1><p>Fight across the imported Dust2 map with Terrorists and Counter-Terrorists spawning on opposite sides.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · B buy weapons · R reload · E plant bomb<br><b>Mobile:</b> Left joystick move · Drag screen to aim · FIRE · JUMP · RELOAD · hold PLANT</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div><div style="margin-top:9px;font-size:10px;color:#9e8d70">Map model: vrchris · Sketchfab · CC BY 4.0</div></div></div>
 <script type="module">
 import * as THREE from 'three';
 import { Octree } from 'three/addons/math/Octree.js';
@@ -281,8 +281,11 @@ mapLoader.load(dust2MapUrl,gltf=>{
  const size=bounds.getSize(new THREE.Vector3());
  const center=bounds.getCenter(new THREE.Vector3());
  const horizontal=Math.max(size.x,size.z)||1;
- // Dust2's full playable footprint should read as a large tactical map, not a tiny arena.
-  const scale=100/horizontal;
+ // The source Dust2 GLB is authored in Source/Hammer inches. Convert those
+ // units to metres (1 inch = 0.0254 m) instead of normalizing the map to an
+ // arbitrary 100-unit arena. This preserves the map's original 1:1 proportions
+ // and makes the 1.8 m player capsule, movement, cover and sightlines coherent.
+ const scale=0.0254;
  model.scale.setScalar(scale);
  model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
  model.traverse(o=>{
@@ -355,8 +358,8 @@ mapLoader.load(dust2MapUrl,gltf=>{
   addDustAtmosphere(mapBounds);
   $('start').disabled=false;
   $('start').textContent='DEPLOY';
-  $('hint').textContent='Dust2 map loaded · WASD / touch controls';
-  console.info('Dust2 map ready',size.toArray(),'spawn',playerSpawn.toArray());
+  $('hint').textContent='Full-scale Dust2 GLB loaded · 1 Source unit = 1 inch · WASD / touch controls';
+  console.info('Dust2 map ready at 1:1 Source-unit scale (0.0254 m/unit)',size.toArray(),'world size',mapSpan.toArray(),'spawn',playerSpawn.toArray());
  }else{
   $('message').textContent='NO WALKABLE SPAWN FOUND';
   $('hint').textContent='Map loaded, but no safe floor position was found. Tap RETRY MAP to reload.';
