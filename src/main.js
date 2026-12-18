@@ -201,7 +201,10 @@ function attachAKToCharacter() {
     const shortSide = side === 'right' ? 'r' : 'l';
     const exact = uniqueBones.find((bone) => new RegExp("hand[_ .-]*" + shortSide + "(?:ight)?$", "i").test(bone.name || ''));
     if (exact) return exact;
-    return uniqueBones.find((bone) => new RegExp("(?:right.*hand|hand.*right|left.*hand|hand.*left)", "i").test(bone.name || '')) || null;
+    const sidePattern = side === 'right'
+      ? /(?:right.*hand|hand.*right|hand[_ .-]*r(?:ight)?)/i
+      : /(?:left.*hand|hand.*left|hand[_ .-]*l(?:eft)?)/i;
+    return uniqueBones.find((bone) => sidePattern.test(bone.name || '')) || null;
   };
   rightHandBone = findHand('right');
   leftHandBone = findHand('left');
