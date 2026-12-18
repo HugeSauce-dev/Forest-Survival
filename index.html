@@ -33,16 +33,15 @@ import rifleUrl from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/Anim
 import shotgunUrl from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/Animated FPS Guns - Jun 2018/FBX/Shotgun.fbx?url';
 import sniperUrl from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/Animated FPS Guns - Jun 2018/FBX/SniperRifle.fbx?url';
 // Randomized pools use the repository's own Kenney audio assets.
-const soundUrlPool=pattern=>Object.values(import.meta.glob(pattern,{eager:true,query:'?url',import:'default'}));
-const stepConcretePool=soundUrlPool('./footstep_concrete_*.ogg');
-const stepWoodPool=soundUrlPool('./footstep_wood_*.ogg');
-const stepCarpetPool=soundUrlPool('./footstep_carpet_*.ogg');
-const stepGrassPool=soundUrlPool('./footstep_grass_*.ogg');
-const impactGenericPool=soundUrlPool('./impactGeneric_light_*.ogg');
-const impactMetalPool=soundUrlPool('./impactMetal_medium_*.ogg');
-const impactWoodPool=soundUrlPool('./impactWood_medium_*.ogg');
-const impactGlassPool=soundUrlPool('./impactGlass_medium_*.ogg');
-const impactSoftPool=soundUrlPool('./impactSoft_medium_*.ogg');
+const stepConcretePool=Object.values(import.meta.glob('./footstep_concrete_*.ogg',{eager:true,query:'?url',import:'default'}));
+const stepWoodPool=Object.values(import.meta.glob('./footstep_wood_*.ogg',{eager:true,query:'?url',import:'default'}));
+const stepCarpetPool=Object.values(import.meta.glob('./footstep_carpet_*.ogg',{eager:true,query:'?url',import:'default'}));
+const stepGrassPool=Object.values(import.meta.glob('./footstep_grass_*.ogg',{eager:true,query:'?url',import:'default'}));
+const impactGenericPool=Object.values(import.meta.glob('./impactGeneric_light_*.ogg',{eager:true,query:'?url',import:'default'}));
+const impactMetalPool=Object.values(import.meta.glob('./impactMetal_medium_*.ogg',{eager:true,query:'?url',import:'default'}));
+const impactWoodPool=Object.values(import.meta.glob('./impactWood_medium_*.ogg',{eager:true,query:'?url',import:'default'}));
+const impactGlassPool=Object.values(import.meta.glob('./impactGlass_medium_*.ogg',{eager:true,query:'?url',import:'default'}));
+const impactSoftPool=Object.values(import.meta.glob('./impactSoft_medium_*.ogg',{eager:true,query:'?url',import:'default'}));
 import { clone as cloneSkinned } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null, desertSoldierTemplate=null;
 let playerAvatar=null,playerEyeHeight=1.62;
