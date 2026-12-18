@@ -579,10 +579,6 @@ function playerSpawnCapsuleClear(x,z,floorY){
 function findWalkableNear(targetX,targetZ,maxRadius=3,zone=null){
  const floorRay=new THREE.Raycaster();
  const rayTop=mapBounds.max.y+Math.max(12,mapBounds.getSize(new THREE.Vector3()).y*.15);
- const verticalSpan=mapBounds.getSize(new THREE.Vector3()).y;
- // The source GLB includes upper platforms and roofs. Keep spawn candidates
- // close to the actual ground datum rather than accepting a roof as a spawn.
- const groundLimit=mapBounds.min.y+Math.max(4.5,verticalSpan*.22);
  const samples=16,normalMatrix=new THREE.Matrix3();
  for(let ring=0;ring<=maxRadius+.001;ring+=.5){
   const count=ring===0?1:samples;
@@ -600,9 +596,12 @@ function findWalkableNear(targetX,targetZ,maxRadius=3,zone=null){
    const floors=floorRay.intersectObject(mapRoot,true);
    let floor=null;
    for(const hit of floors){
-    if(!hit.face||hit.point.y>groundLimit)continue;
+    if(!hit.face)continue;
     const normal=hit.face.normal.clone().applyMatrix3(normalMatrix.getNormalMatrix(hit.object.matrixWorld)).normalize();
-    if(normal.y<=.72)continue;
+    // Some community GLB exports have reversed floor winding. Double-sided
+    // rendering makes those floors visible, so accept either winding while
+    // still rejecting near-vertical wall faces.
+    if(Math.abs(normal.y)<=.68||hit.point.y<mapBounds.min.y-.05)continue;
     // During initial map loading the coarse wall AABBs can cover broad
     // portions of the arena (especially combined GLB meshes) and falsely
     // classify every floor sample as occupied. Validate the capsule against
@@ -697,7 +696,58 @@ function findWalkableSpawn(model,bounds){
    }
   }
  }
- console.error('Dust2 spawn scan failed', {bounds:bounds.min.toArray().concat(bounds.max.toArray()),axis,attackers:attackers.length,defenders:defenders.length});
+ // Last-resort geometry-driven scan: exported Dust2 GLBs can have floor
+ // triangles with reversed winding or spawn pads outside normalized team
+ // rectangles. Sample a bounded 9x9 grid over the real map bounds, accept
+ // near-horizontal triangles with head clearance, and derive team spawns
+ // from opposite ends of the actual walkable geometry.
+ const gridFloors=[];
+ const ray=new THREE.Raycaster(),normalMatrix=new THREE.Matrix3();
+ const top=bounds.max.y+Math.max(12,bounds.getSize(new THREE.Vector3()).y*.2);
+ for(let ix=0;ix<=8;ix++){
+  for(let iz=0;iz<=8;iz++){
+   const x=THREE.MathUtils.lerp(bounds.min.x+1,bounds.max.x-1,ix/8);
+   const z=THREE.MathUtils.lerp(bounds.min.z+1,bounds.max.z-1,iz/8);
+   ray.set(new THREE.Vector3(x,top,z),new THREE.Vector3(0,-1,0));
+   const hits=ray.intersectObject(mapRoot,true);
+   for(const hit of hits){
+    if(!hit.face)continue;
+    const n=hit.face.normal.clone().applyMatrix3(normalMatrix.getNormalMatrix(hit.object.matrixWorld)).normalize();
+    if(Math.abs(n.y)<=.68||hit.point.y<bounds.min.y-.05)continue;
+    const head=new THREE.Raycaster(new THREE.Vector3(x,hit.point.y+1.68,z),new THREE.Vector3(0,1,0),0,.48);
+    if(head.intersectObject(mapRoot,true).length)continue;
+    if(mapOctreeReady&&!playerSpawnCapsuleClear(x,z,hit.point.y))continue;
+    const p=new THREE.Vector3(x,hit.point.y+.12,z);
+    if(!gridFloors.some(q=>q.distanceTo(p)<1.8))gridFloors.push(p);
+    break;
+   }
+  }
+ }
+ gridFloors.sort((a,b)=>a[axis]-b[axis]);
+ if(gridFloors.length){
+  const split=Math.max(1,Math.floor(gridFloors.length*.35));
+  const selectSpaced=pool=>{
+   const selected=[];
+   for(const p of pool){
+    if(selected.every(q=>Math.hypot(q.x-p.x,q.z-p.z)>=2.2))selected.push(p.clone());
+    if(selected.length>=6)break;
+   }
+   return selected;
+  };
+  const fallbackAttackers=selectSpaced(gridFloors.slice(0,split));
+  const fallbackDefenders=selectSpaced(gridFloors.slice(-split).reverse());
+  if(fallbackAttackers.length){
+   mapLayout.teamSpawnPoints={attackers:fallbackAttackers,defenders:fallbackDefenders};
+   mapLayout.spawnZones={attackers:{name:'T SPAWN',longMin:0,longMax:.45,crossMin:0,crossMax:1},defenders:{name:'CT SPAWN',longMin:.55,longMax:1,crossMin:0,crossMax:1}};
+   const spawn=fallbackAttackers[0].clone();
+   mapLayout.playerSpawnFraction=(spawn[axis]-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);
+   mapLayout.playerSpawnCrossFraction=(spawn[crossAxis]-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
+   mapLayout.playerSpawnZone='geometry-grid-fallback';
+   console.warn('Dust2 geometry-grid spawn recovery:',gridFloors.length,'walkable samples');
+   return spawn;
+  }
+ }
+ console.error('Dust2 spawn scan failed', {bounds:bounds.min.toArray().concat(bounds.max.toArray()),axis,attackers:attackers.length,defenders:defenders.length,gridFloors:gridFloors.length});
  return null;
 }
 function findBotSpawn(index){
