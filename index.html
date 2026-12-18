@@ -44,7 +44,7 @@ for(let i=0;i<8;i++){let x=-23+(i%4)*15,z=-20+Math.floor(i/4)*39;box(x,1.5,z,4,3
 for(const p of [[-10,0,-4],[10,0,2],[0,0,-20],[19,0,-8],[-19,0,15]]){box(p[0],.9,p[2],2.4,1.8,2.4,0x8a704d);for(let j=0;j<3;j++)box(p[0]-0.8+j*.8,1.85,p[2],.12,.08,2.42,0x594b39)}
 for(const p of [[-15,0,1],[15,0,-14],[5,0,16]]){cylinder(p[0],.8,p[2],.55,.55,1.6,0x65757a);cylinder(p[0],1.62,p[2],.56,.56,.08,0x9a9d98)}
 // simple weapon held in view
-const gun=new THREE.Group();const metal=mat(0x242b30,.35,.7),dark=mat(0x111518,.55,.2);let receiver=new THREE.Mesh(new THREE.BoxGeometry(.18,.16,.55),metal);receiver.position.set(.36,-.28,-.65);gun.add(receiver);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.65,10),dark);barrel.rotation.x=Math.PI/2;barrel.position.set(.36,-.24,-1.1);gun.add(barrel);let grip=new THREE.Mesh(new THREE.BoxGeometry(.12,.28,.16),dark);grip.position.set(.36,-.47,-.48);grip.rotation.x=-.2;gun.add(grip);camera.add(gun);scene.add(camera);
+const gun=new THREE.Group();const metal=mat(0x242b30,.35,.7),dark=mat(0x111518,.55,.2);let receiver=new THREE.Mesh(new THREE.BoxGeometry(.18,.16,.55),metal);receiver.position.set(.36,-.28,-.65);gun.add(receiver);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.65,10),dark);barrel.rotation.x=-Math.PI/2;barrel.position.set(.36,-.24,-1.1);gun.add(barrel);let grip=new THREE.Mesh(new THREE.BoxGeometry(.12,.28,.16),dark);grip.position.set(.36,-.47,-.48);grip.rotation.x=-.2;gun.add(grip);camera.add(gun);scene.add(camera);
 // Load the CS2 AK-47 from the repository and replace the primitive placeholder.
 const akLoader=new GLTFLoader();
 akLoader.load(ak47ModelUrl,gltf=>{
@@ -57,7 +57,7 @@ akLoader.load(ak47ModelUrl,gltf=>{
   ak.scale.setScalar(1.18/longest);
   // Most exported rifle assets are laid out along X or Z; rotate X-aligned
   // assets so the barrel points forward into the scene.
-  if(size.x>size.z)ak.rotation.y=Math.PI/2;
+  if(size.x>size.z)ak.rotation.y=-Math.PI/2;
   ak.position.set(-center.x*ak.scale.x,-center.y*ak.scale.y,-center.z*ak.scale.z);
   ak.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
   gun.clear();
