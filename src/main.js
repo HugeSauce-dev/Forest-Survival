@@ -114,6 +114,7 @@ let terminalVelocity = 22;
 let playerRadius = 0.42;
 let cameraCollisionRadius = 0.30;
 let cameraEyeHeight = 1.58;
+let cameraHeadLocal = new THREE.Vector3(0, 1.58, 0);
 let collisionEnabled = true;
 let debugPaused = false;
 let debugArmsEnabled = true;
@@ -273,6 +274,25 @@ async function loadPlayableCharacter() {
       }
     });
     scene.add(characterRoot);
+    // Locate the actual head geometry on the playable character and put the
+    // camera at its center, rather than using a guessed height above the feet.
+    characterRoot.updateMatrixWorld(true);
+    const headBounds = new THREE.Box3();
+    let hasHeadGeometry = false;
+    characterModel.traverse((obj) => {
+      if (!obj.isMesh && !obj.isSkinnedMesh) return;
+      if (/(head|helmet|face)/i.test([obj.name, obj.parent?.name].join(' '))) {
+        headBounds.expandByObject(obj);
+        hasHeadGeometry = true;
+      }
+    });
+    if (hasHeadGeometry && !headBounds.isEmpty()) {
+      cameraHeadLocal.copy(characterRoot.worldToLocal(headBounds.getCenter(new THREE.Vector3())));
+    } else {
+      // Retain a safe eye-level fallback only if the GLB has no named head.
+      cameraHeadLocal.set(0, 1.58, 0);
+      console.warn('No named head mesh found; using fallback camera position.');
+    }
     // Keep the soldier body visible in first person. Hide only head geometry
     // so the camera does not sit inside the face/helmet and block the view.
     characterModel.traverse((obj) => {
@@ -720,11 +740,10 @@ function update(dt) {
     Math.sin(pitch),
     -Math.cos(yaw) * Math.cos(pitch)
   );
-  const eye = getWallSafeCameraPosition(
-    characterRoot ? characterRoot.position.x : player.x,
-    (characterRoot ? characterRoot.position.y : player.y) + cameraEyeHeight,
-    characterRoot ? characterRoot.position.z : player.z
-  );
+  const headEye = characterRoot
+    ? characterRoot.localToWorld(cameraHeadLocal.clone().add(new THREE.Vector3(0, cameraEyeHeight - 1.58, 0)))
+    : new THREE.Vector3(player.x, player.y + cameraEyeHeight, player.z);
+  const eye = getWallSafeCameraPosition(headEye.x, headEye.y, headEye.z);
   // Convert the collision-corrected world eye position into character-local
   // space because camera is attached to the playable character root.
   if (characterRoot && camera.parent === characterRoot) {
