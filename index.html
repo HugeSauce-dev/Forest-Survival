@@ -602,7 +602,12 @@ function findWalkableNear(targetX,targetZ,maxRadius=3,zone=null){
     if(!hit.face||hit.point.y>groundLimit)continue;
     const normal=hit.face.normal.clone().applyMatrix3(normalMatrix.getNormalMatrix(hit.object.matrixWorld)).normalize();
     if(normal.y<=.72)continue;
-    if(!playerSpawnCapsuleClear(x,z,hit.point.y))continue;
+    // During initial map loading the coarse wall AABBs can cover broad
+    // portions of the arena (especially combined GLB meshes) and falsely
+    // classify every floor sample as occupied. Validate the capsule against
+    // the exact triangle octree when it exists; before that, the upward floor
+    // normal and overhead-clearance ray are the reliable spawn checks.
+    if(mapOctreeReady&&!playerSpawnCapsuleClear(x,z,hit.point.y))continue;
     // Avoid starting beneath low ceilings, overhangs or door lintels.
     const headRay=new THREE.Raycaster();
     headRay.set(new THREE.Vector3(x,hit.point.y+1.68,z),new THREE.Vector3(0,1,0));
