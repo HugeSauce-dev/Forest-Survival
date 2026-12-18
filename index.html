@@ -810,8 +810,18 @@ function updatePlayerAvatar(dt=0,moving=false,jumping=false){
  if(!playerAvatar)return;
  // First-person camera remains the only player camera. The complete animated
  // Terrorist rig follows the collision capsule; head meshes stay hidden.
+ // The character rig is the camera anchor: first resolve its world-space
+ // body position, then place the eye camera at the measured rig eye height.
+ // This prevents animation/root motion or camera drift from separating the
+ // first-person view from the controlled Terrorist model.
  playerAvatar.position.set(camera.position.x,camera.position.y-playerEyeHeight-jumpHeight,camera.position.z);
  playerAvatar.rotation.y=yaw+Math.PI;
+ camera.position.set(
+  playerAvatar.position.x,
+  playerAvatar.position.y+playerEyeHeight+jumpHeight,
+  playerAvatar.position.z
+ );
+ camera.rotation.set(pitch+cameraRecoil,yaw,0,'YXZ');
  const data=playerAvatar.userData,actions=data.actions||{};
  const now=performance.now();
  if(playerActionUntil&&now>=playerActionUntil)playerActionState='idle';
