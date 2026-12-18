@@ -299,11 +299,16 @@ async function loadPlayableCharacter() {
         const vertexCount = obj.geometry.attributes.position?.count || 0;
         const indexCount = sourceIndex ? sourceIndex.count : vertexCount;
         const kept = [];
+        const componentAt = (attribute, vertex, slot) => (
+          slot === 0 ? attribute.getX(vertex)
+            : slot === 1 ? attribute.getY(vertex)
+              : slot === 2 ? attribute.getZ(vertex) : attribute.getW(vertex)
+        );
         const armWeightAt = (vertex) => {
           let weight = 0;
           for (let slot = 0; slot < 4; slot++) {
-            if (armBoneIndices.has(skinIndex.getComponent(vertex, slot))) {
-              weight += skinWeight.getComponent(vertex, slot);
+            if (armBoneIndices.has(componentAt(skinIndex, vertex, slot))) {
+              weight += componentAt(skinWeight, vertex, slot);
             }
           }
           return weight;
@@ -318,6 +323,10 @@ async function loadPlayableCharacter() {
         if (kept.length) {
           const armGeometry = obj.geometry.clone();
           armGeometry.setIndex(new THREE.BufferAttribute(new Uint32Array(kept), 1));
+          armGeometry.boundingBox = null;
+          armGeometry.boundingSphere = null;
+          armGeometry.computeBoundingBox();
+          armGeometry.computeBoundingSphere();
           obj.geometry = armGeometry;
           isArmPart = true;
         }
@@ -338,7 +347,12 @@ async function loadPlayableCharacter() {
       // hands sit around the independently loaded AK instead of at body scale.
       firstPersonArms.rotation.y = Math.PI;
       firstPersonArms.updateMatrixWorld(true);
-      const armBounds = new THREE.Box3().setFromObject(firstPersonArms);
+      const armBounds = new THREE.Box3();
+      firstPersonArms.traverse((obj) => {
+        if ((obj.isMesh || obj.isSkinnedMesh) && obj.visible) {
+          armBounds.expandByObject(obj, true);
+        }
+      });
       const armSize = armBounds.getSize(new THREE.Vector3());
       const fitScale = armSize.x > 0.001 ? 0.88 / armSize.x : 1;
       firstPersonArms.scale.multiplyScalar(fitScale);
