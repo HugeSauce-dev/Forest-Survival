@@ -87,34 +87,33 @@ let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null, desertSoldierTe
 let playerAvatar=null,playerEyeHeight=1.62;
 const animationPackUrls=[locomotionUrl,idlePackUrl,jumpPackUrl,actionPackUrl,combatPackUrl];
 const soldierLoader=new GLTFLoader();
-setTimeout(()=>{
-soldierLoader.load(soldierModelUrl, gltf=>{
-  soldierTemplate=gltf.scene;
-  soldierClips=gltf.animations||[];
+const idleQueue=(task,timeout=1800)=>{
+ if('requestIdleCallback' in window)requestIdleCallback(task,{timeout});
+ else setTimeout(task,Math.min(timeout,1200));
+};
+let characterAssetsStarted=false;
+function loadCharacterAssets(){
+ if(characterAssetsStarted)return;
+ characterAssetsStarted=true;
+ soldierLoader.load(soldierModelUrl,gltf=>{
+  soldierTemplate=gltf.scene;soldierClips=gltf.animations||[];
   bots.forEach(applySoldierModel);
-  console.info('American Soldier GLB loaded', soldierClips.length, 'animation clips');
-}, undefined, err=>console.error('Could not load american_soldier_rigged.glb',err));
- // Load the repository's animation libraries. Clips are filtered against the
- // active soldier skeleton before playback, so mismatched tracks are ignored.
- Promise.all(animationPackUrls.map(url=>new Promise(resolve=>{
-  soldierLoader.load(url,gltf=>resolve(gltf.animations||[]),undefined,err=>{console.warn('Animation pack unavailable',url,err);resolve([])});
- }))).then(groups=>{
-  const existing=new Set(soldierClips.map(c=>c.name));
-  groups.flat().forEach(clip=>{if(!existing.has(clip.name)){soldierClips.push(clip);existing.add(clip.name)}});
-  bots.forEach(applySoldierModel);
-  // Rebuild the local player after animation assets arrive, even if the map
-  // and desert soldier finished loading first.
-  setupPlayerAvatar();
-  console.info('Animation libraries loaded',soldierClips.length,'clips');
- });
+  console.info('American Soldier GLB loaded',soldierClips.length,'animation clips');
+ },undefined,err=>console.error('Could not load american_soldier_rigged.glb',err));
  soldierLoader.load(desertSoldierUrl,gltf=>{
-  desertSoldierTemplate=gltf.scene;
-  bots.forEach(applySoldierModel);
-  setupPlayerAvatar();
+  desertSoldierTemplate=gltf.scene;bots.forEach(applySoldierModel);setupPlayerAvatar();
   console.info('Desert soldier GLB loaded for player and desert team');
  },undefined,err=>console.warn('Desert soldier variant unavailable',err));
-
-},0);
+ // Animation libraries are cosmetic; load them after the map and first playable weapon.
+ idleQueue(()=>Promise.all(animationPackUrls.map(url=>new Promise(resolve=>{
+  soldierLoader.load(url,gltf=>resolve(gltf.animations||[]),undefined,err=>{console.warn('Animation pack unavailable',url,err);resolve([])});
+ }))).then(groups=>{
+  const existing=new Set(soldierClips.map(clip=>clip.name));
+  groups.flat().forEach(clip=>{if(!existing.has(clip.name)){soldierClips.push(clip);existing.add(clip.name)}});
+  bots.forEach(applySoldierModel);setupPlayerAvatar();
+  console.info('Animation libraries loaded',soldierClips.length,'clips');
+ }),2600);
+}
 const scene=new THREE.Scene();scene.background=null;scene.fog=new THREE.Fog(0xb8b2a2,58,152);
 // Physically based desert atmosphere, with a procedural high-altitude cloud layer.
 const skyDome=new Sky();skyDome.scale.setScalar(450);skyDome.material.uniforms.turbidity.value=7.2;skyDome.material.uniforms.rayleigh.value=2.1;skyDome.material.uniforms.mieCoefficient.value=.0045;skyDome.material.uniforms.mieDirectionalG.value=.82;scene.add(skyDome);
@@ -558,21 +557,26 @@ function mountWeapon(index){
 }
 function updateCash(){const value='$'+cash.toLocaleString('en-US');$('cash').textContent=value;$('buy-balance').textContent=value}
 function renderBuyMenu(){$('buy-grid').innerHTML=weaponDefinitions.map((w,i)=>'<button class="buy-card" data-weapon="'+i+'" '+(!weaponTemplates[i]||cash<w.price?'disabled':'')+'><span><strong>'+w.name+'</strong><small>'+w.detail+' · '+w.mag+' rounds</small></span><em>$'+w.price.toLocaleString('en-US')+'</em></button>').join('');updateCash()}
-function openBuyMenu(){if(shopOpen)return;shopOpen=true;mouseFire=false;touchFire=false;$('buy-menu').classList.add('open');renderBuyMenu()}
+function openBuyMenu(){if(shopOpen)return;shopOpen=true;mouseFire=false;touchFire=false;$('buy-menu').classList.add('open');weaponDefinitions.forEach((_,i)=>loadWeapon(i));renderBuyMenu()}
 function closeBuyMenu(){shopOpen=false;$('buy-menu').classList.remove('open');if(active&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.()}
 function buyWeapon(index){const w=weaponDefinitions[index];if(!w||!weaponTemplates[index]){$('buy-foot').firstElementChild.textContent='Weapon model is still loading.';return}if(cash<w.price){$('buy-foot').firstElementChild.textContent='Not enough cash for '+w.name+'.';return}cash-=w.price;selectedWeapon=index;mountWeapon(index);ammo=w.mag;reserve=w.reserve;reloading=false;reloadAnim=0;updateHud();renderBuyMenu();$('buy-foot').firstElementChild.textContent=w.name+' purchased and equipped.'}
 
 const gltfWeaponLoader=new GLTFLoader(),fbxWeaponLoader=new FBXLoader();
-weaponDefinitions.forEach((def,index)=>{
- const loader=def.format==='gltf'?gltfWeaponLoader:fbxWeaponLoader;
+const weaponLoads=new Set();
+function loadWeapon(index){
+ if(weaponLoads.has(index)||weaponTemplates[index])return;
+ weaponLoads.add(index);
+ const def=weaponDefinitions[index],loader=def.format==='gltf'?gltfWeaponLoader:fbxWeaponLoader;
  loader.load(def.url,result=>{
   weaponTemplates[index]=def.format==='gltf'?result.scene:result;
   if(index===0){enemyAKTemplate=result.scene;attachAKToAllEnemies();if(playerAvatar)attachPlayerAK(playerAvatar.userData.model)}
   if(index===selectedWeapon)mountWeapon(index);
   if(shopOpen)renderBuyMenu();
   console.info(def.name+' model loaded');
- },undefined,err=>console.error('Could not load '+def.name+' model',err));
-});
+ },undefined,err=>{weaponLoads.delete(index);console.error('Could not load '+def.name+' model',err)});
+}
+// Only the starting pistol and AK (bot weapon) are required for the first match.
+loadWeapon(2);loadWeapon(0);
 gun.clear();
 // First-person viewmodel arms: desert combat sleeves, cuffs and tactical gloves.
 // They live on the camera-mounted weapon rig, so they remain aligned with the
