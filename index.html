@@ -34,7 +34,8 @@ scene.add(new THREE.HemisphereLight(0xdcecff,0x4a5146,2));const sun=new THREE.Di
 const materialCache=new Map(),boxGeometryCache=new Map(),cylinderGeometryCache=new Map();
 const mat=(c,r=.85,m=0)=>{const key=[c,r,m].join(':');if(!materialCache.has(key))materialCache.set(key,new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m}));return materialCache.get(key)};
 const boxGeometry=(x,y,z)=>{const key=[x,y,z].join(':');if(!boxGeometryCache.has(key))boxGeometryCache.set(key,new THREE.BoxGeometry(x,y,z));return boxGeometryCache.get(key)};
-const colliders=[];
+let mapReady=false,mapBounds=null,playerSpawn=null;
+const mapRaycaster=new THREE.Raycaster();
 const mapRoot=new THREE.Group();
 scene.add(mapRoot);
 const mapLoader=new GLTFLoader();
@@ -69,8 +70,72 @@ mapLoader.load(dust2MapUrl,gltf=>{
    colliders.push({minX:c.x-v.x*.48,maxX:c.x+v.x*.48,minZ:c.z-v.z*.48,maxZ:c.z+v.z*.48});
   }
  });
- console.info('Dust2 GLB loaded',size.toArray(),'collision meshes',colliders.length);
-},undefined,err=>{console.error('Could not load Dust2 map GLB',err);$('message').textContent='MAP LOAD ERROR';});
+ mapBounds=new THREE.Box3().setFromObject(model);
+ playerSpawn=findWalkableSpawn(model,mapBounds);
+ if(playerSpawn){
+  camera.position.copy(playerSpawn);
+  camera.position.y+=1.7;
+  mapReady=true;
+  $('start').disabled=false;
+  $('start').textContent='DEPLOY';
+  $('hint').textContent='Dust2 map loaded · WASD / touch controls';
+  console.info('Dust2 map ready',size.toArray(),'spawn',playerSpawn.toArray());
+ }else{
+  $('message').textContent='NO WALKABLE SPAWN FOUND';
+  $('hint').textContent='Map loaded, but no safe floor position was found.';
+ }
+},undefined,err=>{console.error('Could not load Dust2 map GLB',err);$('message').textContent='MAP LOAD ERROR';$('hint').textContent='Could not load the Dust2 map file.';});
+function mapWallClear(x,z,radius=.42){
+ if(!mapReady&&!mapRoot.children.length)return false;
+ const heights=[.35,.9,1.45];
+ const directions=12;
+ for(const y of heights){
+  for(let i=0;i<directions;i++){
+   const a=i*Math.PI*2/directions;
+   const dir=new THREE.Vector3(Math.cos(a),0,Math.sin(a));
+   mapRaycaster.set(new THREE.Vector3(x,y,z),dir);
+   mapRaycaster.near=.02;mapRaycaster.far=radius;
+   const hits=mapRaycaster.intersectObject(mapRoot,true);
+   if(hits.length&&hits[0].distance<radius-.015)return false;
+  }
+ }
+ return true;
+}
+function findWalkableSpawn(model,bounds){
+ const floorRay=new THREE.Raycaster();
+ let best=null,bestScore=Infinity;
+ const xMin=Math.max(bounds.min.x,-25),xMax=Math.min(bounds.max.x,25);
+ const zMin=Math.max(bounds.min.z,-25),zMax=Math.min(bounds.max.z,25);
+ for(let ring=0;ring<=25;ring+=.75){
+  for(let x=-ring;x<=ring;x+=.75){
+   for(const z of [-ring,ring]){
+    const px=x,pz=z;
+    if(px<xMin||px>xMax||pz<zMin||pz>zMax)continue;
+    floorRay.set(new THREE.Vector3(px,35,pz),new THREE.Vector3(0,-1,0));
+    const hits=floorRay.intersectObject(model,true);
+    const floor=hits.find(h=>h.face&&h.point.y<2.5&&h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).y>.65);
+    if(!floor)continue;
+    const score=px*px+pz*pz;
+    if(score>=bestScore)continue;
+    bestScore=score;best=new THREE.Vector3(px,floor.point.y+.02,pz);
+   }
+  }
+  for(let z=-ring+.75;z<ring;z+=.75){
+   for(const x of [-ring,ring]){
+    const px=x,pz=z;
+    if(px<xMin||px>xMax||pz<zMin||pz>zMax)continue;
+    floorRay.set(new THREE.Vector3(px,35,pz),new THREE.Vector3(0,-1,0));
+    const hits=floorRay.intersectObject(model,true);
+    const floor=hits.find(h=>h.face&&h.point.y<2.5&&h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).y>.65);
+    if(!floor)continue;
+    const score=px*px+pz*pz;
+    if(score<bestScore){bestScore=score;best=new THREE.Vector3(px,floor.point.y+.02,pz)}
+   }
+  }
+  if(best&&ring>Math.sqrt(bestScore)+1.5)break;
+ }
+ return best;
+}
 // simple weapon held in view
 const gun=new THREE.Group();const metal=mat(0x242b30,.35,.7),dark=mat(0x111518,.55,.2);let receiver=new THREE.Mesh(new THREE.BoxGeometry(.18,.16,.55),metal);receiver.position.set(.36,-.28,-.65);gun.add(receiver);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.65,10),dark);barrel.rotation.x=-Math.PI/2;barrel.position.set(.36,-.24,-1.1);gun.add(barrel);let grip=new THREE.Mesh(new THREE.BoxGeometry(.12,.28,.16),dark);grip.position.set(.36,-.47,-.48);grip.rotation.x=-.2;gun.add(grip);camera.add(gun);scene.add(camera);
 // Load the CS2 AK-47 from the repository and replace the primitive placeholder.
@@ -239,8 +304,8 @@ function makeBot(i){
  applySoldierModel(g);
 }
 function spawnBots(){bots.forEach(b=>scene.remove(b));bots=[];for(let i=0;i<6;i++)makeBot(i)}
-function start(){active=true;$('overlay').style.display='none';$('mobile').classList.add('on');spawnBots();if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();last=performance.now()}
-$('start').onclick=start;
+function start(){if(!mapReady){$('hint').textContent='Loading Dust2 map… please wait.';return}active=true;$('overlay').style.display='none';$('mobile').classList.add('on');spawnBots();if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();last=performance.now()}
+$('start').disabled=true;$('start').textContent='LOADING MAP…';$('start').onclick=start;
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==renderer.domElement&&active&&matchMedia('(pointer:fine)').matches){/* click to resume aim */}});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.45,Math.min(1.45,pitch));camera.rotation.set(pitch,yaw,0,'YXZ')}});
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyR')reload()});document.addEventListener('keyup',e=>keys[e.code]=false);
@@ -339,20 +404,40 @@ function reload(){if(reloading||ammo===30||reserve<=0)return;reloading=true;relo
 document.addEventListener('mousedown',e=>{if(e.button===0)shoot()});
 function endRound(win){active=false;if(win)scoreB++;else scoreR++;updateHud();$('message').textContent=win?'ROUND WON':'ROUND LOST';setTimeout(()=>{round++;health=100;armor=100;ammo=30;reserve=90;time=120;updateHud();$('overlay').style.display='grid';$('panel').querySelector('h1').textContent='ROUND '+round;$('panel').querySelector('p').textContent='Next round ready. Deploy when you are ready.';$('start').textContent='DEPLOY';$('message').textContent=''},1600)}
 function hurt(n){if(armor>0){let a=Math.min(armor,n*.6);armor-=a;n-=a}health=Math.max(0,health-n);updateHud();if(health<=0)endRound(false)}
-function moveArenaEntity(entity,dx,dz,radius=.38,limit=21.7){
- let x=entity.position.x+dx,z=entity.position.z+dz;
- for(const c of colliders){
-   const qx=THREE.MathUtils.clamp(x,c.minX,c.maxX),qz=THREE.MathUtils.clamp(z,c.minZ,c.maxZ);
-   const ox=x-qx,oz=z-qz,d2=ox*ox+oz*oz;
-   if(d2<radius*radius){
-     if(d2>1e-8){const d=Math.sqrt(d2),push=radius-d;x+=ox/d*push;z+=oz/d*push}
-     else{const left=Math.abs(x-c.minX),right=Math.abs(c.maxX-x),front=Math.abs(z-c.minZ),back=Math.abs(c.maxZ-z),m=Math.min(left,right,front,back);if(m===left)x=c.minX-radius;else if(m===right)x=c.maxX+radius;else if(m===front)z=c.minZ-radius;else z=c.maxZ+radius}
+function moveArenaEntity(entity,dx,dz,radius=.38){
+ const distance=Math.hypot(dx,dz);
+ const steps=Math.max(1,Math.ceil(distance/.12));
+ const sx=dx/steps,sz=dz/steps;
+ for(let step=0;step<steps;step++){
+  let x=entity.position.x+sx,z=entity.position.z+sz;
+  // Keep the player inside the actual imported map bounds, not a guessed square.
+  if(mapBounds){
+   x=THREE.MathUtils.clamp(x,mapBounds.min.x+radius,mapBounds.max.x-radius);
+   z=THREE.MathUtils.clamp(z,mapBounds.min.z+radius,mapBounds.max.z-radius);
+  }
+  // Resolve against the GLB's real triangles. This avoids the oversized
+  // axis-aligned boxes that made doorways and corridors impassable.
+  for(let pass=0;pass<3;pass++){
+   let pushed=false;
+   const heights=[.35,.9,1.45],count=16;
+   for(const y of heights){
+    for(let i=0;i<count;i++){
+     const a=i*Math.PI*2/count,dir=new THREE.Vector3(Math.cos(a),0,Math.sin(a));
+     mapRaycaster.set(new THREE.Vector3(x,y,z),dir);
+     mapRaycaster.near=.015;mapRaycaster.far=radius;
+     const hit=mapRaycaster.intersectObject(mapRoot,true)[0];
+     if(hit&&hit.distance<radius){
+      const push=radius-hit.distance+.012;
+      x-=dir.x*push;z-=dir.z*push;pushed=true;
+     }
+    }
    }
+   if(!pushed)break;
+  }
+  entity.position.x=x;entity.position.z=z;
  }
- entity.position.x=THREE.MathUtils.clamp(x,-limit,limit);
- entity.position.z=THREE.MathUtils.clamp(z,-limit,limit);
 }
-function movePlayer(dx,dz){moveArenaEntity(camera,dx,dz,.38,21.7)}
+function movePlayer(dx,dz){moveArenaEntity(camera,dx,dz,.4)}
 function updateWeaponEffects(dt){
  shotBloom=Math.max(0,shotBloom-dt*.012);
  weaponKick=Math.max(0,weaponKick-dt*.85);
