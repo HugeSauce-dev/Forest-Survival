@@ -626,17 +626,16 @@ function findWalkableSpawn(model,bounds){
  };
  const collectZone=(zone,maxPoints,minSpacing)=>{
   const points=[];
-  // A compact 4x4 search grid is sufficient for initial spawn candidates.
-  // Each target uses only a 0.5 m local floor search, not a broad raster scan.
-  // Keep startup bounded on mobile: sample four distributed floor points
-  // per team rather than raycasting dozens of points against every GLB mesh.
-  for(const lf of [.2,.8]){
-   for(const cf of [.25,.75]){
+  // Sample a 3x3 grid across each team zone. A wider local search
+  // tolerates imported GLB layouts whose usable floor does not line up
+  // exactly with normalized sample points, while remaining bounded.
+  for(const lf of [.18,.5,.82]){
+   for(const cf of [.18,.5,.82]){
     const target=mapPointAt(
      THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),
      THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf)
     );
-    const found=findWalkableNear(target.x,target.z,.5,zone);
+    const found=findWalkableNear(target.x,target.z,1.25,zone);
     if(!found||points.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<minSpacing))continue;
     points.push(found);
     if(points.length>=maxPoints)return points;
@@ -660,7 +659,7 @@ function findWalkableSpawn(model,bounds){
  for(const lf of [.12,.27]){
   for(const cf of [.25,.75]){
    const target=mapPointAt(lf,cf);
-   const found=findWalkableNear(target.x,target.z,.75,mapLayout.spawnZones.attackers);
+   const found=findWalkableNear(target.x,target.z,1.5,mapLayout.spawnZones.attackers);
    if(found){
     mapLayout.playerSpawnZone='attackers-fallback';
     mapLayout.teamSpawnPoints.attackers=[found.clone()];
