@@ -13,6 +13,8 @@
 <div id="overlay"><div id="panel"><h1>COUNTER-STRIKE 3D</h1><p>A tactical first-person team shooter prototype. Fight through a sandstone desert tactical arena inspired by classic three-lane bomb maps.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · 1–7 switch guns · R reload · E plant bomb · Shift sprint<br><b>Mobile:</b> Left pad move · Swipe screen to look · FIRE / PLANT buttons</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div></div></div>
 <script type="module">
 import * as THREE from 'three';
+import { Octree } from 'three/addons/math/Octree.js';
+import { Capsule } from 'three/addons/math/Capsule.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import soldierModelUrl from './american_soldier_rigged.glb?url';
 import ak47ModelUrl from './rifle__ak-47_ver.2_weapon_model_cs2.glb?url';
@@ -162,6 +164,10 @@ let plantedBomb=null,bombPlantProgress=0,bombDefuseProgress=0,bombTime=35,bombDe
 // Collected from the imported GLB for lightweight map collision metadata.
 const colliders=[];
 const mapRaycaster=new THREE.Raycaster();
+// Triangle-accurate static collision built directly from the imported Dust2 GLB.
+const mapOctree=new Octree();
+const mapCollisionCapsule=new Capsule(new THREE.Vector3(),new THREE.Vector3(0,1.24,0),.48);
+let mapOctreeReady=false;
 const mapRoot=new THREE.Group();
 scene.add(mapRoot);
 const mapLoader=new GLTFLoader();
@@ -236,6 +242,11 @@ mapLoader.load(dust2MapUrl,gltf=>{
  mapRoot.add(model);
  applyDust2MaterialPass(model);
  mapRoot.updateMatrixWorld(true);
+ // Build a triangle-level spatial index from the final transformed GLB meshes.
+ // Octree queries are cheap enough to use for each player/bot movement substep.
+ mapOctree.fromGraphNode(model);
+ mapOctreeReady=true;
+ console.info('Dust2 triangle collision octree ready');
  // Confirm the imported map contains actual 3D geometry and retain its full
  // vertical range for camera clipping, fog and floor/collision queries.
  let mapMeshCount=0, mapTriangleCount=0;
@@ -1014,6 +1025,15 @@ function moveArenaEntity(entity,dx,dz,radius=.38){
   }
   function canOccupy(nx,nz){
    if(!insideMap(nx,nz))return false;
+   if(mapOctreeReady){
+    // A vertical capsule sweeps the full player body against actual GLB triangles.
+    // Keep its lower hemisphere just above the sampled floor to avoid floor snagging.
+    mapCollisionCapsule.radius=radius;
+    mapCollisionCapsule.start.set(nx,baseY+radius+.018,nz);
+    mapCollisionCapsule.end.set(nx,baseY+1.72-radius,nz);
+    const collision=mapOctree.capsuleIntersect(mapCollisionCapsule);
+    return !collision;
+   }
    return !nearSolid(nx,nz)||mapWallClear(nx,nz,radius,baseY);
   }
   for(let step=0;step<steps;step++){
