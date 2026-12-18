@@ -140,20 +140,21 @@ function attachEnemyAK(enemy){
  if(!enemyAKTemplate||!enemy)return;
  const holder=new THREE.Group();
  const rifle=enemyAKTemplate.clone(true);
- rifle.updateMatrixWorld(true);
- const bounds=new THREE.Box3().setFromObject(rifle);
- const size=bounds.getSize(new THREE.Vector3());
- const center=bounds.getCenter(new THREE.Vector3());
- const longest=Math.max(size.x,size.y,size.z)||1;
- rifle.scale.setScalar(.92/longest);
- if(size.x>size.z)rifle.rotation.y=-Math.PI/2;
- // The first-person rifle points down camera -Z; enemies face local +Z.
- rifle.rotation.y+=Math.PI;
- rifle.position.set(-center.x*rifle.scale.x,-center.y*rifle.scale.y,-center.z*rifle.scale.z);
  rifle.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
  holder.add(rifle);
- holder.position.set(.34,1.34,.12);
- holder.rotation.set(-.08,0,.02);
+ rifle.updateMatrixWorld(true);
+ const sourceBounds=new THREE.Box3().setFromObject(rifle);
+ const size=sourceBounds.getSize(new THREE.Vector3());
+ const longest=Math.max(size.x,size.y,size.z)||1;
+ holder.scale.setScalar(.92/longest);
+ // Normalize the barrel direction toward the enemy's local +Z.
+ holder.rotation.y=size.x>size.z?Math.PI/2:0;
+ holder.updateMatrixWorld(true);
+ const fittedBounds=new THREE.Box3().setFromObject(holder);
+ const center=fittedBounds.getCenter(new THREE.Vector3());
+ holder.position.set(.34-center.x,1.34-center.y,.12-center.z);
+ holder.rotation.x=-.08;
+ holder.rotation.z=.02;
  enemy.add(holder);
  enemy.userData.enemyWeapon=holder;
 }
@@ -163,22 +164,23 @@ akLoader.load(ak47ModelUrl,gltf=>{
   enemyAKTemplate=gltf.scene;
   attachAKToAllEnemies();
   const ak=gltf.scene;
-  ak.updateMatrixWorld(true);
-  const bounds=new THREE.Box3().setFromObject(ak);
-  const size=bounds.getSize(new THREE.Vector3());
-  const center=bounds.getCenter(new THREE.Vector3());
-  const longest=Math.max(size.x,size.y,size.z)||1;
-  ak.scale.setScalar(1.18/longest);
-  // Most exported rifle assets are laid out along X or Z; rotate X-aligned
-  // assets so the barrel points forward into the scene.
-  if(size.x>size.z)ak.rotation.y=-Math.PI/2;
-  ak.position.set(-center.x*ak.scale.x,-center.y*ak.scale.y,-center.z*ak.scale.z);
   ak.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
+  const rifleRoot=new THREE.Group();
+  rifleRoot.add(ak);
+  ak.updateMatrixWorld(true);
+  const sourceBounds=new THREE.Box3().setFromObject(ak);
+  const size=sourceBounds.getSize(new THREE.Vector3());
+  const longest=Math.max(size.x,size.y,size.z)||1;
+  rifleRoot.scale.setScalar(1.18/longest);
+  // Normalize the barrel toward camera -Z; center only after rotation/scale.
+  rifleRoot.rotation.y=size.x>size.z?-Math.PI/2:Math.PI;
+  rifleRoot.updateMatrixWorld(true);
+  const fittedBounds=new THREE.Box3().setFromObject(rifleRoot);
+  const center=fittedBounds.getCenter(new THREE.Vector3());
+  rifleRoot.position.set(.36-center.x,-.31-center.y,-.72-center.z);
   gun.clear();
-  gun.add(ak);
-  // Right-side first-person weapon placement; recoil continues to animate gun.
+  gun.add(rifleRoot);
   gun.position.set(0,0,0);
-  ak.position.add(new THREE.Vector3(.36,-.31,-.72));
   // Muzzle flash sits just beyond the barrel; shell casings eject to the right.
   const muzzleFlash=new THREE.Group();
   const flashMat=new THREE.MeshBasicMaterial({color:0xffb12b,transparent:true,opacity:.95,side:THREE.DoubleSide,depthWrite:false});
