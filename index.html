@@ -117,7 +117,7 @@ function loadCharacterAssets(){
   console.info('Animation libraries loaded',soldierClips.length,'clips');
  }),2600);
 }
-const scene=new THREE.Scene();scene.background=null;scene.fog=new THREE.Fog(0xb8b2a2,58,152);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xb8b2a2);scene.fog=new THREE.Fog(0xb8b2a2,58,152);
 // Physically based desert atmosphere, with a procedural high-altitude cloud layer.
 const skyDome=new Sky();skyDome.scale.setScalar(450);skyDome.material.uniforms.turbidity.value=7.2;skyDome.material.uniforms.rayleigh.value=2.1;skyDome.material.uniforms.mieCoefficient.value=.0045;skyDome.material.uniforms.mieDirectionalG.value=.82;scene.add(skyDome);
 const skySunDirection=new THREE.Vector3(-.43,.78,.46).normalize();
@@ -144,7 +144,7 @@ const cloudLayer=new THREE.Mesh(new THREE.SphereGeometry(430,48,32),new THREE.Me
 cloudLayer.renderOrder=1;scene.add(cloudLayer);
 const sunGlow=new THREE.Mesh(new THREE.SphereGeometry(2.1,20,16),new THREE.MeshBasicMaterial({color:0xffe6b5,toneMapped:false}));
 sunGlow.position.copy(skySunDirection).multiplyScalar(360);scene.add(sunGlow);
-const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,180);camera.position.set(0,1.7,19.5);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,1200);camera.position.set(0,1.7,19.5);
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?.72:1.15));renderer.shadowMap.enabled=!isMobile;renderer.shadowMap.type=THREE.BasicShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xdcecff,0x66513a,2.15));const sun=new THREE.DirectionalLight(0xffdfb0,2.8);sun.position.copy(skySunDirection).multiplyScalar(55);sun.castShadow=!isMobile;sun.shadow.mapSize.set(512,512);sun.shadow.camera.left=-44;sun.shadow.camera.right=44;sun.shadow.camera.top=44;sun.shadow.camera.bottom=-44;sun.shadow.camera.near=.5;sun.shadow.camera.far=110;sun.shadow.bias=-.00018;sun.shadow.normalBias=.025;scene.add(sun);const desertFill=new THREE.DirectionalLight(0xa9c5dc,.62);desertFill.position.set(22,13,-24);scene.add(desertFill);
 const materialCache=new Map(),boxGeometryCache=new Map(),cylinderGeometryCache=new Map();
@@ -444,13 +444,16 @@ function playerSpawnCapsuleClear(x,z,floorY){
  mapCollisionCapsule.end.set(x,floorY+1.24,z);
  return !mapOctree.capsuleIntersect(mapCollisionCapsule);
 }
-function findWalkableNear(targetX,targetZ,maxRadius=8,zone=null){
+function findWalkableNear(targetX,targetZ,maxRadius=3,zone=null){
  const floorRay=new THREE.Raycaster();
  const rayTop=mapBounds.max.y+Math.max(10,mapBounds.getSize(new THREE.Vector3()).y*.1);
  const verticalSpan=mapBounds.getSize(new THREE.Vector3()).y;
  const groundLimit=mapBounds.min.y+Math.max(7,verticalSpan*.28);
- const samples=32,normalMatrix=new THREE.Matrix3();
- for(let ring=0;ring<=maxRadius;ring+=.5){
+ // Spawn probing runs during startup on mobile too. Keep the raycast budget
+ // bounded; the previous 32-ray rings multiplied by dozens of spawn targets
+ // could stall the main thread before the first frame appeared.
+ const samples=12,normalMatrix=new THREE.Matrix3();
+ for(let ring=0;ring<=maxRadius;ring+=.75){
   const count=ring===0?1:samples;
   for(let i=0;i<count;i++){
    const angle=i*Math.PI*2/count;
@@ -469,7 +472,9 @@ function findWalkableNear(targetX,targetZ,maxRadius=8,zone=null){
     const normal=h.face.normal.clone().applyMatrix3(normalMatrix.getNormalMatrix(h.object.matrixWorld)).normalize();
     return normal.y>.72;
    });
-   if(!floor||!mapWallClear(x,z,.55,floor.point.y)||!playerSpawnCapsuleClear(x,z,floor.point.y))continue;
+   if(!floor||!playerSpawnCapsuleClear(x,z,floor.point.y))continue;
+   // The triangle octree already checks the complete player capsule. Avoid
+   // hundreds of additional perimeter raycasts for every candidate spawn.
    const headRay=new THREE.Raycaster();
    headRay.set(new THREE.Vector3(x,floor.point.y+1.72,z),new THREE.Vector3(0,1,0));headRay.far=.42;
    if(headRay.intersectObject(mapRoot,true).length)continue;
