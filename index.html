@@ -337,12 +337,21 @@ function spawnProjectile(start,end){
  const distance=start.distanceTo(end);
  activeProjectiles.push({mesh,start:start.clone(),end:end.clone(),life:0,duration:Math.max(.045,Math.min(.16,distance/420))});
 }
-function placeBulletHole(point,normal){
+function placeBulletHole(point,normal,owner=null){
  const hole=new THREE.Mesh(holeGeometry,holeMaterial);
  hole.position.copy(point).addScaledVector(normal,.009);
  hole.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+ hole.userData.owner=owner;
  scene.add(hole);bulletHoles.push(hole);
  if(bulletHoles.length>120)scene.remove(bulletHoles.shift());
+}
+function clearEnemyBulletHoles(enemy){
+ for(let i=bulletHoles.length-1;i>=0;i--){
+  if(bulletHoles[i].userData.owner===enemy){
+   scene.remove(bulletHoles[i]);
+   bulletHoles.splice(i,1);
+  }
+ }
 }
 function updateProjectiles(dt){
  for(let i=activeProjectiles.length-1;i>=0;i--){
