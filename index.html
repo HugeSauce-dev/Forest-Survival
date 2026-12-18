@@ -629,12 +629,17 @@ function playerSpawnCapsuleClear(x,z,floorY){
  return !mapOctree.capsuleIntersect(mapCollisionCapsule);
 }
 const spawnFloorRaycaster=new THREE.Raycaster();
+const spawnHeadRaycaster=new THREE.Raycaster();
 const spawnNormalMatrix=new THREE.Matrix3();
 const spawnBoundsSize=new THREE.Vector3();
+const spawnRayOrigin=new THREE.Vector3();
+const spawnHeadOrigin=new THREE.Vector3();
+const spawnDownDirection=new THREE.Vector3(0,-1,0);
+const spawnUpDirection=new THREE.Vector3(0,1,0);
 function findWalkableNear(targetX,targetZ,maxRadius=.75,zone=null){
  const floorRay=spawnFloorRaycaster;
  const rayTop=mapBounds.max.y+Math.max(12,mapBounds.getSize(spawnBoundsSize).y*.15);
- const samples=6,normalMatrix=spawnNormalMatrix;
+ const samples=4,normalMatrix=spawnNormalMatrix;
  for(let ring=0;ring<=maxRadius+.001;ring+=.75){
   const count=ring===0?1:samples;
   for(let i=0;i<count;i++){
@@ -664,10 +669,10 @@ function findWalkableNear(targetX,targetZ,maxRadius=.75,zone=null){
     // normal and overhead-clearance ray are the reliable spawn checks.
     if(mapOctreeReady&&!playerSpawnCapsuleClear(x,z,hit.point.y))continue;
     // Avoid starting beneath low ceilings, overhangs or door lintels.
-    const headRay=new THREE.Raycaster();
-    headRay.set(new THREE.Vector3(x,hit.point.y+1.68,z),new THREE.Vector3(0,1,0));
-    headRay.far=.48;
-    if(headRay.intersectObject(mapRoot,true).length)continue;
+    spawnHeadOrigin.set(x,hit.point.y+1.68,z);
+    spawnHeadRaycaster.set(spawnHeadOrigin,spawnUpDirection);
+    spawnHeadRaycaster.far=.48;
+    if(spawnHeadRaycaster.intersectObject(mapRoot,true).length)continue;
     floor=hit;break;
    }
    if(floor)return new THREE.Vector3(x,floor.point.y+.12,z);
@@ -1363,7 +1368,7 @@ for(const b of bots){
   b.quaternion.slerp(target,1-Math.exp(-dt*9));
 }
 updateHud();updateObjectiveHud()}
-let lastRender=0;const renderInterval=isMobile?1000/40:0;
+let lastRender=0;const renderInterval=isMobile?1000/30:0;
 let renderLoopErrorLogged=false;
 function loop(now){
  let dt=Math.min((now-last)/1000,.04);last=now;
