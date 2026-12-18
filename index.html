@@ -418,11 +418,11 @@ mapLoader.load(dust2MapUrl,gltf=>{
  mapRoot.add(model);
  applyDust2MaterialPass(model);
  mapRoot.updateMatrixWorld(true);
- // Build a triangle-level spatial index from the final transformed GLB meshes.
- // Octree queries are cheap enough to use for each player/bot movement substep.
- mapOctree.fromGraphNode(model);
- mapOctreeReady=true;
- console.info('Dust2 triangle collision octree ready');
+ // Do not build the triangle octree in the GLB loader's critical path.
+ // The broad-phase wall bounds below already provide safe collision while the
+ // level becomes playable. Build the exact triangle index after the first frame
+ // so large GLB files cannot freeze the map-loading screen before DEPLOY appears.
+ mapOctreeReady=false;
  // Confirm the imported map contains actual 3D geometry and retain its full
  // vertical range for camera clipping, fog and floor/collision queries.
  let mapMeshCount=0, mapTriangleCount=0;
@@ -459,6 +459,23 @@ mapLoader.load(dust2MapUrl,gltf=>{
   yaw=mapLayout?.axis==='x'?-Math.PI/2:Math.PI;
   camera.rotation.set(pitch,yaw,0,'YXZ');
   mapReady=true;
+  $('hint').textContent='Dust2 playable · preparing precise collision…';
+  // The map, spawn and controls are ready before this expensive one-time build.
+  // Until it finishes, movement uses the already-built conservative wall bounds.
+  const collisionBuild=()=>{
+   try{
+    mapOctree.fromGraphNode(model);
+    mapOctreeReady=true;
+    console.info('Dust2 triangle collision octree ready');
+    if(!active)$('hint').textContent='Full-scale Dust2 ready · DEPLOY';
+   }catch(error){
+    mapOctreeReady=false;
+    console.warn('Dust2 triangle collision index unavailable; using wall-bound collision',error);
+    if(!active)$('hint').textContent='Dust2 ready · fallback collision enabled';
+   }
+  };
+  if('requestIdleCallback' in window)window.requestIdleCallback(collisionBuild,{timeout:1800});
+  else setTimeout(collisionBuild,900);
   // Start loading both team rigs and the bundled locomotion/combat animation packs.
   loadCharacterAssets();
   setupPlayerAvatar();
