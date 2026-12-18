@@ -439,6 +439,31 @@ async function loadPlayableCharacter() {
       fallbackArms.visible = true;
       viewArms.add(fallbackArms);
     }
+    // Reliable camera-space forearms remain visible even when the source GLB's skin weights do not expose arm triangles.
+    const gripSleeves = new THREE.Group();
+    gripSleeves.name = 'FirstPersonVisibleForearms';
+    const sleeveMaterial = new THREE.MeshStandardMaterial({ color: 0x596044, roughness: 0.94, depthTest: false, depthWrite: false });
+    const gloveMaterial = new THREE.MeshStandardMaterial({ color: 0x242722, roughness: 0.88, depthTest: false, depthWrite: false });
+    const addForearm = (start, end, radius) => {
+      const a = new THREE.Vector3(...start), b = new THREE.Vector3(...end);
+      const delta = b.clone().sub(a);
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.82, radius, delta.length(), 12), sleeveMaterial);
+      mesh.position.copy(a).add(b).multiplyScalar(0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+      mesh.frustumCulled = false; mesh.renderOrder = 34; gripSleeves.add(mesh);
+    };
+    const addGlove = (position, scale) => {
+      const glove = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), gloveMaterial);
+      glove.position.set(...position); glove.scale.set(...scale);
+      glove.frustumCulled = false; glove.renderOrder = 36; gripSleeves.add(glove);
+    };
+    // Support arm reaches the forward handguard; firing arm reaches the rear grip.
+    addForearm([-0.48, 0.18, -0.34], [-0.13, -0.12, -0.86], 0.105);
+    addForearm([0.49, 0.17, -0.32], [0.23, -0.10, -0.57], 0.105);
+    addGlove([-0.13, -0.12, -0.86], [0.105, 0.075, 0.12]);
+    addGlove([0.23, -0.10, -0.57], [0.105, 0.075, 0.12]);
+    gripSleeves.traverse(obj => { if (obj.isMesh) { obj.frustumCulled = false; obj.material.depthTest = false; obj.material.depthWrite = false; } });
+    viewArms.add(gripSleeves);
     // Use the playable character's own sleeves, hands, and gloves in first person.
 
     characterModel.traverse((obj) => {
