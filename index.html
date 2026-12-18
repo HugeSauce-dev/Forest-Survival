@@ -295,8 +295,17 @@ mapLoader.load(dust2MapUrl,gltf=>{
    // rooftops and props read as solid 3D structures rather than a flat scene.
    o.castShadow=!isMobile;
    o.receiveShadow=!isMobile;
-   o.frustumCulled=true;
-   if(o.geometry && !o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+   // Community GLB exports sometimes contain stale or oversized local
+   // bounding spheres after nested node transforms. Keep map meshes drawable
+   // until the player is safely inside the level; this avoids entire walls
+   // and floor sections disappearing on mobile/WebGL implementations.
+   o.visible=true;
+   o.frustumCulled=false;
+   if(o.geometry){
+    if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();
+    o.geometry.computeBoundingSphere();
+    o.geometry.computeBoundingBox();
+   }
    if(o.material){
     const materials=Array.isArray(o.material)?o.material:[o.material];
     materials.forEach(m=>{const surfaceName=(m.name||'').toLowerCase();if(/sand|stone|concrete|wall|ground|floor|brick/.test(surfaceName)){m.roughness=Math.max(m.roughness??.8,.82);m.metalness=Math.min(m.metalness??0,.08)}m.envMapIntensity=.35;for(const key of ['map','emissiveMap']){const tex=m[key];if(tex){tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(isMobile?2:4,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true}}for(const key of ['normalMap','roughnessMap','metalnessMap','aoMap','alphaMap','bumpMap']){const tex=m[key];if(tex){tex.anisotropy=Math.min(isMobile?2:4,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true}}m.side=THREE.DoubleSide;m.needsUpdate=true});if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();
@@ -342,6 +351,11 @@ mapLoader.load(dust2MapUrl,gltf=>{
  });
  mapBounds=new THREE.Box3().setFromObject(model);
  const mapSpan=mapBounds.getSize(new THREE.Vector3());
+ // Keep the whole Dust2 arena inside the camera's depth range regardless of
+ // whether this GLB includes a distant skybox or uses a different origin.
+ camera.near=.05;
+ camera.far=Math.max(1200,mapSpan.length()*3);
+ camera.updateProjectionMatrix();
  scene.fog.near=Math.max(48,mapSpan.length()*.55);
  scene.fog.far=Math.max(135,mapSpan.length()*1.55);
  playerSpawn=findWalkableSpawn(model,mapBounds);
