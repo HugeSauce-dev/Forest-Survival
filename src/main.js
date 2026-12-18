@@ -142,6 +142,71 @@ function makeArm(side) {
   return arm;
 }
 viewArms.add(makeArm(-1), makeArm(1));
+viewArms.add(makeArm(-1), makeArm(1));
+
+// First-person AK-style rifle, mounted to the camera so it stays in the
+// player's hands while looking and moving. Deliberately uses simple geometry
+// so the weapon does not depend on an external model or animation pack.
+const rifle = new THREE.Group();
+rifle.position.set(0.22, -0.37, -0.88);
+rifle.rotation.set(-0.035, -0.22, -0.045);
+viewArms.add(rifle);
+const gunMetal = new THREE.MeshBasicMaterial({ color: 0x24282a, depthTest: false });
+const darkMetal = new THREE.MeshBasicMaterial({ color: 0x111516, depthTest: false });
+const wood = new THREE.MeshBasicMaterial({ color: 0x68452a, depthTest: false });
+const woodLight = new THREE.MeshBasicMaterial({ color: 0x8a6039, depthTest: false });
+function rifleBox(w, h, d, x, y, z, material, rz = 0) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  mesh.position.set(x, y, z);
+  mesh.rotation.z = rz;
+  mesh.renderOrder = 20;
+  rifle.add(mesh);
+  return mesh;
+}
+function rifleCylinder(radiusTop, radiusBottom, length, x, y, z, material, axis = 'z') {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusTop, radiusBottom, length, 10), material);
+  mesh.position.set(x, y, z);
+  if (axis === 'z') mesh.rotation.x = Math.PI / 2;
+  mesh.renderOrder = 20;
+  rifle.add(mesh);
+  return mesh;
+}
+// Receiver, dust cover and upper gas tube.
+rifleBox(0.22, 0.19, 0.48, 0, 0, 0.02, gunMetal);
+rifleBox(0.205, 0.055, 0.43, 0, 0.115, 0.015, darkMetal);
+rifleBox(0.16, 0.09, 0.34, 0, 0.19, -0.02, gunMetal);
+// Long barrel and muzzle brake point out from the player's view.
+rifleCylinder(0.035, 0.035, 0.62, 0, 0.035, -0.49, gunMetal);
+rifleCylinder(0.052, 0.052, 0.12, 0, 0.035, -0.84, darkMetal);
+rifleBox(0.09, 0.12, 0.08, 0, 0.105, -0.42, darkMetal);
+// Wooden handguard and lower foregrip.
+rifleBox(0.205, 0.105, 0.38, 0, -0.005, -0.29, wood);
+rifleBox(0.18, 0.055, 0.34, 0, -0.085, -0.29, woodLight);
+// AK-style curved magazine, built as a side-profile extrusion.
+const magShape = new THREE.Shape();
+magShape.moveTo(-0.085, 0.07);
+magShape.lineTo(0.085, 0.07);
+magShape.lineTo(0.075, -0.13);
+magShape.quadraticCurveTo(0.075, -0.27, 0.015, -0.36);
+magShape.lineTo(-0.075, -0.32);
+magShape.quadraticCurveTo(-0.025, -0.21, -0.085, -0.08);
+magShape.closePath();
+const magazine = new THREE.Mesh(new THREE.ExtrudeGeometry(magShape, { depth: 0.105, bevelEnabled: true, bevelSegments: 1, steps: 1, bevelSize: 0.012, bevelThickness: 0.012 }), gunMetal);
+magazine.position.set(-0.052, -0.12, -0.015);
+magazine.rotation.x = 0;
+magazine.renderOrder = 21;
+rifle.add(magazine);
+rifleBox(0.13, 0.07, 0.12, 0, -0.31, 0.16, wood);
+rifleBox(0.12, 0.28, 0.13, 0, -0.21, 0.22, wood, -0.18);
+// Wooden shoulder stock extends back toward the player.
+rifleBox(0.17, 0.16, 0.42, 0, -0.005, 0.43, wood, -0.025);
+rifleBox(0.18, 0.18, 0.07, 0, -0.005, 0.64, darkMetal);
+// Sights, gas block and small receiver details.
+rifleBox(0.045, 0.14, 0.055, 0, 0.18, -0.55, darkMetal);
+rifleBox(0.11, 0.045, 0.06, 0, 0.15, 0.17, darkMetal);
+rifleBox(0.012, 0.025, 0.19, 0.115, 0.015, 0.015, darkMetal);
+rifleBox(0.018, 0.018, 0.12, -0.115, 0.015, -0.12, darkMetal);
+
 
 async function loadPlayableCharacter() {
   const loader = new GLTFLoader();
