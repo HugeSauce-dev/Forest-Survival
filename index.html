@@ -294,7 +294,7 @@ mapLoader.load(dust2MapUrl,gltf=>{
   $('message').textContent='NO WALKABLE SPAWN FOUND';
   $('hint').textContent='Map loaded, but no safe floor position was found.';
  }
-},undefined,err=>{console.error('Could not load Dust2 map GLB',err);$('message').textContent='MAP LOAD ERROR';$('hint').textContent='Could not load the Dust2 map file.';});
+},undefined,err=>{console.error('Could not load Dust2 map GLB',err);$('message').textContent='MAP LOAD ERROR';$('hint').textContent='Map failed to load. Tap RETRY MAP to try again.';$('start').disabled=false;$('start').textContent='RETRY MAP';$('start').onclick=()=>location.reload();});
 function mapWallClear(x,z,radius=.42,baseY=0){
   if(!mapRoot.children.length)return false;
   // Broad phase: query only GLB meshes close to the player's capsule.
@@ -415,10 +415,37 @@ function findWalkableSpawn(model,bounds){
    }
   }
  }
- // Fail safely instead of spawning on a roof or in the middle of geometry.
+ // Last-resort search across the full map. Some imported GLBs have
+ // overlapping decorative meshes that make the strict wall-clearance test
+ // reject every otherwise valid floor tile; still require a real upward floor
+ // face and enough headroom before allowing a spawn.
  const fallback=findWalkableNear(center.x,center.z,24);
- if(fallback){mapLayout.playerSpawnFraction=.5;mapLayout.playerSpawnCrossFraction=.5}
- return fallback;
+ if(fallback){mapLayout.playerSpawnFraction=.5;mapLayout.playerSpawnCrossFraction=.5;return fallback}
+ const ray=new THREE.Raycaster(),normalMatrix=new THREE.Matrix3();
+ const span=bounds.getSize(new THREE.Vector3());
+ const top=bounds.max.y+Math.max(12,span.y*.15);
+ const low=bounds.min.y+Math.max(8,span.y*.28);
+ for(let ring=0;ring<5;ring++){
+  const fraction=ring/5;
+  for(let i=0;i<11;i++)for(let j=0;j<11;j++){
+   const x=THREE.MathUtils.lerp(bounds.min.x+2,bounds.max.x-2,i/10);
+   const z=THREE.MathUtils.lerp(bounds.min.z+2,bounds.max.z-2,j/10);
+   ray.set(new THREE.Vector3(x,top,z),new THREE.Vector3(0,-1,0));
+   const floor=ray.intersectObject(mapRoot,true).find(hit=>{
+    if(!hit.face||hit.point.y>low)return false;
+    return hit.face.normal.clone().applyMatrix3(normalMatrix.getNormalMatrix(hit.object.matrixWorld)).normalize().y>.72;
+   });
+   if(!floor)continue;
+   const headRay=new THREE.Raycaster(new THREE.Vector3(x,floor.point.y+1.72,z),new THREE.Vector3(0,1,0),0,.42);
+   if(headRay.intersectObject(mapRoot,true).length)continue;
+   mapLayout.playerSpawnFraction=.15+fraction*.7;
+   mapLayout.playerSpawnCrossFraction=.5;
+   mapLayout.playerSpawnZone='fallback';
+   console.warn('Using fallback Dust2 floor spawn',x,floor.point.y,z);
+   return new THREE.Vector3(x,floor.point.y+.035,z);
+  }
+ }
+ return null;
 }
 // simple weapon held in view
 const gun=new THREE.Group();const metal=mat(0x242b30,.35,.7),dark=mat(0x111518,.55,.2);let receiver=new THREE.Mesh(new THREE.BoxGeometry(.18,.16,.55),metal);receiver.position.set(.36,-.28,-.65);gun.add(receiver);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.65,10),dark);barrel.rotation.x=-Math.PI/2;barrel.position.set(.36,-.24,-1.1);gun.add(barrel);let grip=new THREE.Mesh(new THREE.BoxGeometry(.12,.28,.16),dark);grip.position.set(.36,-.47,-.48);grip.rotation.x=-.2;gun.add(grip);camera.add(gun);scene.add(camera);
