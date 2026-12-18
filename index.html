@@ -9,7 +9,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
 <body>
-<div id="hud"><div id="top"><span class="team">COUNTER-STRIKE 3D</span><span id="round">ROUND 1</span><span id="score">BLUE 0 : 0 RED</span><span id="clock">02:00</span></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="killfeed"></div><div id="stats">♥ <b id="health">100</b> &nbsp; ▰ <b id="armor">100</b><br><span id="status">Control Mid · Take A or B</span></div><div id="weapon">RIFLE <small><span id="ammo">30</span> / 90 &nbsp; • &nbsp; R reload</small></div><div id="message"></div></div>
+<div id="hud"><div id="top"><span class="team">COUNTER-STRIKE 3D</span><span id="round">ROUND 1</span><span id="score">BLUE 0 : 0 RED</span><span id="clock">02:00</span></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="killfeed"></div><div id="stats">♥ <b id="health">100</b> &nbsp; ▰ <b id="armor">100</b><br><span id="status">Secure a site · Plant the bomb</span><br><span id="objective">OBJECTIVE: FIND SITE A OR B</span></div><div id="weapon">RIFLE <small><span id="ammo">30</span> / 90 &nbsp; • &nbsp; R reload</small></div><div id="message"></div></div>
 <div id="mobile"><div id="move" class="pad"><div class="stick"></div></div><button id="fire">FIRE</button><button id="reload">RELOAD</button></div>
 <div id="overlay"><div id="panel"><h1>COUNTER-STRIKE 3D</h1><p>A tactical first-person team shooter prototype. Fight through a sandstone desert tactical arena inspired by classic three-lane bomb maps.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · 1–7 switch guns · R reload · Shift sprint<br><b>Mobile:</b> Left pad move · Swipe screen to look · FIRE button shoot</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div></div></div>
 <script type="module">
@@ -32,15 +32,17 @@ import revolverUrl from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/A
 import rifleUrl from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/Animated FPS Guns - Jun 2018/FBX/Rifle.fbx?url';
 import shotgunUrl from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/Animated FPS Guns - Jun 2018/FBX/Shotgun.fbx?url';
 import sniperUrl from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/Animated FPS Guns - Jun 2018/FBX/SniperRifle.fbx?url';
-import stepConcrete0 from './footstep_concrete_000.ogg?url';
-import stepConcrete1 from './footstep_concrete_001.ogg?url';
-import stepConcrete2 from './footstep_concrete_002.ogg?url';
-import stepConcrete3 from './footstep_concrete_003.ogg?url';
-import stepConcrete4 from './footstep_concrete_004.ogg?url';
-import impactGeneric0 from './impactGeneric_light_000.ogg?url';
-import impactMetal0 from './impactMetal_medium_000.ogg?url';
-import impactWood0 from './impactWood_medium_000.ogg?url';
-import impactGlass0 from './impactGlass_medium_000.ogg?url';
+// Randomized pools use the repository's own Kenney audio assets.
+const soundUrlPool=pattern=>Object.values(import.meta.glob(pattern,{eager:true,query:'?url',import:'default'}));
+const stepConcretePool=soundUrlPool('./footstep_concrete_*.ogg');
+const stepWoodPool=soundUrlPool('./footstep_wood_*.ogg');
+const stepCarpetPool=soundUrlPool('./footstep_carpet_*.ogg');
+const stepGrassPool=soundUrlPool('./footstep_grass_*.ogg');
+const impactGenericPool=soundUrlPool('./impactGeneric_light_*.ogg');
+const impactMetalPool=soundUrlPool('./impactMetal_medium_*.ogg');
+const impactWoodPool=soundUrlPool('./impactWood_medium_*.ogg');
+const impactGlassPool=soundUrlPool('./impactGlass_medium_*.ogg');
+const impactSoftPool=soundUrlPool('./impactSoft_medium_*.ogg');
 import { clone as cloneSkinned } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null, desertSoldierTemplate=null;
 let playerAvatar=null,playerEyeHeight=1.62;
@@ -156,6 +158,8 @@ function addDesertSurfaceDetail(bounds){
 const mat=(c,r=.85,m=0)=>{const key=[c,r,m].join(':');if(!materialCache.has(key))materialCache.set(key,new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m}));return materialCache.get(key)};
 const boxGeometry=(x,y,z)=>{const key=[x,y,z].join(':');if(!boxGeometryCache.has(key))boxGeometryCache.set(key,new THREE.BoxGeometry(x,y,z));return boxGeometryCache.get(key)};
 let mapReady=false,mapBounds=null,playerSpawn=null;
+const objectiveSites=[];
+let plantedBomb=null,bombPlantProgress=0,bombDefuseProgress=0,bombTime=35,bombDefuser=null;
 // Collected from the imported GLB for lightweight map collision metadata.
 const colliders=[];
 const mapRaycaster=new THREE.Raycaster();
@@ -217,6 +221,7 @@ mapLoader.load(dust2MapUrl,gltf=>{
   camera.position.y+=playerEyeHeight;
   mapReady=true;
   setupPlayerAvatar();
+  createObjectiveSites();
   addDesertSurfaceDetail(mapBounds);
   addDustAtmosphere(mapBounds);
   $('start').disabled=false;
@@ -404,8 +409,8 @@ function noiseBurst(duration=.12,volume=.16,filterFreq=1800){
  src.connect(filter);filter.connect(gain);gain.connect(masterGain);src.start(t);src.stop(t+duration);
 }
 const assetSoundPools={
- step:[stepConcrete0,stepConcrete1,stepConcrete2,stepConcrete3,stepConcrete4],
- impact:[impactGeneric0],metal:[impactMetal0],wood:[impactWood0],glass:[impactGlass0]
+ step:stepConcretePool,concrete:stepConcretePool,wood:stepWoodPool,carpet:stepCarpetPool,grass:stepGrassPool,
+ impact:impactGenericPool,metal:impactMetalPool,woodImpact:impactWoodPool,glass:impactGlassPool,soft:impactSoftPool
 };
 function playAssetSound(name,volume=.5){
  const pool=assetSoundPools[name];if(!pool||!pool.length)return;
@@ -626,7 +631,13 @@ function spawnBots(){
   bots[i].position.copy(spawn);
  }
 }
-function start(){initAudio();if(!mapReady){$('hint').textContent='Loading Dust2 map… please wait.';return}active=true;$('overlay').style.display='none';$('mobile').classList.add('on');spawnBots();if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();last=performance.now()}
+function start(){
+ initAudio();if(!mapReady){$('hint').textContent='Loading Dust2 map… please wait.';return}
+ if(plantedBomb?.mesh)scene.remove(plantedBomb.mesh);
+ plantedBomb=null;bombPlantProgress=0;bombDefuseProgress=0;bombTime=35;bombDefuser=null;
+ active=true;$('overlay').style.display='none';$('mobile').classList.add('on');spawnBots();updateObjectiveHud();
+ if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();last=performance.now()
+}
 $('start').disabled=true;$('start').textContent='LOADING MAP…';$('start').onclick=start;
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==renderer.domElement&&active&&matchMedia('(pointer:fine)').matches){/* click to resume aim */}});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.45,Math.min(1.45,pitch));camera.rotation.set(pitch,yaw,0,'YXZ')}});
@@ -695,6 +706,92 @@ function updateProjectiles(dt){
   if(t>=1){scene.remove(p.mesh);activeProjectiles.splice(i,1)}
  }
 }
+
+// --- Bomb defusal objective: sample two walkable zones from the imported Dust2 GLB. ---
+function findObjectiveSite(targetX,targetZ){
+ let best=null,bestScore=Infinity;
+ for(let ring=0;ring<=15;ring+=.75){
+  for(let dx=-ring;dx<=ring;dx+=.75){
+   for(const dz of [-ring,ring]){
+    const x=targetX+dx,z=targetZ+dz,y=floorHeightAt(x,z,Infinity,null);
+    if(y===null||!mapWallClear(x,z,1.65,y))continue;
+    const score=dx*dx+dz*dz;
+    if(score<bestScore){bestScore=score;best=new THREE.Vector3(x,y+.035,z)}
+   }
+  }
+  for(let dz=-ring+.75;dz<ring;dz+=.75){
+   for(const dx of [-ring,ring]){
+    const x=targetX+dx,z=targetZ+dz,y=floorHeightAt(x,z,Infinity,null);
+    if(y===null||!mapWallClear(x,z,1.65,y))continue;
+    const score=dx*dx+dz*dz;
+    if(score<bestScore){bestScore=score;best=new THREE.Vector3(x,y+.035,z)}
+   }
+  }
+  if(best&&ring>Math.sqrt(bestScore)+1)break;
+ }
+ return best;
+}
+function createObjectiveSites(){
+ objectiveSites.forEach(site=>scene.remove(site.marker));objectiveSites.length=0;
+ if(!mapBounds)return;
+ const center=mapBounds.getCenter(new THREE.Vector3()),span=mapBounds.getSize(new THREE.Vector3());
+ const candidates=[{name:'A',x:mapBounds.min.x+span.x*.24,z:center.z-span.z*.12,color:0xe5a64d},
+                  {name:'B',x:mapBounds.max.x-span.x*.24,z:center.z+span.z*.12,color:0x58b8e8}];
+ candidates.forEach(c=>{
+  const position=findObjectiveSite(c.x,c.z);
+  if(!position)return;
+  const marker=new THREE.Group();
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(2.15,.075,6,40),new THREE.MeshBasicMaterial({color:c.color,transparent:true,opacity:.78}));
+  ring.rotation.x=Math.PI/2;ring.position.y=.08;marker.add(ring);
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(1.9,32),new THREE.MeshBasicMaterial({color:c.color,transparent:true,opacity:.09,depthWrite:false,side:THREE.DoubleSide}));
+  disc.rotation.x=-Math.PI/2;disc.position.y=.025;marker.add(disc);
+  marker.position.copy(position);scene.add(marker);
+  objectiveSites.push({name:c.name,position,marker,color:c.color});
+ });
+ console.info('Bomb sites sampled from Dust2 walkable surfaces',objectiveSites.map(s=>s.name));
+ updateObjectiveHud();
+}
+function updateObjectiveHud(){
+ const el=$('objective');if(!el)return;
+ if(plantedBomb){el.textContent='BOMB PLANTED · '+Math.ceil(bombTime)+'s';el.style.color='#ff766b';return}
+ const near=objectiveSites.find(site=>Math.hypot(camera.position.x-site.position.x,camera.position.z-site.position.z)<3.2);
+ if(near){el.textContent=keys.KeyE?'PLANTING '+Math.floor(bombPlantProgress/2.6*100)+'%':'HOLD E TO PLANT AT '+near.name;el.style.color='#f4c46a'}
+ else{el.textContent='OBJECTIVE: FIND SITE A OR B';el.style.color='#d5dce2'}
+}
+function plantBomb(site){
+ const mesh=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.BoxGeometry(.34,.2,.25),new THREE.MeshStandardMaterial({color:0x292d30,metalness:.55,roughness:.48}));
+ const panel=new THREE.Mesh(new THREE.BoxGeometry(.2,.025,.13),new THREE.MeshStandardMaterial({color:0x5c6b57,emissive:0x15220d}));
+ panel.position.y=.115;mesh.add(body,panel);
+ const led=new THREE.Mesh(new THREE.SphereGeometry(.035,8,6),new THREE.MeshBasicMaterial({color:0xff2920}));
+ led.position.set(.1,.14,.04);mesh.add(led);
+ const light=new THREE.PointLight(0xff2c1c,1.2,4);light.position.y=.4;mesh.add(light);
+ mesh.position.copy(site.position);mesh.position.y+=.18;scene.add(mesh);
+ plantedBomb={site:site.name,position:site.position.clone(),mesh,light,blink:0};
+ bombTime=35;bombDefuseProgress=0;bombDefuser=null;bombPlantProgress=0;
+ $('message').textContent='BOMB PLANTED';setTimeout(()=>$('message').textContent='',900);
+ playSound('round');updateObjectiveHud();
+}
+function updateBombObjective(dt){
+ if(!active)return;
+ if(!plantedBomb){
+  const site=objectiveSites.find(s=>Math.hypot(camera.position.x-s.position.x,camera.position.z-s.position.z)<3.2);
+  if(site&&keys.KeyE){bombPlantProgress=Math.min(2.6,bombPlantProgress+dt);if(bombPlantProgress>=2.6)plantBomb(site)}
+  else bombPlantProgress=Math.max(0,bombPlantProgress-dt*1.8);
+  updateObjectiveHud();return;
+ }
+ bombTime-=dt;plantedBomb.blink+=dt;
+ plantedBomb.light.intensity=1+Math.abs(Math.sin(plantedBomb.blink*7))*3;
+ if(bombTime<=0){endRound(true);return}
+ const defuser=bots.find(b=>Math.hypot(b.position.x-plantedBomb.position.x,b.position.z-plantedBomb.position.z)<2.25);
+ if(defuser){
+  if(bombDefuser!==defuser){bombDefuser=defuser;bombDefuseProgress=0}
+  bombDefuseProgress+=dt;
+  if(bombDefuseProgress>=5){$('message').textContent='BOMB DEFUSED';endRound(false);return}
+ }else{bombDefuser=null;bombDefuseProgress=Math.max(0,bombDefuseProgress-dt*.5)}
+ updateObjectiveHud();
+}
+
 function addKillFeed(textValue){
  const item=document.createElement('span');item.textContent=textValue;$('killfeed').prepend(item);
  while($('killfeed').children.length>4)$('killfeed').lastChild.remove();
@@ -708,7 +805,7 @@ function shoot(){
  const fireRates=[115,75,210,420,145,650,850];
  const now=performance.now();if(now-lastShot<fireRates[selectedWeapon])return;lastShot=now;
  if(ammo<=0){playSound('empty');$('message').textContent='PRESS R TO RELOAD';return}
- ammo--;updateHud();
+ ammo--;updateHud();playSound('rifle');
  weaponKick=Math.min(.2,weaponKick+.075);cameraRecoil=Math.min(.12,cameraRecoil+.022);
  shotBloom=Math.min(.018,shotBloom+.0022);
  triggerMuzzleFlash();ejectShell();
@@ -801,11 +898,11 @@ function updateWeaponEffects(dt){
    if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();s.mesh.material.dispose();shellCasings.splice(i,1)}
  }
 }
-function update(dt){updateDustAtmosphere(dt);updateWeaponEffects(dt);updateProjectiles(dt);const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,dz);updatePlayerAvatar(dt,Math.hypot(dx,dz)>.012);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=keys.ShiftLeft?.29:.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
+function update(dt){updateDustAtmosphere(dt);updateWeaponEffects(dt);updateProjectiles(dt);updateBombObjective(dt);const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;if(!plantedBomb)time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,dz);updatePlayerAvatar(dt,Math.hypot(dx,dz)>.012);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=keys.ShiftLeft?.29:.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
 
 if(touchFire)shoot();
-for(const b of bots){let dx=camera.position.x-b.position.x,dz=camera.position.z-b.position.z,dist=Math.hypot(dx,dz);const moving=dist>7;let attacking=false;if(moving){const step=Math.min(1.1*dt,Math.max(0,dist-6.2));moveArenaEntity(b,dx/(dist||1)*step,dz/(dist||1)*step,.42)}else{b.userData.shoot-=dt;if(b.userData.shoot<=0){b.userData.shoot=1.3+Math.random()*1.2;attacking=true;if(Math.random()<.48)hurt(7+Math.random()*7)}}setEnemyAnimation(b,moving?'move':'attack',dt);const targetYaw=Math.atan2(dx,dz);const target=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),targetYaw);b.quaternion.slerp(target,1-Math.exp(-dt*9));}
-updateHud()}
+for(const b of bots){const targetPos=plantedBomb?plantedBomb.position:camera.position;let dx=targetPos.x-b.position.x,dz=targetPos.z-b.position.z,dist=Math.hypot(dx,dz);const moving=dist>(plantedBomb?1.8:7);let attacking=false;if(moving){const step=Math.min(1.1*dt,Math.max(0,dist-6.2));moveArenaEntity(b,dx/(dist||1)*step,dz/(dist||1)*step,.42)}else{b.userData.shoot-=dt;if(b.userData.shoot<=0){b.userData.shoot=1.3+Math.random()*1.2;attacking=true;if(Math.random()<.48)hurt(7+Math.random()*7)}}setEnemyAnimation(b,moving?'move':'attack',dt);const targetYaw=Math.atan2(dx,dz);const target=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),targetYaw);b.quaternion.slerp(target,1-Math.exp(-dt*9));}
+updateHud();updateObjectiveHud()}
 let lastRender=0;const renderInterval=isMobile?1000/45:0;
 function loop(now){let dt=Math.min((now-last)/1000,.04);last=now;update(dt);if(!renderInterval||now-lastRender>=renderInterval){renderer.render(scene,camera);lastRender=now}requestAnimationFrame(loop)}requestAnimationFrame(loop);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?.85:1.25))});
