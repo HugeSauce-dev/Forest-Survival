@@ -251,6 +251,15 @@ weaponDefinitions.forEach((def,index)=>{
   console.info(def.name+' model loaded');
  },undefined,err=>console.error('Could not load '+def.name+' model',err));
 });
+gun.clear();
+const muzzleFlash=new THREE.Group();
+const flashMat=new THREE.MeshBasicMaterial({color:0xffb12b,transparent:true,opacity:.95,side:THREE.DoubleSide,depthWrite:false});
+const flashCore=new THREE.Mesh(new THREE.PlaneGeometry(.24,.24),flashMat);
+const flashGlow=new THREE.Mesh(new THREE.PlaneGeometry(.42,.12),new THREE.MeshBasicMaterial({color:0xffe6a0,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false}));
+flashGlow.rotation.z=.7;muzzleFlash.add(flashCore,flashGlow);
+muzzleFlash.position.set(.36,-.31,-1.55);muzzleFlash.visible=false;gun.add(muzzleFlash);
+const muzzleLight=new THREE.PointLight(0xff9b32,0,3,2);muzzleLight.position.copy(muzzleFlash.position);gun.add(muzzleLight);
+gun.userData.muzzleFlash=muzzleFlash;gun.userData.muzzleLight=muzzleLight;
 let yaw=0,pitch=0,health=100,armor=100,ammo=30,reserve=90,scoreB=0,scoreR=0,round=1,time=120,active=false,reloading=false,lastShot=0,playerVel=new THREE.Vector3(),keys={},bots=[],last=performance.now(),moveTouch={x:0,y:0},touchFire=false;
 let weaponKick=0,cameraRecoil=0,reloadAnim=0,muzzleTimer=0;
 const shellCasings=[];
@@ -417,7 +426,7 @@ function start(){initAudio();if(!mapReady){$('hint').textContent='Loading Dust2 
 $('start').disabled=true;$('start').textContent='LOADING MAP…';$('start').onclick=start;
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==renderer.domElement&&active&&matchMedia('(pointer:fine)').matches){/* click to resume aim */}});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.45,Math.min(1.45,pitch));camera.rotation.set(pitch,yaw,0,'YXZ')}});
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(/^Digit[1-7]$/.test(e.code)){selectWeapon(Number(e.code.slice(5))-1;}if(e.code==='KeyR')reload()});document.addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(/^Digit[1-7]$/.test(e.code)){selectWeapon(Number(e.code.slice(5))-1);}if(e.code==='KeyR')reload()});document.addEventListener('keyup',e=>keys[e.code]=false);
 renderer.domElement.addEventListener('click',()=>{if(active&&matchMedia('(pointer:fine)').matches&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.()});
 function ejectShell(){
  const casing=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.075,8),new THREE.MeshStandardMaterial({color:0xc69a42,metalness:.72,roughness:.32}));
