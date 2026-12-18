@@ -502,6 +502,52 @@ mapLoader.load(dust2MapUrl,gltf=>{
  scene.fog.near=Math.max(48,mapSpan.length()*.55);
  scene.fog.far=Math.max(135,mapSpan.length()*1.55);
  playerSpawn=findWalkableSpawn(model,mapBounds);
+ // Last-resort playable fallback: if the detailed team-zone scan cannot
+ // identify a pad in an unusual GLB export, sample the real map geometry
+ // around its centre and use the first horizontal, head-clear floor hit.
+ // This prevents a successfully loaded 3D map from being trapped forever
+ // behind the deploy screen solely because spawn-zone heuristics failed.
+ if(!playerSpawn){
+  const emergencyRay=new THREE.Raycaster();
+  const emergencyNormal=new THREE.Matrix3();
+  const emergencyCenter=mapBounds.getCenter(new THREE.Vector3());
+  const emergencySpan=mapBounds.getSize(new THREE.Vector3());
+  const emergencyTop=mapBounds.max.y+Math.max(12,emergencySpan.y*.15);
+  const axis=mapLayout?.axis||mapLongAxis(mapBounds);
+  const candidates=[];
+  for(const along of [.42,.5,.58]){
+   for(const across of [.35,.5,.65]){
+    const p=new THREE.Vector3();
+    p[axis]=THREE.MathUtils.lerp(mapBounds.min[axis]+1,mapBounds.max[axis]-1,along);
+    const other=axis==='x'?'z':'x';
+    p[other]=THREE.MathUtils.lerp(mapBounds.min[other]+1,mapBounds.max[other]-1,across);
+    candidates.push(p);
+   }
+  }
+  candidates.sort((a,b)=>a.distanceToSquared(emergencyCenter)-b.distanceToSquared(emergencyCenter));
+  let emergencyFloor=null;
+  for(const p of candidates){
+   emergencyRay.set(new THREE.Vector3(p.x,emergencyTop,p.z),new THREE.Vector3(0,-1,0));
+   const hits=emergencyRay.intersectObject(mapRoot,true);
+   for(const hit of hits){
+    if(!hit.face)continue;
+    const normal=hit.face.normal.clone().applyMatrix3(emergencyNormal.getNormalMatrix(hit.object.matrixWorld)).normalize();
+    if(Math.abs(normal.y)<.55||hit.point.y<mapBounds.min.y-.05)continue;
+    emergencyFloor=new THREE.Vector3(p.x,hit.point.y+.14,p.z);
+    break;
+   }
+   if(emergencyFloor)break;
+  }
+  if(emergencyFloor){
+   playerSpawn=emergencyFloor.clone();
+   const opposite=emergencyFloor.clone();
+   opposite[axis]=THREE.MathUtils.lerp(mapBounds.min[axis]+1,mapBounds.max[axis]-1,.82);
+   mapLayout=mapLayout||{axis,minLong:mapBounds.min[axis],maxLong:mapBounds.max[axis],minCross:mapBounds.min[axis==='x'?'z':'x'],maxCross:mapBounds.max[axis==='x'?'z':'x']};
+   mapLayout.teamSpawnPoints={attackers:[emergencyFloor.clone()],defenders:[opposite]};
+   mapLayout.spawnZones={attackers:{name:'T SPAWN',longMin:0,longMax:.55,crossMin:0,crossMax:1},defenders:{name:'CT SPAWN',longMin:.55,longMax:1,crossMin:0,crossMax:1}};
+   console.warn('Dust2 emergency geometry spawn enabled; detailed scan found no team pads');
+  }
+ }
  if(playerSpawn){
   createSpawnZoneMarkers();
   // Preserve the elevated map preview until DEPLOY; start() switches to
