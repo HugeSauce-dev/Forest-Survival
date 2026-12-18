@@ -360,7 +360,9 @@ async function loadPlayableCharacter() {
       }
     });
     if (hasHeadGeometry && !headBounds.isEmpty()) {
+      // Center the camera on the detected head volume, with a slight eye-line bias.
       cameraHeadLocal.copy(characterRoot.worldToLocal(headBounds.getCenter(new THREE.Vector3())));
+      cameraHeadLocal.y += 0.035;
     } else {
       // Retain a safe eye-level fallback only if the GLB has no named head.
       cameraHeadLocal.set(0, 1.58, 0);
@@ -377,9 +379,16 @@ async function loadPlayableCharacter() {
       const namedHeadPart = /(head|helmet|face|hair|eyes|skull)/i.test(partName);
       const meshBounds = new THREE.Box3().setFromObject(obj);
       const meshCenterLocal = characterRoot.worldToLocal(meshBounds.getCenter(new THREE.Vector3()));
-      const nearHead = meshCenterLocal.distanceTo(headCenterLocal) < 0.43
-        && meshCenterLocal.y > headCenterLocal.y - 0.38;
-      if (namedHeadPart || nearHead) obj.visible = false;
+      // Generic mesh names and offset pivots are common in imported soldier GLBs.
+      // Use a wider head-volume test so helmet/face fragments cannot remain visible.
+      const headDelta = meshCenterLocal.clone().sub(headCenterLocal);
+      const nearHead = headDelta.length() < 0.82
+        && headDelta.y > -0.52
+        && headDelta.y < 0.48;
+      if (namedHeadPart || nearHead) {
+        obj.visible = false;
+        obj.frustumCulled = false;
+      }
     });
     characterModel.visible = true;
     characterRoot.visible = true;
