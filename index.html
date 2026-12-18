@@ -459,6 +459,8 @@ mapLoader.load(dust2MapUrl,gltf=>{
   yaw=mapLayout?.axis==='x'?-Math.PI/2:Math.PI;
   camera.rotation.set(pitch,yaw,0,'YXZ');
   mapReady=true;
+  // Start loading both team rigs and the bundled locomotion/combat animation packs.
+  loadCharacterAssets();
   setupPlayerAvatar();
   createObjectiveSites();
   // Keep the imported Dust2 GLB unobstructed; skip procedural surface meshes.
