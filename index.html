@@ -34,17 +34,7 @@ scene.add(new THREE.HemisphereLight(0xdcecff,0x4a5146,2));const sun=new THREE.Di
 const materialCache=new Map(),boxGeometryCache=new Map(),cylinderGeometryCache=new Map();
 const mat=(c,r=.85,m=0)=>{const key=[c,r,m].join(':');if(!materialCache.has(key))materialCache.set(key,new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m}));return materialCache.get(key)};
 const boxGeometry=(x,y,z)=>{const key=[x,y,z].join(':');if(!boxGeometryCache.has(key))boxGeometryCache.set(key,new THREE.BoxGeometry(x,y,z));return boxGeometryCache.get(key)};
-function makeSurfaceTexture(base,variation,streaks=0){
- const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
- const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,256,256);
- for(let i=0;i<12500;i++){const v=Math.random()*variation*2-variation;ctx.fillStyle=v>0?'rgba(255,238,205,'+(Math.abs(v)/100)+')':'rgba(55,39,24,'+(Math.abs(v)/100)+')';const x=Math.random()*256,y=Math.random()*256;ctx.fillRect(x,y,1+Math.random()*2,1+Math.random()*2)}
- for(let i=0;i<streaks;i++){ctx.strokeStyle='rgba(78,57,35,'+(Math.random()*.12)+')';ctx.lineWidth=.5+Math.random()*1.8;ctx.beginPath();const x=Math.random()*256,y=Math.random()*256;ctx.moveTo(x,y);ctx.lineTo(x+(Math.random()-.5)*24,y+8+Math.random()*35);ctx.stroke()}
- const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,2);t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t;
-}
-const sandstoneMap=makeSurfaceTexture('#b9a17b',18,65),sandMap=makeSurfaceTexture('#bca77f',13,110),woodMap=makeSurfaceTexture('#8d7049',23,90);
-const stoneMaterials=new Map();
-const stoneMaterial=(c)=>{if(!stoneMaterials.has(c))stoneMaterials.set(c,new THREE.MeshStandardMaterial({color:c,map:sandstoneMap,bumpMap:sandstoneMap,bumpScale:.045,roughness:.96}));return stoneMaterials.get(c)};
-const groundMaterial=new THREE.MeshStandardMaterial({color:0xffffff,mapconst colliders=[];
+const colliders=[];
 const mapRoot=new THREE.Group();
 scene.add(mapRoot);
 const mapLoader=new GLTFLoader();
@@ -81,7 +71,6 @@ mapLoader.load(dust2MapUrl,gltf=>{
  });
  console.info('Dust2 GLB loaded',size.toArray(),'collision meshes',colliders.length);
 },undefined,err=>{console.error('Could not load Dust2 map GLB',err);$('message').textContent='MAP LOAD ERROR';});
-X=-maxX*.78;c.maxX=-minX*.78;c.minZ*=.78;c.maxZ*=.78;}
 // simple weapon held in view
 const gun=new THREE.Group();const metal=mat(0x242b30,.35,.7),dark=mat(0x111518,.55,.2);let receiver=new THREE.Mesh(new THREE.BoxGeometry(.18,.16,.55),metal);receiver.position.set(.36,-.28,-.65);gun.add(receiver);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.65,10),dark);barrel.rotation.x=-Math.PI/2;barrel.position.set(.36,-.24,-1.1);gun.add(barrel);let grip=new THREE.Mesh(new THREE.BoxGeometry(.12,.28,.16),dark);grip.position.set(.36,-.47,-.48);grip.rotation.x=-.2;gun.add(grip);camera.add(gun);scene.add(camera);
 // Load the CS2 AK-47 from the repository and replace the primitive placeholder.
