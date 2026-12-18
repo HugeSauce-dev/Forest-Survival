@@ -725,11 +725,14 @@ function setupPlayerAvatar(){
   const center=bounds.getCenter(new THREE.Vector3());
   model.position.set(-center.x,-bounds.min.y,-center.z);
  }
- // Hide the head from the first-person camera, but keep the body visible when looking down.
+ // First-person-only body rig: keep the complete body rendered below the eye line,
+ // but hide head geometry so the camera can never enter the face/helmet mesh.
+ model.frustumCulled=false;
  model.traverse(o=>{
+  o.frustumCulled=false;
   if(o.isMesh){
    o.castShadow=!isMobile;o.receiveShadow=!isMobile;
-   if(/head|hair|helmet|face/i.test(o.name))o.visible=false;
+   if(/head|hair|helmet|face|eyebrow|eyelash/i.test(o.name))o.visible=false;
   }
  });
  playerAvatar=new THREE.Group();
@@ -743,18 +746,22 @@ function setupPlayerAvatar(){
   const idleClip=findPlayerClip(/idle|stand|breath/i);
   const walkClip=findPlayerClip(/walk|walking|jog|run|running|move|locomotion/i);
   const aimClip=findPlayerClip(/aim|rifle|shoot|combat|fire/i);
+  const jumpClip=findPlayerClip(/jump|fall|land/i);
   const actions={};
   if(idleClip)actions.idle=mixer.clipAction(idleClip);
-  if(walkClip){
-   const tracks=walkClip.tracks.filter(t=>{
+  const makeBodyAction=(clip,label)=>{
+   if(!clip)return null;
+   const tracks=clip.tracks.filter(t=>{
     const path=t.name.toLowerCase(),bone=path.split('.')[0];
-    const rootDrift=/(hips|root|armature)/i.test(bone)&&/\.position$/i.test(path);
-    return !rootDrift;
+    // Strip only root translation; preserve pelvis, spine, arm, hand and leg motion.
+    return !(/(hips|root|armature)/i.test(bone)&&/\.position$/i.test(path));
    });
-   if(tracks.length)actions.move=mixer.clipAction(new THREE.AnimationClip(walkClip.name+'_player_full_body',walkClip.duration,tracks));
-  }
+   return tracks.length?mixer.clipAction(new THREE.AnimationClip(clip.name+'_player_'+label,clip.duration,tracks)):null;
+  };
+  actions.move=makeBodyAction(walkClip,'full_body_walk');
   if(aimClip)actions.aim=mixer.clipAction(aimClip);
-  const initial=actions.idle||actions.aim||actions.move;
+  actions.jump=makeBodyAction(jumpClip,'full_body_jump');
+  const initial=actions.idle||actions.aim||actions.move||actions.jump;
  if(initial)initial.reset().setEffectiveWeight(1).play();
  playerAvatar.userData.mixer=mixer;
  playerAvatar.userData.actions=actions;
@@ -765,7 +772,9 @@ function setupPlayerAvatar(){
  // complete animated body remains visible below the camera.
  scene.add(playerAvatar);
  playerAvatar.visible=true;
- console.info('Full-body animated first-person player rig ready',Object.keys(actions));
+ playerAvatar.frustumCulled=false;
+ if(weaponTemplates[0])attachPlayerAK(model);
+ console.info('First-person Terrorist body rig ready; full-body actions:',Object.keys(actions));
 }
 function attachPlayerAK(model){
  if(!model||!weaponTemplates[0])return;
@@ -790,15 +799,18 @@ function attachPlayerAK(model){
  hand.add(holder);
  playerAvatar.userData.playerWeapon=holder;
 }
-function updatePlayerAvatar(dt=0,moving=false){
+function updatePlayerAvatar(dt=0,moving=false,jumping=false){
  if(!playerAvatar)return;
- playerAvatar.position.set(camera.position.x,camera.position.y-playerEyeHeight,camera.position.z);
+ // The full-body rig is anchored to the collision-controlled player capsule.
+ // Its head stays hidden; looking around never switches to a third-person camera.
+ playerAvatar.position.set(camera.position.x,camera.position.y-playerEyeHeight-jumpHeight,camera.position.z);
  playerAvatar.rotation.y=yaw+Math.PI;
  const data=playerAvatar.userData,actions=data.actions||{};
- const desired=moving?(actions.move||actions.aim||actions.idle):(actions.idle||actions.aim||actions.move);
+ const desired=jumping?(actions.jump||actions.move||actions.idle):
+  (moving?(actions.move||actions.aim||actions.idle):(actions.idle||actions.aim||actions.move));
  if(desired&&desired!==data.activeAction){
-  desired.reset().setEffectiveWeight(1).fadeIn(.18).play();
-  if(data.activeAction)data.activeAction.fadeOut(.18);
+  desired.reset().setEffectiveWeight(1).fadeIn(.16).play();
+  if(data.activeAction)data.activeAction.fadeOut(.16);
   data.activeAction=desired;
  }
  if(data.mixer)data.mixer.update(dt);
@@ -1300,7 +1312,7 @@ function drawTacticalMap(dt){
  ctx.fillStyle='#dce4eb';ctx.font='bold 13px Arial';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText('DUST2',pad,5);
  ctx.fillStyle='#f15d56';ctx.beginPath();ctx.arc(w-23,12,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#dce4eb';ctx.textAlign='right';ctx.fillText('COUNTER-TERRORIST',w-34,5);
 }
-function update(dt){drawTacticalMap(dt);updateDustAtmosphere(dt);updateWeaponEffects(dt);if(shopOpen){updateHud();return}updateProjectiles(dt);updateBombObjective(dt);const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;if(!plantedBomb)time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=6*dt;if(keys.ControlLeft)speed*=.55;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;if(jumpHeight>0||jumpVelocity>0){jumpVelocity-=19*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);if(jumpHeight===0)jumpVelocity=0}movePlayer(dx,dz);if(jumpHeight>0&&mapOctreeReady){mapCollisionCapsule.start.set(camera.position.x,camera.position.y-playerEyeHeight+.5,camera.position.z);mapCollisionCapsule.end.set(camera.position.x,camera.position.y-playerEyeHeight+1.72,camera.position.z);if(jumpVelocity>0&&mapOctree.capsuleIntersect(mapCollisionCapsule)){jumpVelocity=0;jumpHeight=Math.max(0,jumpHeight-.08);camera.position.y-=.08}}updatePlayerAvatar(dt,Math.hypot(dx,dz)>.012);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
+function update(dt){drawTacticalMap(dt);updateDustAtmosphere(dt);updateWeaponEffects(dt);if(shopOpen){updateHud();return}updateProjectiles(dt);updateBombObjective(dt);const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;if(!plantedBomb)time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=6*dt;if(keys.ControlLeft)speed*=.55;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;if(jumpHeight>0||jumpVelocity>0){jumpVelocity-=19*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);if(jumpHeight===0)jumpVelocity=0}movePlayer(dx,dz);if(jumpHeight>0&&mapOctreeReady){mapCollisionCapsule.start.set(camera.position.x,camera.position.y-playerEyeHeight+.5,camera.position.z);mapCollisionCapsule.end.set(camera.position.x,camera.position.y-playerEyeHeight+1.72,camera.position.z);if(jumpVelocity>0&&mapOctree.capsuleIntersect(mapCollisionCapsule)){jumpVelocity=0;jumpHeight=Math.max(0,jumpHeight-.08);camera.position.y-=.08}}updatePlayerAvatar(dt,Math.hypot(dx,dz)>.012,jumpHeight>.04||jumpVelocity>.1);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
 
 if(touchFire||mouseFire)shoot();
 for(const b of bots){
