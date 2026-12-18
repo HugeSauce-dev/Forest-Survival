@@ -43,6 +43,7 @@ import impactWood0 from './impactWood_medium_000.ogg?url';
 import impactGlass0 from './impactGlass_medium_000.ogg?url';
 import { clone as cloneSkinned } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null, desertSoldierTemplate=null;
+let playerAvatar=null;
 const animationPackUrls=[locomotionUrl,idlePackUrl,jumpPackUrl,actionPackUrl,combatPackUrl];
 const soldierLoader=new GLTFLoader();
 soldierLoader.load(soldierModelUrl, gltf=>{
@@ -64,7 +65,8 @@ soldierLoader.load(soldierModelUrl, gltf=>{
  soldierLoader.load(desertSoldierUrl,gltf=>{
   desertSoldierTemplate=gltf.scene;
   bots.forEach(applySoldierModel);
-  console.info('Desert soldier variant loaded');
+  setupPlayerAvatar();
+  console.info('Desert soldier GLB loaded for player and desert team');
  },undefined,err=>console.warn('Desert soldier variant unavailable',err));
 const scene=new THREE.Scene();scene.background=null;scene.fog=new THREE.Fog(0xb8b2a2,58,152);
 // Physically based desert atmosphere, with a procedural high-altitude cloud layer.
@@ -208,6 +210,7 @@ mapLoader.load(dust2MapUrl,gltf=>{
  scene.fog.far=Math.max(135,mapSpan.length()*1.55);
  playerSpawn=findWalkableSpawn(model,mapBounds);
  if(playerSpawn){
+  setupPlayerAvatar();
   camera.position.copy(playerSpawn);
   camera.position.y+=1.7;
   mapReady=true;
@@ -415,6 +418,38 @@ function playSound(name){
  else if(name==='step'){playAssetSound('step',.38);}
  else if(name==='empty'){tone(420,300,.06,'square',.06)}
  else if(name==='round'){tone(440,660,.24,'sine',.12);tone(660,880,.3,'sine',.1,.2)}
+}
+function setupPlayerAvatar(){
+ if(!desertSoldierTemplate||!mapReady||!playerSpawn)return;
+ if(playerAvatar){scene.remove(playerAvatar);playerAvatar=null}
+ const model=cloneSkinned(desertSoldierTemplate);
+ model.updateMatrixWorld(true);
+ let bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
+ if(size.y>0){
+  model.scale.setScalar(1.8/size.y);
+  model.updateMatrixWorld(true);
+  bounds=new THREE.Box3().setFromObject(model);
+  const center=bounds.getCenter(new THREE.Vector3());
+  model.position.set(-center.x,-bounds.min.y,-center.z);
+ }
+ // Hide the head from the first-person camera, but keep the body visible when looking down.
+ model.traverse(o=>{
+  if(o.isMesh){
+   o.castShadow=!isMobile;o.receiveShadow=!isMobile;
+   if(/head|hair|helmet|face/i.test(o.name))o.visible=false;
+  }
+ });
+ playerAvatar=new THREE.Group();
+ playerAvatar.add(model);
+ playerAvatar.position.set(camera.position.x,camera.position.y-1.7,camera.position.z);
+ playerAvatar.rotation.y=Math.PI;
+ scene.add(playerAvatar);
+ console.info('First-person desert player avatar ready');
+}
+function updatePlayerAvatar(){
+ if(!playerAvatar)return;
+ playerAvatar.position.set(camera.position.x,camera.position.y-1.7,camera.position.z);
+ playerAvatar.rotation.y=yaw+Math.PI;
 }
 function applySoldierModel(g){
  if(!soldierTemplate||!g)return;
@@ -710,7 +745,7 @@ function updateWeaponEffects(dt){
    if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();s.mesh.material.dispose();shellCasings.splice(i,1)}
  }
 }
-function update(dt){updateDustAtmosphere(dt);updateWeaponEffects(dt);updateProjectiles(dt);const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,dz);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=keys.ShiftLeft?.29:.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
+function update(dt){updateDustAtmosphere(dt);updateWeaponEffects(dt);updateProjectiles(dt);updatePlayerAvatar();const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,dz);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=keys.ShiftLeft?.29:.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
 
 if(touchFire)shoot();
 for(const b of bots){let dx=camera.position.x-b.position.x,dz=camera.position.z-b.position.z,dist=Math.hypot(dx,dz);const moving=dist>7;let attacking=false;if(moving){const step=Math.min(1.1*dt,Math.max(0,dist-6.2));moveArenaEntity(b,dx/(dist||1)*step,dz/(dist||1)*step,.42)}else{b.userData.shoot-=dt;if(b.userData.shoot<=0){b.userData.shoot=1.3+Math.random()*1.2;attacking=true;if(Math.random()<.48)hurt(7+Math.random()*7)}}setEnemyAnimation(b,moving?'move':'attack',dt);const targetYaw=Math.atan2(dx,dz);const target=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),targetYaw);b.quaternion.slerp(target,1-Math.exp(-dt*9));}
