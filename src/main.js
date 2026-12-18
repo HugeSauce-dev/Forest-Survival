@@ -435,35 +435,10 @@ async function loadPlayableCharacter() {
       cameraHeadLocal.set(0, 1.58, 0);
       console.warn('No named head mesh found; using fallback camera position.');
     }
-    // Hide the head in first person. Some imported soldier meshes have
-    // generic names, so use both semantic names and geometry proximity to the
-    // detected head center; this also catches unnamed helmet/head submeshes.
-    characterRoot.updateMatrixWorld(true);
-    const headCenterLocal = cameraHeadLocal.clone();
-    characterModel.traverse((obj) => {
-      if (!obj.isMesh && !obj.isSkinnedMesh) return;
-      const partName = [obj.name, obj.parent?.name].join(' ');
-      const namedHeadPart = /(head|helmet|face|hair|eyes|skull)/i.test(partName);
-      const meshBounds = new THREE.Box3().setFromObject(obj);
-      const meshCenterLocal = characterRoot.worldToLocal(meshBounds.getCenter(new THREE.Vector3()));
-      // Generic mesh names and offset pivots are common in imported soldier GLBs.
-      // Use a wider head-volume test so helmet/face fragments cannot remain visible.
-      const headDelta = meshCenterLocal.clone().sub(headCenterLocal);
-      const nearHead = headDelta.length() < 0.82
-        && headDelta.y > -0.52
-        && headDelta.y < 0.48;
-      if (namedHeadPart || nearHead) {
-        obj.visible = false;
-        obj.frustumCulled = false;
-      }
-    });
-    // Hide the third-person character mesh in first person; the camera and
-    // separate AK-mounted first-person hands remain visible.
-    characterModel.visible = false;
+    // Third-person presentation: keep the complete soldier visible and animated.
+    // The camera remains a scene child and follows behind the character.
+    characterModel.visible = true;
     characterRoot.visible = true;
-    // Make the first-person camera a true child of the playable character.
-    // Its world position is still wall-collision corrected each frame below.
-    characterRoot.add(camera);
     characterMixer = new THREE.AnimationMixer(characterModel);
     const packs = [
       {url: locomotionUrl, fallback: soldier.animations},
@@ -481,7 +456,7 @@ async function loadPlayableCharacter() {
     }
     const choose = (patterns) => clips.find((clip) => patterns.some((p) => p.test(clip.name)));
     const definitions = {
-      idle: choose([/^idle$/i, /idle/i, /standing/i]),
+      idle: choose([/rifle idle/i, /weapon idle/i, /^idle$/i, /idle/i, /standing/i]),
       walk: choose([/^walk$/i, /walk/i]),
       run: choose([/^run$/i, /run/i, /jog/i]),
       jump: choose([/jump/i])
@@ -913,23 +888,22 @@ function update(dt) {
   const eye = getWallSafeCameraPosition(headEye.x, headEye.y, headEye.z);
   // Convert the collision-corrected world eye position into character-local
   // space because camera is attached to the playable character root.
-  if (characterRoot && camera.parent === characterRoot) {
-    camera.position.copy(characterRoot.worldToLocal(eye.clone()));
-  } else {
-    camera.position.copy(eye);
-  }
-  viewArms.visible = active && debugArmsEnabled;
-  if (characterRoot && camera.parent === characterRoot) {
-    // The root faces yaw + PI, so a local half-turn keeps the camera's
-    // world heading exactly aligned with touch-look without parent-space drift.
-    camera.rotation.set(pitch, -Math.PI, 0, 'YXZ');
-  } else {
-    camera.lookAt(
-      eye.x + viewDirection.x,
-      eye.y + viewDirection.y,
-      eye.z + viewDirection.z
-    );
-  }
+  // Third-person chase camera: keep the complete soldier in view.
+  // The camera sits behind the character and orbits with the touch-look heading.
+  const cameraTarget = headEye.clone().add(viewDirection.clone().multiplyScalar(0.85));
+  const horizontalForward = new THREE.Vector3(viewDirection.x, 0, viewDirection.z).normalize();
+  const cameraDistance = 4.4;
+  const cameraHeight = 2.05 + Math.sin(pitch) * 1.1;
+  const desiredCamera = new THREE.Vector3(
+    headEye.x - horizontalForward.x * cameraDistance,
+    headEye.y + cameraHeight,
+    headEye.z - horizontalForward.z * cameraDistance
+  );
+  const safeCamera = getWallSafeCameraPosition(desiredCamera.x, desiredCamera.y, desiredCamera.z);
+  camera.position.copy(safeCamera);
+  camera.lookAt(cameraTarget);
+  // The AK and first-person arms are replaced by the full animated soldier view.
+  viewArms.visible = false;
   document.querySelector('#coords').textContent = Math.round(player.x) + ', ' + Math.round(player.z);
 }
 
