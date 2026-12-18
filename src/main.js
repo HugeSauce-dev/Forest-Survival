@@ -7,6 +7,8 @@ import idlesUrl from '../a2-idles.glb?url';
 import jumpsUrl from '../a4-jumps-climbing.glb?url';
 import actionsUrl from '../a6-actions.glb?url';
 import combatUrl from '../a8-weapon-combat.glb?url';
+import akModelUrl from '../rifle__ak-47_ver.2_weapon_model_cs2.glb?url';
+import soldierArmsUrl from '../american_soldier_rigged.glb?url';
 import './style.css';
 
 const root = document.querySelector('#game');
@@ -113,100 +115,122 @@ let characterMixer = null;
 let characterActions = {};
 let currentCharacterAction = null;
 
-// First-person arms stay attached to the camera so they remain visible while
-// looking and moving. The sleeves/gloves use the soldier's desert-kit palette.
+// First-person viewmodel: use the repository's rigged soldier and detailed AK GLB.
 const viewArms = new THREE.Group();
 camera.add(viewArms);
-viewArms.position.set(0, -0.48, -0.72);
+viewArms.position.set(0, -0.43, -0.68);
 viewArms.visible = false;
-const sleeveMaterial = new THREE.MeshStandardMaterial({ color: 0x77745d, roughness: 1 });
-const gloveMaterial = new THREE.MeshStandardMaterial({ color: 0x9b8062, roughness: 1 });
-function makeArm(side) {
-  const arm = new THREE.Group();
-  arm.position.set(side * 0.29, -0.02, 0.02);
-  arm.rotation.z = side * -0.16;
-  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.135, 0.58, 8), sleeveMaterial);
-  sleeve.rotation.x = -0.72;
-  sleeve.rotation.z = side * 0.23;
-  sleeve.position.set(-side * 0.055, -0.16, -0.02);
-  arm.add(sleeve);
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.11, 0.09, 8), sleeveMaterial);
-  cuff.rotation.x = -0.72;
-  cuff.rotation.z = side * 0.23;
-  cuff.position.set(-side * 0.11, -0.39, -0.01);
-  arm.add(cuff);
-  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), gloveMaterial);
-  hand.scale.set(0.82, 0.72, 1.22);
-  hand.position.set(-side * 0.13, -0.49, -0.005);
-  arm.add(hand);
-  return arm;
-}
-viewArms.add(makeArm(-1), makeArm(1));
-viewArms.add(makeArm(-1), makeArm(1));
 
-// First-person AK-style rifle, mounted to the camera so it stays in the
-// player's hands while looking and moving. Deliberately uses simple geometry
-// so the weapon does not depend on an external model or animation pack.
 const rifle = new THREE.Group();
-rifle.position.set(0.22, -0.37, -0.88);
-rifle.rotation.set(-0.035, -0.22, -0.045);
+rifle.position.set(0.18, -0.31, -0.88);
+rifle.rotation.set(-0.02, -0.16, -0.035);
 viewArms.add(rifle);
-const gunMetal = new THREE.MeshBasicMaterial({ color: 0x24282a, depthTest: false });
-const darkMetal = new THREE.MeshBasicMaterial({ color: 0x111516, depthTest: false });
-const wood = new THREE.MeshBasicMaterial({ color: 0x68452a, depthTest: false });
-const woodLight = new THREE.MeshBasicMaterial({ color: 0x8a6039, depthTest: false });
-function rifleBox(w, h, d, x, y, z, material, rz = 0) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-  mesh.position.set(x, y, z);
-  mesh.rotation.z = rz;
-  mesh.renderOrder = 20;
-  rifle.add(mesh);
-  return mesh;
-}
-function rifleCylinder(radiusTop, radiusBottom, length, x, y, z, material, axis = 'z') {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusTop, radiusBottom, length, 10), material);
-  mesh.position.set(x, y, z);
-  if (axis === 'z') mesh.rotation.x = Math.PI / 2;
-  mesh.renderOrder = 20;
-  rifle.add(mesh);
-  return mesh;
-}
-// Receiver, dust cover and upper gas tube.
-rifleBox(0.22, 0.19, 0.48, 0, 0, 0.02, gunMetal);
-rifleBox(0.205, 0.055, 0.43, 0, 0.115, 0.015, darkMetal);
-rifleBox(0.16, 0.09, 0.34, 0, 0.19, -0.02, gunMetal);
-// Long barrel and muzzle brake point out from the player's view.
-rifleCylinder(0.035, 0.035, 0.62, 0, 0.035, -0.49, gunMetal);
-rifleCylinder(0.052, 0.052, 0.12, 0, 0.035, -0.84, darkMetal);
-rifleBox(0.09, 0.12, 0.08, 0, 0.105, -0.42, darkMetal);
-// Wooden handguard and lower foregrip.
-rifleBox(0.205, 0.105, 0.38, 0, -0.005, -0.29, wood);
-rifleBox(0.18, 0.055, 0.34, 0, -0.085, -0.29, woodLight);
-// AK-style curved magazine, built as a side-profile extrusion.
-const magShape = new THREE.Shape();
-magShape.moveTo(-0.085, 0.07);
-magShape.lineTo(0.085, 0.07);
-magShape.lineTo(0.075, -0.13);
-magShape.quadraticCurveTo(0.075, -0.27, 0.015, -0.36);
-magShape.lineTo(-0.075, -0.32);
-magShape.quadraticCurveTo(-0.025, -0.21, -0.085, -0.08);
-magShape.closePath();
-const magazine = new THREE.Mesh(new THREE.ExtrudeGeometry(magShape, { depth: 0.105, bevelEnabled: true, bevelSegments: 1, steps: 1, bevelSize: 0.012, bevelThickness: 0.012 }), gunMetal);
-magazine.position.set(-0.052, -0.12, -0.015);
-magazine.rotation.x = 0;
-magazine.renderOrder = 21;
-rifle.add(magazine);
-rifleBox(0.13, 0.07, 0.12, 0, -0.31, 0.16, wood);
-rifleBox(0.12, 0.28, 0.13, 0, -0.21, 0.22, wood, -0.18);
-// Wooden shoulder stock extends back toward the player.
-rifleBox(0.17, 0.16, 0.42, 0, -0.005, 0.43, wood, -0.025);
-rifleBox(0.18, 0.18, 0.07, 0, -0.005, 0.64, darkMetal);
-// Sights, gas block and small receiver details.
-rifleBox(0.045, 0.14, 0.055, 0, 0.18, -0.55, darkMetal);
-rifleBox(0.11, 0.045, 0.06, 0, 0.15, 0.17, darkMetal);
-rifleBox(0.012, 0.025, 0.19, 0.115, 0.015, 0.015, darkMetal);
-rifleBox(0.018, 0.018, 0.12, -0.115, 0.015, -0.12, darkMetal);
 
+function makeFallbackArm(side) {
+  const group = new THREE.Group();
+  group.position.set(side * 0.31, -0.02, 0.02);
+  group.rotation.z = side * -0.18;
+  const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x77745d, roughness: 0.92 });
+  const gloveMat = new THREE.MeshStandardMaterial({ color: 0x9b8062, roughness: 0.9 });
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.62, 12), sleeveMat);
+  sleeve.rotation.x = -0.78;
+  sleeve.position.set(-side * 0.06, -0.17, -0.02);
+  group.add(sleeve);
+  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.025, 8, 16), sleeveMat);
+  cuff.rotation.x = -0.78;
+  cuff.position.set(-side * 0.12, -0.41, -0.01);
+  group.add(cuff);
+  const hand = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.22), gloveMat);
+  hand.position.set(-side * 0.14, -0.49, -0.02);
+  hand.rotation.x = -0.28;
+  group.add(hand);
+  return group;
+}
+viewArms.add(makeFallbackArm(-1), makeFallbackArm(1));
+
+async function loadAKViewModel() {
+  try {
+    const gltf = await new GLTFLoader().loadAsync(akModelUrl);
+    const model = gltf.scene;
+    model.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(model);
+    const size = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
+    const axis = size.x >= size.y && size.x >= size.z ? 'x' : (size.y >= size.z ? 'y' : 'z');
+    const length = Math.max(size.x, size.y, size.z);
+    const scale = length > 0 ? 1.12 / length : 1;
+    model.scale.setScalar(scale);
+    model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+    if (axis === 'x') model.rotation.y = Math.PI / 2;
+    else if (axis === 'y') model.rotation.x = Math.PI / 2;
+    model.traverse((obj) => {
+      if (!obj.isMesh) return;
+      obj.frustumCulled = false;
+      obj.renderOrder = 30;
+      const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+      materials.forEach((mat) => {
+        if (!mat) return;
+        mat.depthTest = false;
+        mat.depthWrite = false;
+        mat.needsUpdate = true;
+      });
+    });
+    rifle.clear();
+    rifle.add(model);
+    // Reposition the imported model as a compact lower-right first-person weapon.
+    model.position.x += 0.02;
+    model.position.y -= 0.02;
+    model.position.z -= 0.02;
+  } catch (error) {
+    console.error('Repository AK-47 model failed to load:', error);
+  }
+}
+loadAKViewModel();
+
+async function loadSoldierViewArms() {
+  try {
+    const gltf = await new GLTFLoader().loadAsync(soldierArmsUrl);
+    const source = gltf.scene;
+    source.updateMatrixWorld(true);
+    const armMeshes = [];
+    source.traverse((obj) => {
+      if (obj.isMesh && /(arm|forearm|hand|glove|sleeve)/i.test(obj.name)) armMeshes.push(obj);
+    });
+    if (!armMeshes.length) return;
+    const armGroup = new THREE.Group();
+    for (const sourceMesh of armMeshes) {
+      const geometry = sourceMesh.geometry.clone();
+      geometry.applyMatrix4(sourceMesh.matrixWorld);
+      const material = Array.isArray(sourceMesh.material)
+        ? sourceMesh.material.map((m) => m.clone())
+        : sourceMesh.material.clone();
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.frustumCulled = false;
+      armGroup.add(mesh);
+    }
+    const bounds = new THREE.Box3().setFromObject(armGroup);
+    const size = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
+    const scale = size.y > 0 ? 0.72 / size.y : 1;
+    armGroup.scale.setScalar(scale);
+    armGroup.position.set(-center.x * scale, -center.y * scale - 0.2, -center.z * scale);
+    armGroup.rotation.y = Math.PI;
+    armGroup.traverse((obj) => {
+      if (!obj.isMesh) return;
+      obj.renderOrder = 25;
+      obj.material.depthTest = false;
+      obj.material.depthWrite = false;
+    });
+    // Replace the simple backup sleeves only when the repository model has
+    // identifiable arm/hand meshes.
+    const fallback = viewArms.children.filter((child) => child !== rifle);
+    fallback.forEach((child) => viewArms.remove(child));
+    viewArms.add(armGroup);
+  } catch (error) {
+    console.warn('Rigged soldier arm model unavailable; keeping fallback arms.', error);
+  }
+}
+loadSoldierViewArms();
 
 async function loadPlayableCharacter() {
   const loader = new GLTFLoader();
