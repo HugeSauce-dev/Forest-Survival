@@ -629,8 +629,15 @@ function setupPlayerAvatar(){
  const actions={};
  if(idleClip)actions.idle=mixer.clipAction(idleClip);
  if(walkClip){
-  const tracks=walkClip.tracks.filter(t=>!/(left|right)?(arm|shoulder|elbow|wrist|hand|clavicle|weapon|rifle)/i.test(t.name));
-  actions.move=mixer.clipAction(new THREE.AnimationClip(walkClip.name+'_player_lower',walkClip.duration,tracks));
+  const tracks=walkClip.tracks.filter(t=>{
+   const path=t.name.toLowerCase(),bone=path.split('.')[0];
+   const upperBody=/(left|right)?(arm|shoulder|elbow|wrist|hand|clavicle|weapon|rifle)/i.test(bone);
+   const rootDrift=/(hips|root|armature)/i.test(bone)&&/\.position$/i.test(path);
+   return !upperBody&&!rootDrift;
+  });
+  if(tracks.some(t=>/(upleg|thigh|leg|calf|knee|foot|ankle)/i.test(t.name))){
+   actions.move=mixer.clipAction(new THREE.AnimationClip(walkClip.name+'_player_lower',walkClip.duration,tracks));
+  }
  }
  if(aimClip)actions.aim=mixer.clipAction(aimClip);
  const initial=actions.idle||actions.aim||actions.move;
@@ -710,11 +717,16 @@ function applySoldierModel(g){
  // rifle arms aggressively. Remove upper-body tracks from the walk action.
  if(walkClip){
    const lowerBodyTracks=walkClip.tracks.filter(track=>{
-     const path=track.name.toLowerCase();
-     return !/(left|right)?(arm|shoulder|elbow|wrist|hand|clavicle|weapon|rifle)/i.test(path);
+     const path=track.name.toLowerCase(),bone=path.split('.')[0];
+     const upperBody=/(left|right)?(arm|shoulder|elbow|wrist|hand|clavicle|weapon|rifle)/i.test(bone);
+     const rootDrift=/(hips|root|armature)/i.test(bone)&&/\.position$/i.test(path);
+     return !upperBody&&!rootDrift;
    });
-   const lowerBodyClip=new THREE.AnimationClip(walkClip.name+'_lower_body',walkClip.duration,lowerBodyTracks);
-   actions.move=mixer.clipAction(lowerBodyClip);
+   // Only accept a real leg cycle; otherwise use the procedural fallback below.
+   if(lowerBodyTracks.some(track=>/(upleg|thigh|leg|calf|knee|foot|ankle)/i.test(track.name))){
+     const lowerBodyClip=new THREE.AnimationClip(walkClip.name+'_lower_body',walkClip.duration,lowerBodyTracks);
+     actions.move=mixer.clipAction(lowerBodyClip);
+   }
  }
  if(aimClip)actions.aim=mixer.clipAction(aimClip);
  const initial=actions.idle||actions.aim||actions.move;
@@ -748,8 +760,8 @@ function setEnemyAnimation(g,state,dt){
  const actions=data.actions||{};
  const desired=state==='move'?(actions.move||actions.aim||actions.idle):(state==='attack'?(actions.aim||actions.idle||actions.move):(actions.idle||actions.aim||actions.move));
  if(desired&&desired!==data.activeAction){
-   desired.reset().setEffectiveTimeScale(state==='move'?1.0:1).setEffectiveWeight(1).fadeIn(.2).play();
-   if(data.activeAction)data.activeAction.fadeOut(.2);
+   desired.reset().setEffectiveTimeScale(state==='move'?.78:1).setEffectiveWeight(1).fadeIn(.24).play();
+   if(data.activeAction)data.activeAction.fadeOut(.24);
    data.activeAction=desired;
  }
  if(data.mixer)data.mixer.update(dt);
