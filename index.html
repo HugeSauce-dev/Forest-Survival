@@ -57,6 +57,8 @@ const materialCache=new Map(),boxGeometryCache=new Map(),cylinderGeometryCache=n
 const mat=(c,r=.85,m=0)=>{const key=[c,r,m].join(':');if(!materialCache.has(key))materialCache.set(key,new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m}));return materialCache.get(key)};
 const boxGeometry=(x,y,z)=>{const key=[x,y,z].join(':');if(!boxGeometryCache.has(key))boxGeometryCache.set(key,new THREE.BoxGeometry(x,y,z));return boxGeometryCache.get(key)};
 let mapReady=false,mapBounds=null,playerSpawn=null;
+// Collected from the imported GLB for lightweight map collision metadata.
+const colliders=[];
 const mapRaycaster=new THREE.Raycaster();
 const mapRoot=new THREE.Group();
 scene.add(mapRoot);
