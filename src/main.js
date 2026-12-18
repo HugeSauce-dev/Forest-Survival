@@ -102,6 +102,8 @@ let pitch = 0;
 let active = false;
 let verticalVelocity = 0;
 let grounded = false;
+let jumpRequested = false;
+const JUMP_SPEED = 8.2;
 const player = { x: 0, y: 0, z: 0, speed: 5.4 };
 let characterRoot = null;
 let characterModel = null;
@@ -180,9 +182,17 @@ function setCharacterAnimation(name) {
   currentCharacterAction = name;
 }
 const keys = {};
-addEventListener('keydown', (e) => { keys[e.code] = true; });
+addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'Space') jumpRequested = true; });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 
+const jumpButton = document.querySelector('#jump-button');
+if (jumpButton) {
+  jumpButton.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    jumpRequested = true;
+    jumpButton.setPointerCapture(e.pointerId);
+  });
+}
 const zone = document.querySelector('#stick-zone');
 const stick = document.querySelector('#stick');
 let stickId = null, moveX = 0, moveY = 0;
@@ -482,10 +492,11 @@ function update(dt) {
   // GLB meshes may be rotated/scaled, so face.normal must be transformed
   // from geometry-local space before deciding whether a triangle is floor.
   const feetY = player.y;
+  // Jumping raises the floor probe so elevated box tops can be detected.
   // A higher probe prevents small gaps in the GLB floor triangulation
   // from making the player fall through stairs and uneven floor sections.
-  downRay.set(new THREE.Vector3(player.x, feetY + 1.25, player.z), down);
-  downRay.far = 3.2;
+  downRay.set(new THREE.Vector3(player.x, feetY + (grounded ? 1.25 : 2.25), player.z), down);
+  downRay.far = grounded ? 3.2 : 4.8;
   const floorHits = downRay.intersectObjects(mapMeshes, false);
   let floor = null;
   for (const hit of floorHits) {
@@ -498,7 +509,7 @@ function update(dt) {
     const maxWalkableSlopeY = Math.cos(55 * Math.PI / 180);
     const maxStepUp = STEP_HEIGHT;
     const canLandFromAbove = !grounded && verticalVelocity <= 0;
-    const withinStepHeight = heightDelta <= maxStepUp;
+    const withinStepHeight = grounded ? heightDelta <= maxStepUp : heightDelta <= 1.65;
     const reachableBelow = heightDelta >= -1.85;
     if (
       worldNormal.y >= maxWalkableSlopeY &&
@@ -520,6 +531,13 @@ function update(dt) {
     grounded = false;
     verticalVelocity = Math.max(-22, verticalVelocity - 24 * dt);
     player.y += verticalVelocity * dt;
+  }
+  if (jumpRequested) {
+    if (grounded) {
+      verticalVelocity = JUMP_SPEED;
+      grounded = false;
+    }
+    jumpRequested = false;
   }
   if (characterRoot) {
     characterRoot.position.set(player.x, player.y, player.z);
