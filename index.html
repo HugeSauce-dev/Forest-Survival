@@ -48,7 +48,7 @@ button:active{filter:brightness(.9);transform:translateY(1px)}
 <body>
 <div id="hud"><canvas id="tactical-map" width="336" height="336" aria-label="Tactical map showing player, enemies, and bomb sites"></canvas><div id="top"><span class="team">TERRORIST</span><span id="round">ROUND 1</span><span id="score">BLUE 0 : 0 RED</span><span id="clock">02:00</span></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="killfeed"></div><div id="stats">♥ <b id="health">100</b> &nbsp; ▰ <b id="armor">100</b><br><span id="status">Secure a site · Plant the bomb</span><br><span id="objective">OBJECTIVE: FIND SITE A OR B</span></div><div id="weapon">RIFLE <small><span id="ammo">15</span> / <span id="reserve">45</span> &nbsp; • &nbsp; R reload</small></div><div id="message"></div></div>
 <div id="cash">$8000</div><button id="shop-toggle">BUY [B]</button><div id="buy-menu"><div id="buy-panel"><div id="buy-head"><h2>WEAPON BUY MENU</h2><span id="buy-balance">$8000</span></div><div id="buy-grid"></div><div id="buy-foot"><span>Choose a weapon to purchase and equip.</span><button id="buy-close">CLOSE</button></div></div></div><div id="mobile"><div id="move" class="pad"><div class="stick"></div></div><button id="fire">FIRE</button><button id="reload">RELOAD</button><button id="plant">PLANT</button><button id="jump">JUMP</button></div>
-<div id="overlay"><div id="panel"><h1>DUST 2 · TERRORIST VS COUNTER-TERRORIST</h1><p>Fight across the imported Dust2 GLB map. Terrorists deploy at T Spawn; Counter-Terrorists defend from the opposite CT Spawn.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · B buy weapons · R reload · E plant bomb<br><b>Mobile:</b> Left joystick move · Drag screen to aim · FIRE · JUMP · RELOAD · hold PLANT</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div></div></div>
+<div id="overlay"><div id="panel"><h1>OPEN ARENA · TERRORIST VS COUNTER-TERRORIST</h1><p>The map geometry has been removed. Fight in an open training space with Terrorists and Counter-Terrorists spawning on opposite sides.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · B buy weapons · R reload · E plant bomb<br><b>Mobile:</b> Left joystick move · Drag screen to aim · FIRE · JUMP · RELOAD · hold PLANT</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div></div></div>
 <script type="module">
 import * as THREE from 'three';
 import { Octree } from 'three/addons/math/Octree.js';
@@ -56,14 +56,12 @@ import { Capsule } from 'three/addons/math/Capsule.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import soldierModelUrl from './american_soldier_rigged.glb?url';
 import ak47ModelUrl from './rifle__ak-47_ver.2_weapon_model_cs2.glb?url';
-import dust2MapUrl from './de_dust2_-_cs_map.glb?url';
 import locomotionUrl from './a1-locomotion.glb?url';
 import idlePackUrl from './a2-idles.glb?url';
 import jumpPackUrl from './a4-jumps-climbing.glb?url';
 import actionPackUrl from './a6-actions.glb?url';
 import combatPackUrl from './a8-weapon-combat.glb?url';
 import desertSoldierUrl from './desert-soldier.glb?url';
-import concreteDetailUrl from './concrete_1k/textures/concrete_diff_1k.jpg?url';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import p90Url from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/Animated FPS Guns - Jun 2018/FBX/P90.fbx?url';
@@ -214,8 +212,7 @@ const mapCollisionCapsule=new Capsule(new THREE.Vector3(),new THREE.Vector3(0,1.
 let mapOctreeReady=false;
 const mapRoot=new THREE.Group();
 scene.add(mapRoot);
-const mapLoader=new GLTFLoader();
-let concreteDetailMap=null;
+const mapLoader=null;
 function applyDust2MaterialPass(root){
  if(!root||!concreteDetailMap)return;
  root.traverse(o=>{
@@ -245,46 +242,8 @@ function applyDust2MaterialPass(root){
   });
  });
 }
-new THREE.TextureLoader().load(concreteDetailUrl,texture=>{
- concreteDetailMap=texture;
- texture.colorSpace=THREE.SRGBColorSpace;
- texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
- texture.repeat.set(2,2);
- texture.anisotropy=Math.min(isMobile?2:4,renderer.capabilities.getMaxAnisotropy());
- texture.minFilter=THREE.LinearMipmapLinearFilter;
- texture.magFilter=THREE.LinearFilter;
- texture.generateMipmaps=true;
- applyDust2MaterialPass(mapRoot);
-},undefined,error=>console.warn('Dust2 concrete detail texture unavailable',error));
-function mapSpanY(object){const b=new THREE.Box3().setFromObject(object);return b.max.y-b.min.y;}
-mapLoader.load(dust2MapUrl,gltf=>{
- const model=gltf.scene;
- model.updateMatrixWorld(true);
- const bounds=new THREE.Box3().setFromObject(model);
- const size=bounds.getSize(new THREE.Vector3());
- const center=bounds.getCenter(new THREE.Vector3());
- const horizontal=Math.max(size.x,size.z)||1;
- // Dust2's full playable footprint should read as a large tactical map, not a tiny arena.
-  const scale=100/horizontal;
- model.scale.setScalar(scale);
- model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
- model.traverse(o=>{
-  if(o.isMesh){
-   // Keep the imported Dust2 GLB as real depth-bearing geometry. Enable
-   // directional shading and desktop cast shadows so walls, arches, stairs,
-   // rooftops and props read as solid 3D structures rather than a flat scene.
-   o.castShadow=!isMobile;
-   o.receiveShadow=!isMobile;
-   o.frustumCulled=true;
-   if(o.geometry && !o.geometry.attributes.normal) o.geometry.computeVertexNormals();
-   if(o.material){
-    const materials=Array.isArray(o.material)?o.material:[o.material];
-    materials.forEach(m=>{const surfaceName=(m.name||'').toLowerCase();if(/sand|stone|concrete|wall|ground|floor|brick/.test(surfaceName)){m.roughness=Math.max(m.roughness??.8,.82);m.metalness=Math.min(m.metalness??0,.08)}m.envMapIntensity=.35;for(const key of ['map','emissiveMap']){const tex=m[key];if(tex){tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(isMobile?2:4,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true}}for(const key of ['normalMap','roughnessMap','metalnessMap','aoMap','alphaMap','bumpMap']){const tex=m[key];if(tex){tex.anisotropy=Math.min(isMobile?2:4,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true}}m.side=THREE.DoubleSide;m.needsUpdate=true});if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();
-   }
-  }
- });
- // Replace any previous arena geometry and derived spawn data. The imported
- // Dust2 GLB is the sole playable map; no old forest/procedural floor remains.
+// No imported map is loaded in the playable game. Keep only a neutral,
+ // untextured open ground plane so movement, bots, and round logic remain playable.
  mapRoot.clear();
  colliders.length=0;
  objectiveSites.forEach(site=>scene.remove(site.marker));
@@ -292,62 +251,42 @@ mapLoader.load(dust2MapUrl,gltf=>{
  bots.forEach(bot=>scene.remove(bot));
  bots=[];
  mapOctreeReady=false;
- mapRoot.name='Dust2_Map';
- mapRoot.add(model);
- applyDust2MaterialPass(model);
+ mapRoot.name='Open_Training_Area';
+ const ground=new THREE.Mesh(
+  new THREE.PlaneGeometry(200,200),
+  new THREE.MeshStandardMaterial({color:0x77736a,roughness:1,metalness:0})
+ );
+ ground.rotation.x=-Math.PI/2;
+ ground.position.y=0;
+ ground.receiveShadow=!isMobile;
+ ground.frustumCulled=false;
+ mapRoot.add(ground);
  mapRoot.updateMatrixWorld(true);
- // Build a triangle-level spatial index from the final transformed GLB meshes.
- // Octree queries are cheap enough to use for each player/bot movement substep.
- mapOctree.fromGraphNode(model);
+ mapOctree.fromGraphNode(mapRoot);
  mapOctreeReady=true;
- console.info('Dust2 triangle collision octree ready');
- // Confirm the imported map contains actual 3D geometry and retain its full
- // vertical range for camera clipping, fog and floor/collision queries.
- let mapMeshCount=0, mapTriangleCount=0;
- model.traverse(o=>{if(o.isMesh&&o.geometry){mapMeshCount++;const index=o.geometry.index;mapTriangleCount+=index?index.count/3:(o.geometry.attributes.position?.count||0)/3;}});
- console.info('Dust2 3D geometry:',mapMeshCount,'meshes,',Math.round(mapTriangleCount),'triangles; vertical span:',mapSpanY(model).toFixed(2));
- // Build lightweight walk-blocking boxes from the imported map's solid architectural meshes.
- model.traverse(o=>{
-  if(!o.isMesh||!o.geometry)return;
-  const b=new THREE.Box3().setFromObject(o),v=b.getSize(new THREE.Vector3());
-  // Include larger architectural wall segments too; the old 18-unit cap
-  // silently skipped many long walls and building shells in the GLB.
-  // Include narrow pillars, door frames and thin wall meshes in broad phase.
-  // Keep a broad-phase bound for every substantial vertical surface. Thin
-  // pillars, door frames and rotated wall meshes must not disappear from collision.
-  if(v.y>.55&&v.y<48&&Math.max(v.x,v.z)>.025&&Math.min(v.x,v.z)<48){
-   const c=b.getCenter(new THREE.Vector3());
-   colliders.push({mesh:o,minX:b.min.x,maxX:b.max.x,minY:b.min.y,maxY:b.max.y,minZ:b.min.z,maxZ:b.max.z});
-  }
- });
- mapBounds=new THREE.Box3().setFromObject(model);
- const mapSpan=mapBounds.getSize(new THREE.Vector3());
- scene.fog.near=Math.max(48,mapSpan.length()*.55);
- scene.fog.far=Math.max(135,mapSpan.length()*1.55);
- playerSpawn=findWalkableSpawn(model,mapBounds);
+ mapBounds=new THREE.Box3(new THREE.Vector3(-100,0,-100),new THREE.Vector3(100,0,100));
+ scene.fog.near=145;
+ scene.fog.far=260;
+ playerSpawn=findWalkableSpawn(ground,mapBounds);
  if(playerSpawn){
   camera.position.copy(playerSpawn);
   camera.position.y+=playerEyeHeight;
-  // Face from the T-side spawn down the map's long axis toward the opposite team.
   yaw=mapLayout?.axis==='x'?-Math.PI/2:Math.PI;
   camera.rotation.set(pitch,yaw,0,'YXZ');
   mapReady=true;
   setupPlayerAvatar();
   createObjectiveSites();
-  // Keep the imported Dust2 GLB unobstructed; skip procedural surface meshes.
-  addDustAtmosphere(mapBounds);
   $('start').disabled=false;
   $('start').textContent='DEPLOY';
-  $('hint').textContent='Dust2 map loaded · WASD / touch controls';
-  console.info('Dust2 map ready',size.toArray(),'spawn',playerSpawn.toArray());
+  $('hint').textContent='Open arena · no map geometry · WASD / touch controls';
+  console.info('Open map-free arena ready; no map assets loaded');
  }else{
-  $('message').textContent='NO WALKABLE SPAWN FOUND';
-  $('hint').textContent='Map loaded, but no safe floor position was found. Tap RETRY MAP to reload.';
+  $('message').textContent='SPAWN INITIALIZATION FAILED';
+  $('hint').textContent='Could not initialize the open arena. Tap RETRY to reload.';
   $('start').disabled=false;
-  $('start').textContent='RETRY MAP';
+  $('start').textContent='RETRY';
   $('start').onclick=()=>location.reload();
  }
-},undefined,err=>{console.error('Could not load Dust2 map GLB',err);$('message').textContent='MAP LOAD ERROR';$('hint').textContent='Map failed to load. Tap RETRY MAP to try again.';$('start').disabled=false;$('start').textContent='RETRY MAP';$('start').onclick=()=>location.reload();});
 function mapWallClear(x,z,radius=.42,baseY=0){
   if(!mapRoot.children.length)return false;
   // Broad phase: query only GLB meshes close to the player's capsule.
@@ -1237,7 +1176,7 @@ function drawTacticalMap(dt){
  ctx.save();ctx.translate(px,py);ctx.rotate(-yaw);
  ctx.fillStyle='#f7f5e9';ctx.strokeStyle='#101820';ctx.lineWidth=3;
  ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(8,9);ctx.lineTo(0,5);ctx.lineTo(-8,9);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
- ctx.fillStyle='#dce4eb';ctx.font='bold 13px Arial';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText('DUST2',pad,5);
+ ctx.fillStyle='#dce4eb';ctx.font='bold 13px Arial';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText('OPEN ARENA',pad,5);
  ctx.fillStyle='#f15d56';ctx.beginPath();ctx.arc(w-23,12,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#dce4eb';ctx.textAlign='right';ctx.fillText('COUNTER-TERRORIST',w-34,5);
 }
 function update(dt){drawTacticalMap(dt);updateDustAtmosphere(dt);updateWeaponEffects(dt);if(shopOpen){updateHud();return}updateProjectiles(dt);updateBombObjective(dt);const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;if(!plantedBomb)time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=6*dt;if(keys.ControlLeft)speed*=.55;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;if(jumpHeight>0||jumpVelocity>0){jumpVelocity-=19*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);if(jumpHeight===0)jumpVelocity=0}movePlayer(dx,dz);if(jumpHeight>0&&mapOctreeReady){mapCollisionCapsule.start.set(camera.position.x,camera.position.y-playerEyeHeight+.5,camera.position.z);mapCollisionCapsule.end.set(camera.position.x,camera.position.y-playerEyeHeight+1.72,camera.position.z);if(jumpVelocity>0&&mapOctree.capsuleIntersect(mapCollisionCapsule)){jumpVelocity=0;jumpHeight=Math.max(0,jumpHeight-.08);camera.position.y-=.08}}updatePlayerAvatar(dt,Math.hypot(dx,dz)>.012);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
