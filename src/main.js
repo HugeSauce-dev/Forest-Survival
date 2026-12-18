@@ -8,7 +8,6 @@ import jumpsUrl from '../a4-jumps-climbing.glb?url';
 import actionsUrl from '../a6-actions.glb?url';
 import combatUrl from '../a8-weapon-combat.glb?url';
 import akModelUrl from '../rifle__ak-47_ver.2_weapon_model_cs2.glb?url';
-import soldierArmsUrl from '../american_soldier_rigged.glb?url';
 import './style.css';
 
 const root = document.querySelector('#game');
@@ -189,45 +188,106 @@ loadAKViewModel();
 
 async function loadSoldierViewArms() {
   try {
-    const gltf = await new GLTFLoader().loadAsync(soldierArmsUrl);
+    // Build the first-person arms from the exact desert-soldier asset used
+    // for the player, rather than mixing in a differently equipped soldier.
+    const gltf = await new GLTFLoader().loadAsync(desertSoldierUrl);
     const source = gltf.scene;
     source.updateMatrixWorld(true);
-    const armMeshes = [];
-    source.traverse((obj) => {
-      if (obj.isMesh && /(arm|forearm|hand|glove|sleeve)/i.test(obj.name)) armMeshes.push(obj);
+    const armJointIds = new Set([5, 6, 7, 8, 9, 10]);
+    let extractedVertices = 0;
+
+    source.traverse((sourceMesh) => {
+      if (!sourceMesh.isSkinnedMesh) return;
+      const original = sourceMesh.geometry;
+      const joints = original.getAttribute('skinIndex');
+      const weights = original.getAttribute('skinWeight');
+      const positions = original.getAttribute('position');
+      if (!joints || !weights || !positions) return;
+
+      const index = original.index;
+      const triangles = index ? index.array : Array.from({length: positions.count}, (_, i) => i);
+      const selected = [];
+      const armInfluence = (vertex) => {
+        let total = 0;
+        for (let k = 0; k < 4; k++) {
+          if (armJointIds.has(joints.getComponent(vertex, k))) total += weights.getComponent(vertex, k);
+        }
+        return total;
+      };
+
+      // Keep triangles whose vertices are weighted to the desert soldier's
+      // upper arms, forearms, or hands. This retains the original skin,
+      // materials, and skeleton while excluding the torso and legs.
+      for (let i = 0; i + 2 < triangles.length; i += 3) {
+        const a = triangles[i], b = triangles[i + 1], c = triangles[i + 2];
+        if ((armInfluence(a) + armInfluence(b) + armInfluence(c)) / 3 >= 0.48) {
+          selected.push(a, b, c);
+        }
+      }
+      if (!selected.length) return;
+
+      const filtered = new THREE.BufferGeometry();
+      for (const [name, attribute] of Object.entries(original.attributes)) {
+        const values = [];
+        for (const vertex of selected) {
+          for (let k = 0; k < attribute.itemSize; k++) values.push(attribute.getComponent(vertex, k));
+        }
+        const array = new attribute.array.constructor(values);
+        filtered.setAttribute(name, new THREE.BufferAttribute(array, attribute.itemSize, attribute.normalized));
+      }
+      filtered.computeBoundingSphere();
+
+      const armsMesh = new THREE.SkinnedMesh(filtered, sourceMesh.material);
+      armsMesh.name = 'DesertSoldier_FirstPersonArms';
+      armsMesh.position.copy(sourceMesh.position);
+      armsMesh.quaternion.copy(sourceMesh.quaternion);
+      armsMesh.scale.copy(sourceMesh.scale);
+      armsMesh.bindMode = sourceMesh.bindMode;
+      armsMesh.bind(sourceMesh.skeleton, sourceMesh.bindMatrix);
+      armsMesh.frustumCulled = false;
+      armsMesh.renderOrder = 25;
+      armsMesh.castShadow = false;
+      armsMesh.receiveShadow = false;
+      sourceMesh.parent.add(armsMesh);
+      sourceMesh.visible = false;
+      extractedVertices += selected.length;
     });
-    if (!armMeshes.length) return;
-    const armGroup = new THREE.Group();
-    for (const sourceMesh of armMeshes) {
-      const geometry = sourceMesh.geometry.clone();
-      geometry.applyMatrix4(sourceMesh.matrixWorld);
-      const material = Array.isArray(sourceMesh.material)
-        ? sourceMesh.material.map((m) => m.clone())
-        : sourceMesh.material.clone();
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.frustumCulled = false;
-      armGroup.add(mesh);
+
+    if (!extractedVertices) {
+      console.warn('No arm-weighted vertices found in the desert soldier; keeping matching desert-kit fallback arms.');
+      return;
     }
-    const bounds = new THREE.Box3().setFromObject(armGroup);
+
+    source.updateMatrixWorld(true);
+    source.traverse((obj) => {
+      if (obj.isSkinnedMesh && obj.visible) {
+        obj.material = Array.isArray(obj.material)
+          ? obj.material.map((m) => { const copy = m.clone(); copy.depthTest = false; copy.depthWrite = false; return copy; })
+          : obj.material.clone();
+      }
+    });
+
+    const armRoot = new THREE.Group();
+    armRoot.add(source);
+    armRoot.rotation.y = Math.PI;
+    armRoot.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(armRoot);
     const size = bounds.getSize(new THREE.Vector3());
     const center = bounds.getCenter(new THREE.Vector3());
     const scale = size.y > 0 ? 0.72 / size.y : 1;
-    armGroup.scale.setScalar(scale);
-    armGroup.position.set(-center.x * scale, -center.y * scale - 0.2, -center.z * scale);
-    armGroup.rotation.y = Math.PI;
-    armGroup.traverse((obj) => {
-      if (!obj.isMesh) return;
-      obj.renderOrder = 25;
+    armRoot.scale.setScalar(scale);
+    armRoot.position.set(-center.x * scale, -center.y * scale - 0.2, -center.z * scale);
+    armRoot.traverse((obj) => {
+      if (!obj.isSkinnedMesh || !obj.visible) return;
       obj.material.depthTest = false;
       obj.material.depthWrite = false;
     });
-    // Replace the simple backup sleeves only when the repository model has
-    // identifiable arm/hand meshes.
+
     const fallback = viewArms.children.filter((child) => child !== rifle);
     fallback.forEach((child) => viewArms.remove(child));
-    viewArms.add(armGroup);
+    viewArms.add(armRoot);
   } catch (error) {
-    console.warn('Rigged soldier arm model unavailable; keeping fallback arms.', error);
+    console.warn('Desert soldier first-person arms could not be extracted; keeping fallback arms.', error);
   }
 }
 loadSoldierViewArms();
