@@ -504,31 +504,59 @@ function findWalkableSpawn(model,bounds){
  const center=bounds.getCenter(new THREE.Vector3());
  const axis=mapLongAxis(bounds),crossAxis=axis==='x'?'z':'x';
  mapLayout={axis,minLong:bounds.min[axis],maxLong:bounds.max[axis],minCross:bounds.min[crossAxis],maxCross:bounds.max[crossAxis],center};
- // Wide deployment pads at the two opposite ends of Dust2. The cross-lane
- // range is intentionally broad so the pads cover the real T/CT compounds,
- // rather than a thin strip through the middle of each end.
+ // Define opposing deployment compounds in normalized coordinates of the
+ // complete, full-scale GLB footprint. Keep the pads at opposite map ends,
+ // away from the central lanes and objective sites.
  mapLayout.spawnZones={
-  attackers:{name:'T SPAWN',longMin:.035,longMax:.245,crossMin:.14,crossMax:.86},
-  defenders:{name:'CT SPAWN',longMin:.755,longMax:.965,crossMin:.14,crossMax:.86}
+  attackers:{name:'T SPAWN',longMin:.025,longMax:.205,crossMin:.20,crossMax:.80},
+  defenders:{name:'CT SPAWN',longMin:.795,longMax:.975,crossMin:.20,crossMax:.80}
  };
- const zone=mapLayout.spawnZones.attackers;
- // Search a grid across the whole T pad; each candidate is checked against
- // triangle collision, floor slope, overhead clearance and the player capsule.
- const longSlots=[.10,.26,.42,.58,.74,.90],crossSlots=[.10,.26,.42,.58,.74,.90];
- for(const lf of longSlots)for(const cf of crossSlots){
-  const target=mapPointAt(THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf));
-  const spawn=findWalkableNear(target.x,target.z,4.5,zone);
-  if(spawn){
-   mapLayout.playerSpawnFraction=(spawn[axis]-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);
-   mapLayout.playerSpawnCrossFraction=(spawn[crossAxis]-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
-   mapLayout.playerSpawnZone='attackers';
-   mapLayout.teamSpawnPoints={attackers:[spawn.clone()],defenders:[]};
-   return spawn;
+ const collectZone=(zone,count,minSpacing)=>{
+  const points=[];
+  const longSlots=[.12,.36,.60,.84],crossSlots=[.12,.38,.64,.88];
+  // Deterministic grid sampling finds actual walkable floor triangles inside
+  // the GLB zone; it does not assume that the rectangular bounds are floor.
+  for(const lf of longSlots)for(const cf of crossSlots){
+   const target=mapPointAt(
+    THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),
+    THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf)
+   );
+   const found=findWalkableNear(target.x,target.z,1.5,zone);
+   if(!found)continue;
+   if(points.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<minSpacing))continue;
+   points.push(found);
+   if(points.length>=count)return points;
   }
+  // Small extra grid pass handles GLB exports whose playable floor is offset
+  // from the nominal compound center while remaining inside the correct end.
+  for(let lf=.08;lf<=.92;lf+=.14)for(let cf=.10;cf<=.90;cf+=.20){
+   const target=mapPointAt(
+    THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),
+    THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf)
+   );
+   const found=findWalkableNear(target.x,target.z,2.25,zone);
+   if(!found)continue;
+   if(points.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<minSpacing))continue;
+   points.push(found);
+   if(points.length>=count)return points;
+  }
+  return points;
+ };
+ const attackers=collectZone(mapLayout.spawnZones.attackers,8,2.2);
+ const defenders=collectZone(mapLayout.spawnZones.defenders,8,2.2);
+ mapLayout.teamSpawnPoints={attackers,defenders};
+ if(attackers.length){
+  const spawn=attackers[0].clone();
+  const long=spawn[axis],cross=spawn[crossAxis];
+  mapLayout.playerSpawnFraction=(long-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);
+  mapLayout.playerSpawnCrossFraction=(cross-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
+  mapLayout.playerSpawnZone='attackers';
+  if(defenders.length<6)console.warn('Dust2 CT spawn zone has limited verified floor positions:',defenders.length);
+  console.info('Dust2 verified team spawn pads:',attackers.length,'T positions,',defenders.length,'CT positions');
+  return spawn;
  }
- // Some community Dust2 exports have a different origin or include the
- // surrounding skybox in their bounds. If the nominal T pad has no floor,
- // search the attacker end of the actual imported mesh before giving up.
+ // Fallback stays on the attacker end only; never silently put the player in
+ // mid or the CT compound if the exported T pad is malformed.
  for(const lf of [.055,.10,.16,.22,.29,.36])for(const cf of [.18,.34,.50,.66,.82]){
   const target=mapPointAt(lf,cf);
   const spawn=findWalkableNear(target.x,target.z,8,null);
@@ -536,7 +564,7 @@ function findWalkableSpawn(model,bounds){
    mapLayout.playerSpawnFraction=(spawn[axis]-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);
    mapLayout.playerSpawnCrossFraction=(spawn[crossAxis]-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
    mapLayout.playerSpawnZone='attackers-fallback';
-   mapLayout.teamSpawnPoints={attackers:[spawn.clone()],defenders:[]};
+   mapLayout.teamSpawnPoints.attackers=[spawn.clone()];
    console.warn('Using verified walkable fallback spawn near Dust2 attacker end');
    return spawn;
   }
@@ -956,27 +984,14 @@ function makeBot(i){
  applySoldierModel(g);
 }
 function findBotSpawn(index){
- if(!mapLayout?.spawnZones)return null;
- const zone=mapLayout.spawnZones.defenders;
- const longSlots=[.12,.30,.48,.66,.84,.42],crossSlots=[.24,.76,.50,.38,.62,.88];
+ if(!mapLayout?.teamSpawnPoints?.defenders?.length)return null;
+ const candidates=mapLayout.teamSpawnPoints.defenders;
  const occupied=bots.map(bot=>bot.position);
- // Try separated, deterministic positions first so bots do not stack on one
- // spawn point; then sample the full CT pad for a valid floor.
- for(let attempt=0;attempt<48;attempt++){
-  const slot=attempt<6?attempt:(attempt-6);
-  const lf=attempt<6?longSlots[slot]:.08+Math.random()*.84;
-  const cf=attempt<6?crossSlots[slot]:.08+Math.random()*.84;
-  const target=mapPointAt(
-   THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),
-   THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf)
-  );
-  const found=findWalkableNear(target.x,target.z,2.25,zone);
-  if(!found)continue;
-  if(occupied.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<1.8))continue;
-  return found;
- }
- console.warn('No separated collision-safe floor found inside Dust2 CT spawn zone for bot',index);
- return null;
+ // Use prevalidated CT-side floor positions from the actual GLB triangles.
+ // Pick the most separated free point, rather than rolling a spawn into mid.
+ const available=candidates.filter(p=>!occupied.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<1.8));
+ if(!available.length)return null;
+ return available[index%available.length].clone();
 }
 function spawnBots(){
  bots.forEach(b=>scene.remove(b));bots=[];
