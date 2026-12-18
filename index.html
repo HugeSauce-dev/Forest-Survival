@@ -907,10 +907,24 @@ function spawnBots(){
   bots[i].position.copy(spawn);
  }
 }
+function resetPlayerToSpawn(){
+ if(!playerSpawn||!mapReady)return;
+ // Re-sample the actual GLB floor at the saved T-side spawn before each round.
+ const floorY=floorHeightAt(playerSpawn.x,playerSpawn.z,Infinity,playerSpawn.y+.8);
+ if(floorY!==null)playerSpawn.y=floorY+.035;
+ jumpHeight=0;jumpVelocity=0;
+ camera.position.set(playerSpawn.x,playerSpawn.y+playerEyeHeight,playerSpawn.z);
+ camera.rotation.set(pitch,yaw,0,'YXZ');
+ if(playerAvatar){
+  playerAvatar.position.set(playerSpawn.x,playerSpawn.y,playerSpawn.z);
+  playerAvatar.rotation.y=yaw+Math.PI;
+ }
+}
 function start(){
  initAudio();if(!mapReady){$('hint').textContent='Loading Dust2 map… please wait.';return}
  if(plantedBomb?.mesh)scene.remove(plantedBomb.mesh);
  plantedBomb=null;bombPlantProgress=0;bombDefuseProgress=0;bombTime=35;bombDefuser=null;
+ resetPlayerToSpawn();
  active=true;$('overlay').style.display='none';$('mobile').classList.add('on');spawnBots();updateObjectiveHud();
  if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();last=performance.now()
 }
