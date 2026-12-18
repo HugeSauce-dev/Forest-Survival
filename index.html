@@ -400,7 +400,7 @@ mapLoader.load(dust2MapUrl,gltf=>{
  // units to metres (1 inch = 0.0254 m) instead of normalizing the map to an
  // arbitrary 100-unit arena. This preserves the map's original 1:1 proportions
  // and makes the 1.8 m player capsule, movement, cover and sightlines coherent.
- const scale=0.0254;
+ const scale=0.0127;
  model.scale.setScalar(scale);
  model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
  model.traverse(o=>{
