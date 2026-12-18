@@ -266,7 +266,7 @@ cloudLayer.renderOrder=1;scene.add(cloudLayer);
 const sunGlow=new THREE.Mesh(new THREE.SphereGeometry(2.1,20,16),new THREE.MeshBasicMaterial({color:0xffe6b5,toneMapped:false}));
 sunGlow.position.copy(skySunDirection).multiplyScalar(360);scene.add(sunGlow);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,1200);camera.position.set(0,1.7,19.5);
-const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?.72:1.15));renderer.shadowMap.enabled=!isMobile;renderer.shadowMap.type=THREE.BasicShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;renderer.domElement.id='game-canvas';renderer.domElement.setAttribute('aria-label','Dust2 3D game view');document.body.prepend(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?.62:1.15));renderer.shadowMap.enabled=!isMobile;renderer.shadowMap.type=THREE.BasicShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;renderer.domElement.id='game-canvas';renderer.domElement.setAttribute('aria-label','Dust2 3D game view');document.body.prepend(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xdcecff,0x66513a,2.15));const sun=new THREE.DirectionalLight(0xffdfb0,2.8);sun.position.copy(skySunDirection).multiplyScalar(55);sun.castShadow=!isMobile;sun.shadow.mapSize.set(512,512);sun.shadow.camera.left=-44;sun.shadow.camera.right=44;sun.shadow.camera.top=44;sun.shadow.camera.bottom=-44;sun.shadow.camera.near=.5;sun.shadow.camera.far=110;sun.shadow.bias=-.00018;sun.shadow.normalBias=.025;scene.add(sun);const desertFill=new THREE.DirectionalLight(0xa9c5dc,.62);desertFill.position.set(22,13,-24);scene.add(desertFill);
 const materialCache=new Map(),boxGeometryCache=new Map(),cylinderGeometryCache=new Map();
 let dustParticles=null,dustParticlePositions=null;
@@ -628,10 +628,13 @@ function playerSpawnCapsuleClear(x,z,floorY){
  mapCollisionCapsule.end.set(x,floorY+1.24,z);
  return !mapOctree.capsuleIntersect(mapCollisionCapsule);
 }
-function findWalkableNear(targetX,targetZ,maxRadius=3,zone=null){
- const floorRay=new THREE.Raycaster();
- const rayTop=mapBounds.max.y+Math.max(12,mapBounds.getSize(new THREE.Vector3()).y*.15);
- const samples=8,normalMatrix=new THREE.Matrix3();
+const spawnFloorRaycaster=new THREE.Raycaster();
+const spawnNormalMatrix=new THREE.Matrix3();
+const spawnBoundsSize=new THREE.Vector3();
+function findWalkableNear(targetX,targetZ,maxRadius=.75,zone=null){
+ const floorRay=spawnFloorRaycaster;
+ const rayTop=mapBounds.max.y+Math.max(12,mapBounds.getSize(spawnBoundsSize).y*.15);
+ const samples=6,normalMatrix=spawnNormalMatrix;
  for(let ring=0;ring<=maxRadius+.001;ring+=.75){
   const count=ring===0?1:samples;
   for(let i=0;i<count;i++){
@@ -694,7 +697,7 @@ function findWalkableSpawn(model,bounds){
      THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),
      THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf)
     );
-    const found=findWalkableNear(target.x,target.z,.9,zone);
+    const found=findWalkableNear(target.x,target.z,.75,zone);
     if(!found||points.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<minSpacing))continue;
     points.push(found);
     if(points.length>=maxPoints)return points;
@@ -708,13 +711,13 @@ function findWalkableSpawn(model,bounds){
  // make one wider, still bounded pass before declaring the map unplayable.
  const supplementZone=(zone,points)=>{
   if(points.length>=3)return;
-  for(const lf of [.12,.31,.5,.69,.88]){
-   for(const cf of [.12,.31,.5,.69,.88]){
+  for(const lf of [.2,.5,.8]){
+   for(const cf of [.2,.5,.8]){
     const target=mapPointAt(
      THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),
      THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf)
     );
-    const found=findWalkableNear(target.x,target.z,1.25,zone);
+    const found=findWalkableNear(target.x,target.z,.75,zone);
     if(!found||points.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<2.2))continue;
     points.push(found);
     if(points.length>=3)return;
@@ -737,7 +740,7 @@ function findWalkableSpawn(model,bounds){
  for(const lf of [.12,.27]){
   for(const cf of [.25,.75]){
    const target=mapPointAt(lf,cf);
-   const found=findWalkableNear(target.x,target.z,1.5,mapLayout.spawnZones.attackers);
+   const found=findWalkableNear(target.x,target.z,.75,mapLayout.spawnZones.attackers);
    if(found){
     mapLayout.playerSpawnZone='attackers-fallback';
     mapLayout.teamSpawnPoints.attackers=[found.clone()];
