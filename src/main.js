@@ -1,7 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import dust2Url from '../de_dust2_-_cs_map.glb?url';
 import akModelUrl from '../rifle__ak-47_ver.2_weapon_model_cs2.glb?url';
+import soldierModelUrl from '../american_soldier_rigged.glb?url';
+import locomotionUrl from '../a1-locomotion.glb?url';
+import idlesUrl from '../a2-idles.glb?url';
+import jumpsUrl from '../a4-jumps-climbing.glb?url';
+import actionsUrl from '../a6-actions.glb?url';
+import combatUrl from '../a8-weapon-combat.glb?url';
 import './style.css';
 
 const root = document.querySelector('#game');
@@ -167,7 +174,111 @@ async function loadAKViewModel() {
   }
 }
 
+
 loadAKViewModel();
+
+// American soldier playable rig. The source character has 66 joints including
+// individual finger bones; the animation pack uses the same Mixamo hierarchy
+// with 65 joints and unprefixed names. Retarget track names onto the soldier rig.
+let playerCharacter = null;
+let characterMixer = null;
+let characterActions = {};
+let activeCharacterAction = null;
+let rightHandBone = null;
+let leftHandBone = null;
+let worldAK = null;
+let characterReady = false;
+let characterLoadFailed = false;
+const animationFiles = [locomotionUrl, idlesUrl, jumpsUrl, actionsUrl, combatUrl];
+
+function normalizedBoneName(name) {
+  return name.replace(/^.*:/, '').replace(/_\\d+$/, '').toLowerCase();
+}
+
+function retargetAnimationClip(sourceClip, targetRoot, suffix) {
+  const targetBones = new Map();
+  targetRoot.traverse((node) => {
+    if (node.isBone) targetBones.set(normalizedBoneName(node.name), node.name);
+  });
+  const tracks = [];
+  for (const sourceTrack of sourceClip.tracks) {
+    const dot = sourceTrack.name.indexOf('.');
+    if (dot < 1) continue;
+    const sourceBone = sourceTrack.name.slice(0, dot);
+    const targetBone = targetBones.get(normalizedBoneName(sourceBone));
+    if (!targetBone) continue;
+    const track = sourceTrack.clone();
+    track.name = targetBone + sourceTrack.name.slice(dot);
+    tracks.push(track);
+  }
+  if (!tracks.length) return null;
+  return new THREE.AnimationClip(suffix + sourceClip.name, sourceClip.duration, tracks);
+}
+
+function setCharacterAction(name, fade = 0.16) {
+  const next = characterActions[name];
+  if (!next || activeCharacterAction === next) return;
+  next.reset().fadeIn(fade).play();
+  if (activeCharacterAction) activeCharacterAction.fadeOut(fade);
+  activeCharacterAction = next;
+}
+
+async function loadPlayableCharacter() {
+  try {
+    const loader = new GLTFLoader();
+    const soldierGltf = await loader.loadAsync(soldierModelUrl);
+    playerCharacter = cloneSkinned(soldierGltf.scene);
+    playerCharacter.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(playerCharacter);
+    const size = bounds.getSize(new THREE.Vector3());
+    const scale = size.y > 0 ? 1.78 / size.y : 1;
+    playerCharacter.scale.setScalar(scale);
+    playerCharacter.position.set(player.x, player.y, player.z);
+    playerCharacter.rotation.y = yaw;
+    playerCharacter.traverse((node) => {
+      if (node.isMesh) {
+        node.frustumCulled = false;
+        node.castShadow = false;
+        node.receiveShadow = true;
+        const mats = Array.isArray(node.material) ? node.material : [node.material];
+        mats.forEach((mat) => { if (mat) { mat.side = THREE.DoubleSide; mat.needsUpdate = true; } });
+      }
+      if (node.isBone) {
+        const n = normalizedBoneName(node.name);
+        if (n === 'righthand') rightHandBone = node;
+        if (n === 'lefthand') leftHandBone = node;
+      }
+    });
+    scene.add(playerCharacter);
+
+    // Attach a world-space copy of the repository AK to the soldier's right
+    // hand. The first-person AK remains a separate camera-space viewmodel.
+    const akGltf = await loader.loadAsync(akModelUrl);
+    worldAK = cloneSkinned(akGltf.scene);
+    worldAK.scale.setScalar(0.24);
+    worldAK.position.set(0.055, 0.025, 0.04);
+    worldAK.rotation.set(0, Math.PI, 0);
+    if (rightHandBone) rightHandBone.add(worldAK);
+
+    characterMixer = new THREE.AnimationMixer(playerCharacter);
+    for (const url of animationFiles) {
+      const pack = await loader.loadAsync(url);
+      for (const clip of pack.animations || []) {
+        const retargeted = retargetAnimationClip(clip, playerCharacter, url);
+        if (!retargeted) continue;
+        const action = characterMixer.clipAction(retargeted);
+        characterActions[clip.name] = action;
+      }
+    }
+    characterReady = true;
+    setCharacterAction('Idle', 0);
+  } catch (error) {
+    characterLoadFailed = true;
+    console.error('American soldier / animation integration failed:', error);
+  }
+}
+loadPlayableCharacter();
+
 
 const jumpButton = document.querySelector('#jump-button');
 if (jumpButton) {
@@ -465,6 +576,16 @@ function getWallSafeCameraPosition(x, y, z) {
 }
 
 function update(dt) {
+  if (characterReady && playerCharacter) {
+    playerCharacter.position.set(player.x, player.y, player.z);
+    playerCharacter.rotation.y = yaw;
+    if (characterMixer) characterMixer.update(dt);
+    const movingNow = Math.hypot(moveX, moveY) > 0.12;
+    if (!grounded) setCharacterAction(verticalVelocity > 0 ? 'Jump In Place' : 'Fall Loop');
+    else if (movingNow) setCharacterAction(Math.hypot(moveX, moveY) > 0.72 ? 'Run' : 'Walk');
+    else setCharacterAction('Rifle Idle');
+  }
+
   if (!active || !mapReady || debugPaused) return;
   let sx = moveX;
   let sy = moveY;
