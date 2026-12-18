@@ -393,7 +393,7 @@ mapLoader.load(dust2MapUrl,gltf=>{
    // until the player is safely inside the level; this avoids entire walls
    // and floor sections disappearing on mobile/WebGL implementations.
    o.visible=true;
-   o.frustumCulled=false;
+   o.frustumCulled=true;
    if(o.geometry){
     if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();
     o.geometry.computeBoundingSphere();
@@ -628,8 +628,10 @@ function findWalkableSpawn(model,bounds){
   const points=[];
   // A compact 4x4 search grid is sufficient for initial spawn candidates.
   // Each target uses only a 0.5 m local floor search, not a broad raster scan.
-  for(let lf=.12;lf<=.89;lf+=.255){
-   for(let cf=.12;cf<=.89;cf+=.255){
+  // Keep startup bounded on mobile: sample four distributed floor points
+  // per team rather than raycasting dozens of points against every GLB mesh.
+  for(const lf of [.2,.8]){
+   for(const cf of [.25,.75]){
     const target=mapPointAt(
      THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),
      THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf)
@@ -655,8 +657,8 @@ function findWalkableSpawn(model,bounds){
   return spawn;
  }
  // One bounded fallback pass over the outer attacker-side lanes.
- for(let lf=.08;lf<=.30;lf+=.11){
-  for(let cf=.12;cf<=.88;cf+=.19){
+ for(const lf of [.12,.27]){
+  for(const cf of [.25,.75]){
    const target=mapPointAt(lf,cf);
    const found=findWalkableNear(target.x,target.z,.75,mapLayout.spawnZones.attackers);
    if(found){
