@@ -205,9 +205,10 @@ mapLoader.load(dust2MapUrl,gltf=>{
   const b=new THREE.Box3().setFromObject(o),v=b.getSize(new THREE.Vector3());
   // Include larger architectural wall segments too; the old 18-unit cap
   // silently skipped many long walls and building shells in the GLB.
-  if(v.y>1.45&&v.y<30&&v.x>.25&&v.z>.25&&v.x<46&&v.z<46){
+  // Include narrow pillars, door frames and thin wall meshes in broad phase.
+  if(v.y>1.35&&v.y<32&&v.x>.08&&v.z>.08&&v.x<48&&v.z<48){
    const c=b.getCenter(new THREE.Vector3());
-   colliders.push({minX:c.x-v.x*.48,maxX:c.x+v.x*.48,minZ:c.z-v.z*.48,maxZ:c.z+v.z*.48});
+   colliders.push({minX:c.x-v.x*.5,maxX:c.x+v.x*.5,minZ:c.z-v.z*.5,maxZ:c.z+v.z*.5});
   }
  });
  mapBounds=new THREE.Box3().setFromObject(model);
@@ -233,21 +234,20 @@ mapLoader.load(dust2MapUrl,gltf=>{
  }
 },undefined,err=>{console.error('Could not load Dust2 map GLB',err);$('message').textContent='MAP LOAD ERROR';$('hint').textContent='Could not load the Dust2 map file.';});
 function mapWallClear(x,z,radius=.42,baseY=0){
- if(!mapReady&&!mapRoot.children.length)return false;
- const heights=[baseY+.35,baseY+.9,baseY+1.45];
- const directions=12;
- for(const y of heights){
-  for(let i=0;i<directions;i++){
-   const a=i*Math.PI*2/directions;
-   const dir=new THREE.Vector3(Math.cos(a),0,Math.sin(a));
-   mapRaycaster.set(new THREE.Vector3(x,y,z),dir);
-   mapRaycaster.near=.02;mapRaycaster.far=radius;
-   const hits=mapRaycaster.intersectObject(mapRoot,true);
-   if(hits.length&&hits[0].distance<radius-.015)return false;
+  if(!mapReady&&!mapRoot.children.length)return false;
+  // Capsule samples at ankle, torso and shoulder height, with 12 radial rays.
+  const heights=[baseY+.22,baseY+.78,baseY+1.38];
+  for(const y of heights){
+   for(let i=0;i<12;i++){
+    const a=i*Math.PI*2/12,dir=new THREE.Vector3(Math.cos(a),0,Math.sin(a));
+    mapRaycaster.set(new THREE.Vector3(x,y,z),dir);
+    mapRaycaster.near=.015;mapRaycaster.far=radius+.035;
+    const hit=mapRaycaster.intersectObject(mapRoot,true)[0];
+    if(hit&&hit.distance<radius-.025)return false;
+   }
   }
+  return true;
  }
- return true;
-}
 const floorRaycaster=new THREE.Raycaster();
 function floorHeightAt(x,z,maxStepUp=Infinity,referenceY=null){
  const rayTop=mapBounds?mapBounds.max.y+Math.max(10,mapBounds.getSize(new THREE.Vector3()).y*.1):80;
@@ -847,42 +847,39 @@ document.addEventListener('mousedown',e=>{if(e.button===0)shoot()});
 function endRound(win){playSound('round');active=false;if(win)scoreB++;else scoreR++;updateHud();$('message').textContent=win?'ROUND WON':'ROUND LOST';setTimeout(()=>{round++;health=100;armor=100;ammo=30;reserve=90;time=120;updateHud();$('overlay').style.display='grid';$('panel').querySelector('h1').textContent='ROUND '+round;$('panel').querySelector('p').textContent='Next round ready. Deploy when you are ready.';$('start').textContent='DEPLOY';$('message').textContent=''},1600)}
 function hurt(n){playSound('hurt');if(armor>0){let a=Math.min(armor,n*.6);armor-=a;n-=a}health=Math.max(0,health-n);updateHud();if(health<=0)endRound(false)}
 function moveArenaEntity(entity,dx,dz,radius=.38){
- const distance=Math.hypot(dx,dz);
- if(distance<.0001)return;
- const steps=Math.max(1,Math.ceil(distance/.25));
- const sx=dx/steps,sz=dz/steps;
- let x=entity.position.x,z=entity.position.z;
- const baseY=entity===camera?entity.position.y-playerEyeHeight:entity.position.y;
- for(let step=0;step<steps;step++){
-  x+=sx;z+=sz;
-  if(mapBounds){
-   x=THREE.MathUtils.clamp(x,mapBounds.min.x+radius,mapBounds.max.x-radius);
-   z=THREE.MathUtils.clamp(z,mapBounds.min.z+radius,mapBounds.max.z-radius);
+  const distance=Math.hypot(dx,dz);
+  if(distance<.0001)return;
+  // Substeps prevent sprint-speed tunnelling through thin GLB surfaces.
+  const steps=Math.max(1,Math.ceil(distance/Math.max(.09,radius*.42)));
+  const sx=dx/steps,sz=dz/steps,isPlayer=entity===camera;
+  let x=entity.position.x,z=entity.position.z;
+  let baseY=isPlayer?entity.position.y-playerEyeHeight:entity.position.y;
+  function insideMap(nx,nz){
+   return !mapBounds||(nx>=mapBounds.min.x+radius&&nx<=mapBounds.max.x-radius&&nz>=mapBounds.min.z+radius&&nz<=mapBounds.max.z-radius);
   }
-  // Broad-phase against precomputed map bounds; only raycast the detailed GLB
-  // when the entity is actually close to a wall.
-  let nearWall=false;
-  for(let i=0;i<colliders.length;i++){
-   const c=colliders[i];
-   if(x>=c.minX-radius-.15&&x<=c.maxX+radius+.15&&z>=c.minZ-radius-.15&&z<=c.maxZ+radius+.15){nearWall=true;break}
-  }
-  if(nearWall){
-   const y=baseY+.9,directions=6;
-   for(let i=0;i<directions;i++){
-    const a=i*Math.PI*2/directions,dir=new THREE.Vector3(Math.cos(a),0,Math.sin(a));
-    mapRaycaster.set(new THREE.Vector3(x,y,z),dir);mapRaycaster.near=.015;mapRaycaster.far=radius;
-    const hit=mapRaycaster.intersectObject(mapRoot,true)[0];
-    if(hit&&hit.distance<radius){const push=radius-hit.distance+.012;x-=dir.x*push;z-=dir.z*push}
+  function nearSolid(nx,nz){
+   for(let i=0;i<colliders.length;i++){
+    const c=colliders[i];
+    if(nx>=c.minX-radius-.12&&nx<=c.maxX+radius+.12&&nz>=c.minZ-radius-.12&&nz<=c.maxZ+radius+.12)return true;
    }
+   return false;
   }
+  function canOccupy(nx,nz){
+   if(!insideMap(nx,nz))return false;
+   return !nearSolid(nx,nz)||mapWallClear(nx,nz,radius,baseY);
+  }
+  for(let step=0;step<steps;step++){
+   // Axis-separated resolution lets the player slide along walls and corners.
+   const nextX=x+sx;if(canOccupy(nextX,z))x=nextX;
+   const nextZ=z+sz;if(canOccupy(x,nextZ))z=nextZ;
+   const ground=floorHeightAt(x,z,.42,baseY);
+   // Require a walkable surface; allow stair descent, but never step into a pit.
+   if(ground===null||ground<baseY-.72)break;
+   baseY=ground;
+  }
+  entity.position.x=x;entity.position.z=z;
+  entity.position.y=isPlayer?baseY+playerEyeHeight:baseY;
  }
- entity.position.x=x;entity.position.z=z;
- // Limit vertical snapping to a realistic step height. The previous
- // unrestricted downward ray selected rooftops above the player whenever
- // their X/Z footprint overlapped, allowing the player to clip onto map tops.
- const ground=floorHeightAt(x,z,.38,baseY);
- if(ground!==null)entity.position.y=entity===camera?ground+playerEyeHeight:ground;
-}
 function movePlayer(dx,dz){moveArenaEntity(camera,dx,dz,.4)}
 function updateWeaponEffects(dt){
  shotBloom=Math.max(0,shotBloom-dt*.012);
