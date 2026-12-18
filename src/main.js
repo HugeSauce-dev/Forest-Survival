@@ -29,6 +29,7 @@ const downRay = new THREE.Raycaster();
 const ceilingRay = new THREE.Raycaster();
 const down = new THREE.Vector3(0, -1, 0);
 const up = new THREE.Vector3(0, 1, 0);
+const normalMatrix = new THREE.Matrix3();
 const forward = new THREE.Vector3();
 let mapReady = false;
 let mapFloorY = 0;
@@ -210,10 +211,22 @@ function update(dt) {
   let floor = null;
   for (const hit of floorHits) {
     if (!hit.face) continue;
-    const worldNormal = hit.face.normal.clone()
-      .transformDirection(hit.object.matrixWorld);
+    // Use the inverse-transpose normal matrix so rotated/scaled GLB
+    // geometry cannot make vertical wall triangles look like walkable floor.
+    normalMatrix.getNormalMatrix(hit.object.matrixWorld);
+    const worldNormal = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
     const heightDelta = hit.point.y - feetY;
-    if (worldNormal.y > 0.55 && heightDelta <= 0.42 && heightDelta >= -1.85) {
+    const maxWalkableSlopeY = Math.cos(50 * Math.PI / 180);
+    const maxStepUp = 0.24;
+    const canLandFromAbove = !grounded && verticalVelocity <= 0;
+    const withinStepHeight = heightDelta <= maxStepUp;
+    const reachableBelow = heightDelta >= -1.85;
+    if (
+      worldNormal.y >= maxWalkableSlopeY &&
+      withinStepHeight &&
+      reachableBelow &&
+      (grounded || canLandFromAbove)
+    ) {
       floor = hit;
       break;
     }
