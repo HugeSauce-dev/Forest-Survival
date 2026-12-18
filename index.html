@@ -587,7 +587,7 @@ const viewArms=new THREE.Group();
  viewArmSegment([-.13,-.40,-.86],[-.02,-.37,-.81],.04,.03,gloveDetailMat);
  viewArmSegment([.40,-.43,-.75],[.35,-.40,-.68],.038,.028,gloveDetailMat);
  viewArms.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
- gun.add(viewArms);
+ // Do not mount a separate arm pair to the camera: the desert soldier avatar\n// is the player's body. Keeping duplicate camera-parented arms made the view\n// feel like the camera was attached to floating arms instead of the player.\nviewArms.visible=false;
 const muzzleFlash=new THREE.Group();
 const flashMat=new THREE.MeshBasicMaterial({color:0xffb12b,transparent:true,opacity:.95,side:THREE.DoubleSide,depthWrite:false});
 const flashCore=new THREE.Mesh(new THREE.PlaneGeometry(.24,.24),flashMat);
