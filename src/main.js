@@ -613,19 +613,6 @@ function getWallSafeCameraPosition(x, y, z) {
 }
 
 function update(dt) {
-  if (characterReady && playerCharacter) {
-    // Keep the feet planted on the same controller position as the camera.
-    playerCharacter.position.y = player.y - (playerCharacter.userData.footOffset || 0);
-    playerCharacter.position.x = player.x - (playerCharacter.userData.centerOffsetX || 0);
-    playerCharacter.position.z = player.z - (playerCharacter.userData.centerOffsetZ || 0);
-    playerCharacter.rotation.y = yaw + Math.PI;
-    if (characterMixer) characterMixer.update(dt);
-    const movingNow = Math.hypot(moveX, moveY) > 0.12;
-    if (!grounded) setCharacterAction(verticalVelocity > 0 ? 'Jump In Place' : 'Fall Loop');
-    else if (movingNow) setCharacterAction(Math.hypot(moveX, moveY) > 0.72 ? 'Run' : 'Walk');
-    else setCharacterAction('Rifle Idle');
-  }
-
   if (!active || !mapReady || debugPaused) return;
   let sx = moveX;
   let sy = moveY;
@@ -689,6 +676,25 @@ function update(dt) {
     }
     jumpRequested = false;
   }
+
+  // Synchronize the complete soldier rig only after movement and floor
+  // resolution. This removes the one-frame body/camera offset on every move.
+  if (characterReady && playerCharacter) {
+    playerCharacter.position.set(
+      player.x - (playerCharacter.userData.centerOffsetX || 0),
+      player.y - (playerCharacter.userData.footOffset || 0),
+      player.z - (playerCharacter.userData.centerOffsetZ || 0)
+    );
+    playerCharacter.rotation.y = yaw + Math.PI;
+    const movingNow = Math.hypot(sx, sy) > 0.12;
+    if (!grounded) setCharacterAction(verticalVelocity > 0 ? 'Jump In Place' : 'Fall Loop');
+    else if (movingNow) setCharacterAction(Math.hypot(sx, sy) > 0.72 ? 'Run' : 'Walk');
+    else setCharacterAction('Rifle Idle');
+    if (characterMixer) characterMixer.update(dt);
+    // Update bone world matrices after the rig transform and animation.
+    playerCharacter.updateMatrixWorld(true);
+  }
+
   const moving = Math.hypot(sx, sy) > 0.12;
   // CS2-style first-person presentation: compact lower-right weapon,
   // restrained movement bob, and subtle counter-sway.
