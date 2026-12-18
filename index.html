@@ -43,11 +43,14 @@ button:active{filter:brightness(.9);transform:translateY(1px)}
 #jump{background:#c6a36beE;color:#20170c;border-color:#f0d8ad}
 #tactical-map{border-color:#b99a6c;background:#211d17e8}
 #mobile button{box-shadow:0 3px 10px #0008}
+
+#smoke{position:absolute;right:30px;bottom:32px;pointer-events:auto;touch-action:none;border-radius:50%;width:58px;height:58px;padding:0;background:#aeb7b4e8;color:#18201f;font-size:10px;font-weight:900;border:2px solid #fff8}
+@media(max-width:520px){#smoke{right:104px;bottom:28px;width:52px;height:52px}}
 </style>
 </head>
 <body>
 <div id="hud"><canvas id="tactical-map" width="336" height="336" aria-label="Tactical map showing player, enemies, and bomb sites"></canvas><div id="top"><span class="team">TERRORIST</span><span id="round">ROUND 1</span><span id="score">BLUE 0 : 0 RED</span><span id="clock">02:00</span></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="killfeed"></div><div id="stats">♥ <b id="health">100</b> &nbsp; ▰ <b id="armor">100</b><br><span id="status">Secure a site · Plant the bomb</span><br><span id="objective">OBJECTIVE: FIND SITE A OR B</span></div><div id="weapon">RIFLE <small><span id="ammo">15</span> / <span id="reserve">45</span> &nbsp; • &nbsp; R reload</small></div><div id="message"></div></div>
-<div id="cash">$8000</div><button id="shop-toggle">BUY [B]</button><div id="buy-menu"><div id="buy-panel"><div id="buy-head"><h2>WEAPON BUY MENU</h2><span id="buy-balance">$8000</span></div><div id="buy-grid"></div><div id="buy-foot"><span>Choose a weapon to purchase and equip.</span><button id="buy-close">CLOSE</button></div></div></div><div id="mobile"><div id="move" class="pad"><div class="stick"></div></div><button id="fire">FIRE</button><button id="reload">RELOAD</button><button id="plant">PLANT</button><button id="jump">JUMP</button></div>
+<div id="cash">$8000</div><button id="shop-toggle">BUY [B]</button><div id="buy-menu"><div id="buy-panel"><div id="buy-head"><h2>WEAPON BUY MENU</h2><span id="buy-balance">$8000</span></div><div id="buy-grid"></div><div id="buy-foot"><span>Choose a weapon to purchase and equip.</span><button id="buy-close">CLOSE</button></div></div></div><div id="mobile"><div id="move" class="pad"><div class="stick"></div></div><button id="fire">FIRE</button><button id="reload">RELOAD</button><button id="plant">PLANT</button><button id="jump">JUMP</button><button id="smoke">SMOKE</button></div>
 <div id="overlay"><div id="panel"><h1>DUST2 · TERRORIST VS COUNTER-TERRORIST</h1><p>Fight across the imported Dust2 map with Terrorists and Counter-Terrorists spawning on opposite sides.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · B buy weapons · R reload · E plant bomb<br><b>Mobile:</b> Left joystick move · Drag screen to aim · FIRE · JUMP · RELOAD · hold PLANT</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div><div style="margin-top:9px;font-size:10px;color:#9e8d70">Map model: vrchris · Sketchfab · CC BY 4.0</div></div></div>
 <script type="module">
 import * as THREE from 'three';
@@ -117,6 +120,8 @@ function loadCharacterAssets(){
   console.info('Animation libraries loaded',soldierClips.length,'clips');
  }),2600);
 }
+const activeSmokeGrenades=[],smokeClouds=[];
+let smokeAvailable=true;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xb8b2a2);scene.fog=new THREE.Fog(0xb8b2a2,58,152);
 // Physically based desert atmosphere, with a procedural high-altitude cloud layer.
 const skyDome=new Sky();skyDome.scale.setScalar(450);skyDome.material.uniforms.turbidity.value=7.2;skyDome.material.uniforms.rayleigh.value=2.1;skyDome.material.uniforms.mieCoefficient.value=.0045;skyDome.material.uniforms.mieDirectionalG.value=.82;scene.add(skyDome);
@@ -626,7 +631,7 @@ function start(){
 $('start').disabled=true;$('start').textContent='LOADING DUST2 MAP…';$('hint').textContent='Loading Dust2 geometry and concrete surface textures…';$('start').onclick=start;
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==renderer.domElement&&active&&matchMedia('(pointer:fine)').matches){/* click to resume aim */}});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.45,Math.min(1.45,pitch));camera.rotation.set(pitch,yaw,0,'YXZ')}});
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'){e.preventDefault();if(jumpHeight<=.02)jumpVelocity=7.2}if(e.code==='KeyB'){e.preventDefault();shopOpen?closeBuyMenu():openBuyMenu()}if(e.code==='KeyR')reload()});document.addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyG'){e.preventDefault();throwSmoke()}if(e.code==='Space'){e.preventDefault();if(jumpHeight<=.02)jumpVelocity=7.2}if(e.code==='KeyB'){e.preventDefault();shopOpen?closeBuyMenu():openBuyMenu()}if(e.code==='KeyR')reload()});document.addEventListener('keyup',e=>keys[e.code]=false);
 renderer.domElement.addEventListener('click',()=>{if(active&&matchMedia('(pointer:fine)').matches&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.()});
 function ejectShell(){
  const casing=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.075,8),new THREE.MeshStandardMaterial({color:0xc69a42,metalness:.72,roughness:.32}));
@@ -979,7 +984,56 @@ function drawTacticalMap(dt){
  ctx.fillStyle='#dce4eb';ctx.font='bold 13px Arial';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText('DUST2',pad,5);
  ctx.fillStyle='#f15d56';ctx.beginPath();ctx.arc(w-23,12,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#dce4eb';ctx.textAlign='right';ctx.fillText('COUNTER-TERRORIST',w-34,5);
 }
-function update(dt){drawTacticalMap(dt);updateDustAtmosphere(dt);updateWeaponEffects(dt);if(shopOpen){updateHud();return}updateProjectiles(dt);updateBombObjective(dt);const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;if(!plantedBomb)time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=6*dt;if(keys.ControlLeft)speed*=.55;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;if(jumpHeight>0||jumpVelocity>0){jumpVelocity-=19*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);if(jumpHeight===0)jumpVelocity=0}movePlayer(dx,dz);if(jumpHeight>0&&mapOctreeReady){mapCollisionCapsule.start.set(camera.position.x,camera.position.y-playerEyeHeight+.5,camera.position.z);mapCollisionCapsule.end.set(camera.position.x,camera.position.y-playerEyeHeight+1.72,camera.position.z);if(jumpVelocity>0&&mapOctree.capsuleIntersect(mapCollisionCapsule)){jumpVelocity=0;jumpHeight=Math.max(0,jumpHeight-.08);camera.position.y-=.08}}updatePlayerAvatar(dt,Math.hypot(dx,dz)>.012,jumpHeight>.04||jumpVelocity>.1);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
+
+function createSmokeTexture(){
+ const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+ const g=x.createRadialGradient(64,64,4,64,64,62);
+ g.addColorStop(0,'rgba(226,229,224,.72)');g.addColorStop(.38,'rgba(190,198,193,.48)');g.addColorStop(.72,'rgba(155,166,160,.18)');g.addColorStop(1,'rgba(130,142,136,0)');
+ x.fillStyle=g;x.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+const smokeTexture=createSmokeTexture();
+function throwSmoke(){
+ if(!active||shopOpen||!smokeAvailable)return;
+ smokeAvailable=false;
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),new THREE.MeshStandardMaterial({color:0x66716d,metalness:.55,roughness:.38}));
+ const direction=new THREE.Vector3(-Math.sin(yaw),.16,-Math.cos(yaw));
+ mesh.position.copy(camera.position).add(direction.clone().multiplyScalar(.8));scene.add(mesh);
+ activeSmokeGrenades.push({mesh,velocity:direction.multiplyScalar(10).add(new THREE.Vector3(0,2.6,0)),age:0});
+ $('message').textContent='SMOKE OUT';setTimeout(()=>{if($('message').textContent==='SMOKE OUT')$('message').textContent=''},650);
+}
+function deploySmoke(position){
+ const sprites=[],count=isMobile?16:24;
+ for(let i=0;i<count;i++){
+  const material=new THREE.SpriteMaterial({map:smokeTexture,color:0xd5dbd6,transparent:true,opacity:.62,depthWrite:false});
+  const sprite=new THREE.Sprite(material),angle=i*2.399963,rad=Math.sqrt((i+.5)/count)*.92;
+  sprite.position.set(Math.cos(angle)*rad,((i%5)-2)*.22,Math.sin(angle)*rad);sprite.scale.set(.9+(i%4)*.16,.9+(i%4)*.16,1);
+  scene.add(sprite);sprites.push(sprite);
+ }
+ smokeClouds.push({center:position.clone(),sprites,age:0,duration:20,radius:0});
+}
+function updateSmokeGrenades(dt){
+ for(let i=activeSmokeGrenades.length-1;i>=0;i--){
+  const g=activeSmokeGrenades[i];g.age+=dt;g.velocity.y-=9.8*dt;
+  const next=g.mesh.position.clone().addScaledVector(g.velocity,dt);
+  if(mapOctreeReady){const probe=new THREE.Raycaster(next.clone().add(new THREE.Vector3(0,.25,0)),new THREE.Vector3(0,-1,0),0,.55);const floor=probe.intersectObject(mapRoot,true)[0];if(floor&&g.velocity.y<0){next.y=floor.point.y+.13;g.velocity.set(g.velocity.x*.55,0,g.velocity.z*.55);g.age=Math.max(g.age,.8)}}
+  g.mesh.position.copy(next);
+  if(g.age>=1.05){deploySmoke(g.mesh.position);scene.remove(g.mesh);g.mesh.geometry.dispose();g.mesh.material.dispose();activeSmokeGrenades.splice(i,1)}
+ }
+}
+function updateSmokeClouds(dt){
+ for(let i=smokeClouds.length-1;i>=0;i--){
+  const c=smokeClouds[i];c.age+=dt;c.radius=Math.min(5.1,c.radius+dt*2.15);
+  const fade=c.age>c.duration-3?Math.max(0,(c.duration-c.age)/3):1;
+  c.sprites.forEach((sprite,j)=>{const a=j*2.399963,rad=Math.sqrt((j+.5)/c.sprites.length)*c.radius;sprite.position.set(c.center.x+Math.cos(a)*rad,c.center.y+.65+((j%5)-2)*.38,c.center.z+Math.sin(a)*rad);const size=1.9+(j%4)*.34;sprite.scale.set(size,size,1);sprite.material.opacity=.56*fade});
+  if(c.age>=c.duration){c.sprites.forEach(sprite=>{scene.remove(sprite);sprite.material.dispose()});smokeClouds.splice(i,1)}
+ }
+}
+function smokeBlocksLine(from,to){
+ const segment=to.clone().sub(from),lenSq=segment.lengthSq();if(lenSq<.001)return false;
+ return smokeClouds.some(c=>{const t=THREE.MathUtils.clamp(c.center.clone().sub(from).dot(segment)/lenSq,0,1);const closest=from.clone().addScaledVector(segment,t);return closest.distanceTo(c.center)<Math.max(1.2,c.radius*.92)});
+}
+
+function update(dt){drawTacticalMap(dt);updateDustAtmosphere(dt);updateWeaponEffects(dt);updateSmokeGrenades(dt);updateSmokeClouds(dt);if(shopOpen){updateHud();return}updateProjectiles(dt);updateBombObjective(dt);const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;if(!plantedBomb)time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=6*dt;if(keys.ControlLeft)speed*=.55;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;if(jumpHeight>0||jumpVelocity>0){jumpVelocity-=19*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);if(jumpHeight===0)jumpVelocity=0}movePlayer(dx,dz);if(jumpHeight>0&&mapOctreeReady){mapCollisionCapsule.start.set(camera.position.x,camera.position.y-playerEyeHeight+.5,camera.position.z);mapCollisionCapsule.end.set(camera.position.x,camera.position.y-playerEyeHeight+1.72,camera.position.z);if(jumpVelocity>0&&mapOctree.capsuleIntersect(mapCollisionCapsule)){jumpVelocity=0;jumpHeight=Math.max(0,jumpHeight-.08);camera.position.y-=.08}}updatePlayerAvatar(dt,Math.hypot(dx,dz)>.012,jumpHeight>.04||jumpVelocity>.1);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
 
 if(touchFire||mouseFire)shoot();
 for(const b of bots){
@@ -994,7 +1048,7 @@ for(const b of bots){
    const toPlayer=aim.sub(eye),sightDistance=toPlayer.length();
    botSightRay.set(eye,toPlayer.normalize());botSightRay.near=.08;botSightRay.far=Math.max(.08,sightDistance-.55);
    const obstruction=botSightRay.intersectObject(mapRoot,true)[0];
-   b.userData.hasSight=!obstruction;
+   b.userData.hasSight=!obstruction&&!smokeBlocksLine(eye,camera.position);
   }
   const canEngage=!plantedBomb&&dist<24&&b.userData.hasSight;
   const moving=plantedBomb?dist>1.8:(!canEngage||dist>7);
@@ -1047,5 +1101,5 @@ renderer.domElement.addEventListener('pointercancel',stopLook);
 renderer.domElement.addEventListener('lostpointercapture',stopLook);
 addEventListener('blur',()=>{lookPointer=null});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)lookPointer=null});
-$('shop-toggle').addEventListener('click',()=>shopOpen?closeBuyMenu():openBuyMenu());$('buy-close').addEventListener('click',closeBuyMenu);$('buy-grid').addEventListener('click',e=>{const card=e.target.closest('[data-weapon]');if(card)buyWeapon(Number(card.dataset.weapon))});$('fire').addEventListener('pointerdown',e=>{e.preventDefault();if(!shopOpen)touchFire=true});$('fire').addEventListener('pointerup',()=>touchFire=false);$('fire').addEventListener('pointercancel',()=>touchFire=false);$('reload').addEventListener('click',reload);function doJump(){if(!active||shopOpen||jumpHeight>.02)return;jumpVelocity=7.2}$('jump').addEventListener('pointerdown',e=>{e.preventDefault();doJump()});$('plant').addEventListener('pointerdown',e=>{e.preventDefault();keys.KeyE=true});$('plant').addEventListener('pointerup',()=>keys.KeyE=false);$('plant').addEventListener('pointercancel',()=>keys.KeyE=false);
+$('shop-toggle').addEventListener('click',()=>shopOpen?closeBuyMenu():openBuyMenu());$('buy-close').addEventListener('click',closeBuyMenu);$('buy-grid').addEventListener('click',e=>{const card=e.target.closest('[data-weapon]');if(card)buyWeapon(Number(card.dataset.weapon))});$('fire').addEventListener('pointerdown',e=>{e.preventDefault();if(!shopOpen)touchFire=true});$('fire').addEventListener('pointerup',()=>touchFire=false);$('fire').addEventListener('pointercancel',()=>touchFire=false);$('reload').addEventListener('click',reload);function doJump(){if(!active||shopOpen||jumpHeight>.02)return;jumpVelocity=7.2}$('jump').addEventListener('pointerdown',e=>{e.preventDefault();doJump()});$('plant').addEventListener('pointerdown',e=>{e.preventDefault();keys.KeyE=true});$('plant').addEventListener('pointerup',()=>keys.KeyE=false);$('plant').addEventListener('pointercancel',()=>keys.KeyE=false);$('smoke').addEventListener('pointerdown',e=>{e.preventDefault();throwSmoke()});
 </script></body></html>
