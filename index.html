@@ -443,17 +443,27 @@ function findWalkableSpawn(model,bounds){
  const center=bounds.getCenter(new THREE.Vector3());
  const axis=mapLongAxis(bounds),crossAxis=axis==='x'?'z':'x';
  mapLayout={axis,minLong:bounds.min[axis],maxLong:bounds.max[axis],minCross:bounds.min[crossAxis],maxCross:bounds.max[crossAxis],center};
- // Team deployment areas sit at opposite short ends of Dust2, never at mid-map.
+ // Wide deployment pads at the two opposite ends of Dust2. The cross-lane
+ // range is intentionally broad so the pads cover the real T/CT compounds,
+ // rather than a thin strip through the middle of each end.
  mapLayout.spawnZones={
-  attackers:{name:'T SPAWN',longMin:.075,longMax:.235,crossMin:.34,crossMax:.66},
-  defenders:{name:'CT SPAWN',longMin:.765,longMax:.925,crossMin:.34,crossMax:.66}
+  attackers:{name:'T SPAWN',longMin:.035,longMax:.245,crossMin:.14,crossMax:.86},
+  defenders:{name:'CT SPAWN',longMin:.755,longMax:.965,crossMin:.14,crossMax:.86}
  };
  const zone=mapLayout.spawnZones.attackers;
- const longSlots=[.18,.34,.50,.66,.82],crossSlots=[.22,.38,.50,.62,.78];
+ // Search a grid across the whole T pad; each candidate is checked against
+ // triangle collision, floor slope, overhead clearance and the player capsule.
+ const longSlots=[.12,.28,.44,.60,.76,.92],crossSlots=[.12,.28,.44,.60,.76,.92];
  for(const lf of longSlots)for(const cf of crossSlots){
   const target=mapPointAt(THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf));
-  const spawn=findWalkableNear(target.x,target.z,5,zone);
-  if(spawn){mapLayout.playerSpawnFraction=(spawn[axis]-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);mapLayout.playerSpawnCrossFraction=(spawn[crossAxis]-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);mapLayout.playerSpawnZone='attackers';return spawn;}
+  const spawn=findWalkableNear(target.x,target.z,2.5,zone);
+  if(spawn){
+   mapLayout.playerSpawnFraction=(spawn[axis]-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);
+   mapLayout.playerSpawnCrossFraction=(spawn[crossAxis]-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
+   mapLayout.playerSpawnZone='attackers';
+   mapLayout.teamSpawnPoints={attackers:[spawn.clone()],defenders:[]};
+   return spawn;
+  }
  }
  console.warn('No collision-safe floor found inside Dust2 T spawn zone');
  return null;
@@ -841,19 +851,24 @@ function makeBot(i){
 function findBotSpawn(index){
  if(!mapLayout?.spawnZones)return null;
  const zone=mapLayout.spawnZones.defenders;
- const longSlots=[.18,.38,.58,.78,.88,.48],crossSlots=[.38,.62,.5,.44,.56,.34];
- const offset=(Math.random()-.5)*.012;
- const lf=THREE.MathUtils.clamp(longSlots[index%longSlots.length]+offset,.08,.92);
- const cf=crossSlots[index%crossSlots.length];
- const target=mapPointAt(THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf));
- let found=findWalkableNear(target.x,target.z,3,zone);
- if(found)return found;
- for(let n=0;n<30;n++){
-  const alt=mapPointAt(zone.longMin+Math.random()*(zone.longMax-zone.longMin),zone.crossMin+Math.random()*(zone.crossMax-zone.crossMin));
-  found=findWalkableNear(alt.x,alt.z,2,zone);
-  if(found)return found;
+ const longSlots=[.12,.30,.48,.66,.84,.42],crossSlots=[.24,.76,.50,.38,.62,.88];
+ const occupied=bots.map(bot=>bot.position);
+ // Try separated, deterministic positions first so bots do not stack on one
+ // spawn point; then sample the full CT pad for a valid floor.
+ for(let attempt=0;attempt<48;attempt++){
+  const slot=attempt<6?attempt:(attempt-6);
+  const lf=attempt<6?longSlots[slot]:.08+Math.random()*.84;
+  const cf=attempt<6?crossSlots[slot]:.08+Math.random()*.84;
+  const target=mapPointAt(
+   THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),
+   THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf)
+  );
+  const found=findWalkableNear(target.x,target.z,2.25,zone);
+  if(!found)continue;
+  if(occupied.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<1.8))continue;
+  return found;
  }
- console.warn('No collision-safe floor found inside Dust2 CT spawn zone for bot',index);
+ console.warn('No separated collision-safe floor found inside Dust2 CT spawn zone for bot',index);
  return null;
 }
 function spawnBots(){
