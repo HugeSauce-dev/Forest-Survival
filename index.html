@@ -6,7 +6,6 @@
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b10;color:#fff;font-family:Arial,Helvetica,sans-serif}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 4px #000}#top{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:18px;align-items:center;background:#101820d9;padding:9px 18px;border:1px solid #ffffff22;border-radius:8px;font-weight:700;font-size:13px;white-space:nowrap}.team{color:#e8b35b}#stats{position:absolute;bottom:18px;left:18px;background:#101820dc;padding:12px 16px;border-radius:8px;border:1px solid #ffffff22;font-size:14px;line-height:1.7}#weapon{position:absolute;right:20px;bottom:20px;text-align:right;font-weight:700;font-size:20px}#weapon small{display:block;font-size:12px;color:#bbb;margin-top:5px}#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:var(--gap,5px);width:auto;height:auto}#cross i{display:block;background:#eaf5e9;box-shadow:0 0 3px #000;border-radius:1px}#cross i:nth-child(odd){width:2px;height:7px}#cross i:nth-child(even){width:7px;height:2px}#cross.hit i{background:#f4c45e}#killfeed{position:absolute;right:18px;top:68px;display:flex;flex-direction:column;gap:5px;align-items:flex-end;font-size:12px;font-weight:700}#killfeed span{background:#101820d9;border-right:3px solid #d99b42;padding:7px 10px;border-radius:3px}#message{position:absolute;top:25%;left:50%;transform:translateX(-50%);font-size:22px;font-weight:bold;color:#f5d28b;text-align:center}#overlay{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#07111bd9,#07111bf2);z-index:5;text-align:center;padding:22px}#panel{max-width:520px;background:#111a23;border:1px solid #ffffff24;border-radius:14px;padding:28px;box-shadow:0 20px 70px #000}h1{margin:0 0 8px;font-size:36px;letter-spacing:2px}#panel p{color:#c1cbd2;line-height:1.5}button{background:#d99b42;color:#17120b;border:0;border-radius:7px;padding:14px 25px;font-weight:800;font-size:16px}#hint{font-size:12px;color:#9eabb5;margin-top:15px}#mobile{position:fixed;inset:0;display:none;pointer-events:none;z-index:3}.pad{position:absolute;bottom:24px;width:140px;height:140px;border-radius:50%;background:#ffffff18;border:1px solid #ffffff44;pointer-events:auto;touch-action:none}.stick{position:absolute;width:54px;height:54px;left:43px;top:43px;border-radius:50%;background:#ffffff55;border:1px solid #ffffff88}#move{left:20px}#fire,#reload{position:absolute;right:30px;pointer-events:auto;touch-action:none;border-radius:50%;width:64px;height:64px;background:#d99b42dd;color:#111;font-weight:bold;border:2px solid #fff6}#fire{bottom:185px}#reload{bottom:110px;width:48px;height:48px;font-size:11px}#plant{position:absolute;right:90px;bottom:110px;width:48px;height:48px;padding:0;font-size:11px;border-radius:50%;pointer-events:auto;touch-action:none;background:#58b8e8dd;color:#07111b;border:2px solid #fff6}#mobile.on{display:block}@media(pointer:coarse){#weapon{bottom:18px;right:15px;font-size:16px}#stats{bottom:18px;left:12px;padding:8px 10px}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
 <body>
 <div id="hud"><div id="top"><span class="team">COUNTER-STRIKE 3D</span><span id="round">ROUND 1</span><span id="score">BLUE 0 : 0 RED</span><span id="clock">02:00</span></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="killfeed"></div><div id="stats">♥ <b id="health">100</b> &nbsp; ▰ <b id="armor">100</b><br><span id="status">Secure a site · Plant the bomb</span><br><span id="objective">OBJECTIVE: FIND SITE A OR B</span></div><div id="weapon">RIFLE <small><span id="ammo">30</span> / 90 &nbsp; • &nbsp; R reload</small></div><div id="message"></div></div>
@@ -14,7 +13,7 @@
 <div id="overlay"><div id="panel"><h1>COUNTER-STRIKE 3D</h1><p>A tactical first-person team shooter prototype. Fight through a sandstone desert tactical arena inspired by classic three-lane bomb maps.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · 1–7 switch guns · R reload · E plant bomb · Shift sprint<br><b>Mobile:</b> Left pad move · Swipe screen to look · FIRE / PLANT buttons</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div></div></div>
 <script type="module">
 import * as THREE from 'three';
-import { Sky } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/objects/Sky.js';
+import { Sky } from 'three/addons/objects/Sky.js';
 import soldierModelUrl from './american_soldier_rigged.glb?url';
 import ak47ModelUrl from './rifle__ak-47_ver.2_weapon_model_cs2.glb?url';
 import dust2MapUrl from './de_dust2_-_cs_map.glb?url';
@@ -25,8 +24,8 @@ import actionPackUrl from './a6-actions.glb?url';
 import combatPackUrl from './a8-weapon-combat.glb?url';
 import desertSoldierUrl from './desert-soldier.glb?url';
 import concreteDetailUrl from './concrete_1k/textures/concrete_diff_1k.jpg?url';
-import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
-import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/FBXLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import p90Url from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/Animated FPS Guns - Jun 2018/FBX/P90.fbx?url';
 import pistolUrl from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/Animated FPS Guns - Jun 2018/FBX/Pistol.fbx?url';
 import revolverUrl from './Animated FPS Guns - Jun 2018-20261218T011308Z-1-001/Animated FPS Guns - Jun 2018/FBX/Revolver.fbx?url';
@@ -43,7 +42,7 @@ const impactMetalPool=Object.values(import.meta.glob('./impactMetal_medium_*.ogg
 const impactWoodPool=Object.values(import.meta.glob('./impactWood_medium_*.ogg',{eager:true,query:'?url',import:'default'}));
 const impactGlassPool=Object.values(import.meta.glob('./impactGlass_medium_*.ogg',{eager:true,query:'?url',import:'default'}));
 const impactSoftPool=Object.values(import.meta.glob('./impactSoft_medium_*.ogg',{eager:true,query:'?url',import:'default'}));
-import { clone as cloneSkinned } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null, desertSoldierTemplate=null;
 let playerAvatar=null,playerEyeHeight=1.62;
 const animationPackUrls=[locomotionUrl,idlePackUrl,jumpPackUrl,actionPackUrl,combatPackUrl];
