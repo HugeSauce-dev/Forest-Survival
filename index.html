@@ -1015,28 +1015,32 @@ function start(){
   if(!selectPlayerSpawn(selectedSpawnTeam))throw new Error('No verified spawn is available on the selected side');
   jumpHeight=0;jumpVelocity=0;
   faceMapFromSpawn();
-  camera.position.set(playerSpawn.x,playerSpawn.y+playerEyeHeight,playerSpawn.z);
-  camera.rotation.set(pitch,yaw,0,'YXZ');
-  camera.updateMatrixWorld(true);
-  if(playerAvatar)playerAvatar.position.set(playerSpawn.x,playerSpawn.y,playerSpawn.z);
-  // Lock the first-person camera to the validated T-side spawn and render
-  // the actual Dust2 scene before fading away the deployment preview.
+  // Revalidate the chosen pad and place the camera at the player's eye height.
+  // This prevents the transition from entering an active round with a stale,
+  // blocked, or missing spawn position.
+  if(!resetPlayerToSpawn())throw new Error('The selected spawn is no longer safe');
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld(true);
   if(playerAvatar){playerAvatar.visible=true;playerAvatar.position.set(playerSpawn.x,playerSpawn.y,playerSpawn.z);playerAvatar.rotation.y=yaw+Math.PI;}
+  // Paint one first-person frame before hiding the deployment overlay.
   renderer.render(scene,camera);
-  active=true;
+  $('message').textContent='';
+  $('mobile').classList.add('on');
   document.body.classList.remove('deploying');
   document.body.classList.add('game-starting');
   $('overlay').style.display='grid';
-  $('mobile').classList.add('on');
-  setTimeout(()=>{ $('overlay').style.display='none';document.body.classList.remove('game-starting'); },300);
-  $('message').textContent='';
-  $('hint').textContent='Entering Dust2…';
+  active=true;
   updateObjectiveHud();
   last=performance.now();
+  // Always finish the transition, even if a browser delays a paint frame.
+  requestAnimationFrame(()=>{
+   requestAnimationFrame(()=>{
+    $('overlay').style.display='none';
+    document.body.classList.remove('game-starting');
+    $('hint').textContent=(selectedSpawnTeam==='attackers'?'T SPAWN':'CT SPAWN')+' · solo deployment · no bots';
+   });
+  });
   // Player-only deployment: do not create or spawn any bots.
-  $('hint').textContent=(selectedSpawnTeam==='attackers'?'T SPAWN':'CT SPAWN')+' · solo deployment · no bots';
  }catch(error){
   active=false;
   document.body.classList.remove('game-starting');
@@ -1055,12 +1059,17 @@ $('start').disabled=false;$('start').textContent='DEPLOY';$('hint').textContent=
 // round is starting, so overlapping touch/pointer/click events are safe.
 function deployFromControl(e){
  if(e){e.preventDefault?.();e.stopPropagation?.();}
+ // Ignore the synthetic click that can follow a touch/pointer activation,
+ // and ignore repeated presses once the transition has begun.
+ if(active||startInProgress)return;
+ $('start').disabled=true;
  $('start').textContent=mapReady?'STARTING…':'WAITING FOR MAP…';
  $('hint').textContent=mapReady?'Starting your round…':'Deploy request received. Waiting for Dust2 and a safe spawn…';
  start();
+ if(!active&&!startInProgress)$('start').disabled=false;
 }
-$('start').addEventListener('touchstart',deployFromControl,{passive:false});
-$('start').addEventListener('pointerdown',e=>{if(e.pointerType==='touch')deployFromControl(e);},{passive:false});
+// A single click path works for mouse, touch and Android's synthesized click.
+// Multiple touchstart/pointerdown/click listeners previously raced each other.
 $('start').addEventListener('click',deployFromControl);
 
 function ejectShell(){
