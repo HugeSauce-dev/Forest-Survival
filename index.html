@@ -466,9 +466,10 @@ mapLoader.load(dust2MapUrl,gltf=>{
   // Until it finishes, movement uses the already-built conservative wall bounds.
   const collisionBuild=()=>{
    try{
+    mapRoot.updateMatrixWorld(true);
     mapOctree.fromGraphNode(model);
     mapOctreeReady=true;
-    console.info('Dust2 triangle collision octree ready');
+    console.info('Dust2 triangle collision octree ready for player and bot capsules');
     if(!active)$('hint').textContent='Full-scale Dust2 ready · DEPLOY';
    }catch(error){
     mapOctreeReady=false;
@@ -1045,7 +1046,11 @@ function moveArenaEntity(entity,dx,dz,radius=.38){
     mapCollisionCapsule.start.set(nx,baseY+jumpOffset+radius+.025,nz);
     mapCollisionCapsule.end.set(nx,baseY+jumpOffset+1.72-radius,nz);
     const collision=mapOctree.capsuleIntersect(mapCollisionCapsule);
-    return collision===false||collision===null;
+    // Three.js Octree returns a collision object on overlap and a falsy
+    // value when the capsule is clear. Treat all falsy no-hit results alike
+    // across Three.js versions (false/null), rather than accidentally
+    // freezing actors if a version returns undefined.
+    return !collision;
    }
    return !nearSolid(nx,nz)||mapWallClear(nx,nz,radius,baseY);
   }
