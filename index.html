@@ -95,6 +95,8 @@ let playerAvatar=null,playerEyeHeight=1.62;
 let yaw=0,pitch=0;
 // Shared input state used by keyboard movement, objectives and HUD updates.
 const keys=Object.create(null);
+// Compatibility alias for any capitalized keyboard-state references in cached or older game code.
+const Keys=keys;
 let moveTouch={x:0,y:0},lookTouch={x:0,y:0};
 let bots=[];
 let playerActionState='idle',playerActionUntil=0;
