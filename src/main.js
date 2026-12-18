@@ -262,6 +262,59 @@ async function loadPlayableCharacter() {
       makeLimb([0.24, -0.13, -0.80], [0.19, -0.20, -0.91], 0.075, gloveMat);
       viewArms.add(fallbackArms);
     }
+    // The soldier asset supplies forearms but no distinct hand meshes.
+    // Add camera-mounted tactical gloves so both arms visibly end in hands
+    // and can be seen gripping the AK in the first-person view.
+    const hasNamedHands = (() => {
+      let found = false;
+      firstPersonArms?.traverse((obj) => {
+        if ((obj.isMesh || obj.isSkinnedMesh) && /(hand|palm|glove|finger)/i.test([obj.name, obj.parent?.name].join(' '))) found = true;
+      });
+      return found;
+    })();
+    if (!hasNamedHands) {
+      const gloveMaterial = new THREE.MeshStandardMaterial({
+        color: 0x30352b, roughness: 0.94, metalness: 0
+      });
+      const addGloveHand = (x, y, z, side) => {
+        const hand = new THREE.Group();
+        hand.position.set(x, y, z);
+        hand.rotation.set(-0.22, side * 0.16, side * -0.18);
+        const palm = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 10), gloveMaterial);
+        palm.scale.set(0.82, 1.12, 0.52);
+        palm.renderOrder = 26;
+        hand.add(palm);
+        // Four short articulated-looking fingers across the front of the palm.
+        for (let i = 0; i < 4; i++) {
+          const finger = new THREE.Mesh(
+            new THREE.CapsuleGeometry(0.014, 0.055 - i * 0.004, 3, 6),
+            gloveMaterial
+          );
+          finger.position.set((i - 1.5) * 0.031, -0.073 + Math.abs(i - 1.5) * 0.008, -0.018);
+          finger.rotation.z = (i - 1.5) * -0.10;
+          finger.renderOrder = 26;
+          hand.add(finger);
+        }
+        const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.017, 0.052, 3, 6), gloveMaterial);
+        thumb.position.set(side * 0.075, -0.012, -0.006);
+        thumb.rotation.z = side * -0.85;
+        thumb.renderOrder = 26;
+        hand.add(thumb);
+        hand.traverse(obj => {
+          if (obj.isMesh) {
+            obj.frustumCulled = false;
+            obj.renderOrder = 26;
+            obj.material.depthTest = false;
+            obj.material.depthWrite = false;
+          }
+        });
+        viewArms.add(hand);
+      };
+      // Place the hands at the sleeve ends around the weapon's grip/fore-end.
+      addGloveHand(0.19, -0.235, -0.83, 1);
+      addGloveHand(-0.19, -0.245, -0.86, -1);
+    }
+
     characterModel.traverse((obj) => {
       if (obj.isMesh) {
         obj.frustumCulled = true;
