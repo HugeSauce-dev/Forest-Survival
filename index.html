@@ -321,6 +321,7 @@ const mat=(c,r=.85,m=0)=>{const key=[c,r,m].join(':');if(!materialCache.has(key)
 const boxGeometry=(x,y,z)=>{const key=[x,y,z].join(':');if(!boxGeometryCache.has(key))boxGeometryCache.set(key,new THREE.BoxGeometry(x,y,z));return boxGeometryCache.get(key)};
 let mapReady=false,mapBounds=null,playerSpawn=null;
 const objectiveSites=[];
+const spawnZoneVisuals=[];
 let plantedBomb=null,bombPlantProgress=0,bombDefuseProgress=0,bombTime=35,bombDefuser=null;
 // Collected from the imported GLB for lightweight map collision metadata.
 const colliders=[];
@@ -498,6 +499,7 @@ mapLoader.load(dust2MapUrl,gltf=>{
  scene.fog.far=Math.max(135,mapSpan.length()*1.55);
  playerSpawn=findWalkableSpawn(model,mapBounds);
  if(playerSpawn){
+  createSpawnZoneMarkers();
   // Preserve the elevated map preview until DEPLOY; start() switches to
   // the validated player spawn and first-person camera.
   // Face from the T-side spawn down the map's long axis toward the opposite team.
@@ -796,6 +798,45 @@ function findWalkableSpawn(model,bounds){
  console.error('Dust2 spawn scan failed', {bounds:bounds.min.toArray().concat(bounds.max.toArray()),axis,attackers:attackers.length,defenders:defenders.length,gridFloors:gridFloors.length});
  return null;
 }
+function createSpawnZoneMarkers(){
+ spawnZoneVisuals.forEach(marker=>scene.remove(marker));
+ spawnZoneVisuals.length=0;
+ if(!mapLayout?.teamSpawnPoints)return;
+ const teams=[
+  {key:'attackers',label:'T SPAWN',color:0xe5a64d},
+  {key:'defenders',label:'CT SPAWN',color:0x58b8e8}
+ ];
+ teams.forEach(team=>{
+  const points=mapLayout.teamSpawnPoints[team.key]||[];
+  points.forEach((point,index)=>{
+   const marker=new THREE.Group();
+   marker.name=team.label.replace(' ','_')+'_ZONE_'+index;
+   const disc=new THREE.Mesh(new THREE.CircleGeometry(.92,28),new THREE.MeshBasicMaterial({color:team.color,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide}));
+   disc.rotation.x=-Math.PI/2;disc.position.y=.035;marker.add(disc);
+   const ring=new THREE.Mesh(new THREE.TorusGeometry(.94,.065,6,32),new THREE.MeshBasicMaterial({color:team.color,transparent:true,opacity:.92,depthWrite:false}));
+   ring.rotation.x=Math.PI/2;ring.position.y=.09;marker.add(ring);
+   const beacon=new THREE.Mesh(new THREE.CylinderGeometry(.035,.12,1.35,8),new THREE.MeshBasicMaterial({color:team.color,transparent:true,opacity:.24,depthWrite:false}));
+   beacon.position.y=.72;marker.add(beacon);
+   if(index===0){
+    const canvas=document.createElement('canvas');canvas.width=256;canvas.height=96;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#17130ddd';ctx.fillRect(5,8,246,80);
+    ctx.strokeStyle='#ffffffaa';ctx.lineWidth=4;ctx.strokeRect(5,8,246,80);
+    ctx.fillStyle='#fff';ctx.font='bold 30px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(team.label,128,48);
+    const texture=new THREE.CanvasTexture(canvas);
+    const label=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false}));
+    label.position.y=2.15;label.scale.set(2.5,.94,1);marker.add(label);
+   }
+   marker.position.copy(point);scene.add(marker);spawnZoneVisuals.push(marker);
+  });
+ });
+ console.info('Visible opposite-side spawn zones created',{terrorist:mapLayout.teamSpawnPoints.attackers?.length||0,counterTerrorist:mapLayout.teamSpawnPoints.defenders?.length||0});
+}
+function selectPlayerSpawn(){
+ const points=mapLayout?.teamSpawnPoints?.attackers||[];
+ if(!points.length)return playerSpawn;
+ playerSpawn=points[Math.floor(Math.random()*points.length)].clone();
+ return playerSpawn;
+}
 function findBotSpawn(index){
  if(!mapLayout?.teamSpawnPoints?.defenders?.length)return null;
  const candidates=mapLayout.teamSpawnPoints.defenders;
@@ -857,8 +898,8 @@ function start(){
   smokeAvailable=true;
   if(plantedBomb?.mesh)scene.remove(plantedBomb.mesh);
   plantedBomb=null;bombPlantProgress=0;bombDefuseProgress=0;bombTime=35;bombDefuser=null;
-  // The spawn was already validated against the GLB during map initialization.
-  // Do not repeat expensive full-map raycasts in the tap/click handler.
+  // Pick a validated terrorist-side pad each round; CT bots use pads on the opposite end.
+  selectPlayerSpawn();
   jumpHeight=0;jumpVelocity=0;
   faceMapFromSpawn();
   camera.position.set(playerSpawn.x,playerSpawn.y+playerEyeHeight,playerSpawn.z);
