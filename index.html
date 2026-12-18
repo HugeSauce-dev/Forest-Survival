@@ -14,6 +14,16 @@
 <div id="overlay"><div id="panel"><h1>COUNTER-STRIKE 3D</h1><p>A tactical first-person team shooter prototype. Fight through a compact industrial training arena against the red team.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · R reload · Shift sprint<br><b>Mobile:</b> Left pad move · Swipe screen to look · FIRE button shoot</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div></div></div>
 <script type="module">
 import * as THREE from 'three';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
+let soldierTemplate=null, soldierClips=[];
+const soldierLoader=new GLTFLoader();
+soldierLoader.load('./american_soldier_rigged.glb', gltf=>{
+  soldierTemplate=gltf.scene;
+  soldierClips=gltf.animations||[];
+  bots.forEach(applySoldierModel);
+  console.info('American Soldier GLB loaded', soldierClips.length, 'animation clips');
+}, undefined, err=>console.error('Could not load american_soldier_rigged.glb',err));
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9eb4c1);scene.fog=new THREE.Fog(0x9eb4c1,35,105);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,180);camera.position.set(0,1.7,12);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
@@ -35,7 +45,42 @@ for(const p of [[-15,0,1],[15,0,-14],[5,0,16]]){cylinder(p[0],.8,p[2],.55,.55,1.
 const gun=new THREE.Group();const metal=mat(0x242b30,.35,.7),dark=mat(0x111518,.55,.2);let receiver=new THREE.Mesh(new THREE.BoxGeometry(.18,.16,.55),metal);receiver.position.set(.36,-.28,-.65);gun.add(receiver);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.65,10),dark);barrel.rotation.x=Math.PI/2;barrel.position.set(.36,-.24,-1.1);gun.add(barrel);let grip=new THREE.Mesh(new THREE.BoxGeometry(.12,.28,.16),dark);grip.position.set(.36,-.47,-.48);grip.rotation.x=-.2;gun.add(grip);camera.add(gun);scene.add(camera);
 let yaw=0,pitch=0,health=100,armor=100,ammo=30,reserve=90,scoreB=0,scoreR=0,round=1,time=120,active=false,reloading=false,lastShot=0,playerVel=new THREE.Vector3(),keys={},bots=[],last=performance.now(),moveTouch={x:0,y:0},touchFire=false;
 const $=id=>document.getElementById(id);function updateHud(){$('health').textContent=health;$('armor').textContent=armor;$('ammo').textContent=ammo;$('score').textContent='BLUE '+scoreB+' : '+scoreR+' RED';$('round').textContent='ROUND '+round;$('clock').textContent=String(Math.floor(time/60)).padStart(2,'0')+':'+String(Math.max(0,Math.floor(time%60))).padStart(2,'0')}
-function makeBot(i){const g=new THREE.Group(),red=mat(0x9b3d32),vest=mat(0x343d42),skin=mat(0xb98d70);const torso=new THREE.Mesh(new THREE.BoxGeometry(.72,1,.38),red);torso.position.y=1.25;g.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.23,12,10),skin);head.position.y=1.92;g.add(head);const legs=new THREE.Mesh(new THREE.BoxGeometry(.62,.75,.34),vest);legs.position.y=.42;g.add(legs);const gunMesh=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.7),metal);gunMesh.position.set(.42,1.25,-.3);g.add(gunMesh);g.position.set((i%2?1:-1)*(12+Math.random()*8),0,(i<3?-1:1)*(10+Math.random()*8));g.userData={hp:100,shoot:1+Math.random()*2,side:Math.random()*6.28};g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(g);bots.push(g)}
+function applySoldierModel(g){
+ if(!soldierTemplate||!g)return;
+ while(g.children.length)g.remove(g.children[0]);
+ const model=cloneSkinned(soldierTemplate);
+ model.updateMatrixWorld(true);
+ let bounds=new THREE.Box3().setFromObject(model), size=bounds.getSize(new THREE.Vector3());
+ if(size.y>0){
+   const scale=1.85/size.y;
+   model.scale.setScalar(scale);
+   bounds=new THREE.Box3().setFromObject(model);
+   const center=bounds.getCenter(new THREE.Vector3());
+   model.position.x-=center.x;
+   model.position.z-=center.z;
+   model.position.y-=bounds.min.y;
+ }
+ model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+ g.add(model);
+ if(soldierClips.length){
+   const mixer=new THREE.AnimationMixer(model);
+   const preferred=soldierClips.find(a=>/idle|stand/i.test(a.name))||soldierClips[0];
+   mixer.clipAction(preferred).play();
+   g.userData.mixer=mixer;
+ }
+}
+function makeBot(i){
+ const g=new THREE.Group(),red=mat(0x9b3d32),vest=mat(0x343d42),skin=mat(0xb98d70);
+ const torso=new THREE.Mesh(new THREE.BoxGeometry(.72,1,.38),red);torso.position.y=1.25;g.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.23,12,10),skin);head.position.y=1.92;g.add(head);
+ const legs=new THREE.Mesh(new THREE.BoxGeometry(.62,.75,.34),vest);legs.position.y=.42;g.add(legs);
+ const gunMesh=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.7),metal);gunMesh.position.set(.42,1.25,-.3);g.add(gunMesh);
+ g.position.set((i%2?1:-1)*(12+Math.random()*8),0,(i<3?-1:1)*(10+Math.random()*8));
+ g.userData={hp:100,shoot:1+Math.random()*2,side:Math.random()*6.28};
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+ scene.add(g);bots.push(g);
+ applySoldierModel(g);
+}
 function spawnBots(){bots.forEach(b=>scene.remove(b));bots=[];for(let i=0;i<6;i++)makeBot(i)}
 function start(){active=true;$('overlay').style.display='none';$('mobile').classList.add('on');spawnBots();if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();last=performance.now()}
 $('start').onclick=start;
@@ -52,7 +97,7 @@ function movePlayer(dx,dz){const radius=.38;let x=camera.position.x+dx,z=camera.
 function update(dt){if(!active)return;time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,0);movePlayer(0,dz);camera.position.y=1.7;
 
 if(touchFire)shoot();
-for(const b of bots){let dx=camera.position.x-b.position.x,dz=camera.position.z-b.position.z,dist=Math.hypot(dx,dz);if(dist>7){b.position.x+=dx/dist*dt*1.1;b.position.z+=dz/dist*dt*1.1}else{b.userData.shoot-=dt;if(b.userData.shoot<=0){b.userData.shoot=1.3+Math.random()*1.2;if(Math.random()<.48)hurt(7+Math.random()*7)}}b.lookAt(camera.position.x,0,camera.position.z)}
+for(const b of bots){if(b.userData.mixer)b.userData.mixer.update(dt);let dx=camera.position.x-b.position.x,dz=camera.position.z-b.position.z,dist=Math.hypot(dx,dz);if(dist>7){b.position.x+=dx/dist*dt*1.1;b.position.z+=dz/dist*dt*1.1}else{b.userData.shoot-=dt;if(b.userData.shoot<=0){b.userData.shoot=1.3+Math.random()*1.2;if(Math.random()<.48)hurt(7+Math.random()*7)}}b.lookAt(camera.position.x,0,camera.position.z)}
 updateHud()}
 function loop(now){let dt=Math.min((now-last)/1000,.04);last=now;update(dt);renderer.render(scene,camera);requestAnimationFrame(loop)}requestAnimationFrame(loop);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});
