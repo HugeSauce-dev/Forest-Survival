@@ -35,6 +35,7 @@ let mapReady = false;
 let mapFloorY = 0;
 let worldHalf = 75;
 let mapMeshes = [];
+const STEP_HEIGHT = 0.82;
 
 const loading = document.createElement('div');
 loading.id = 'map-loading';
@@ -188,9 +189,9 @@ function canMove(x, z, dx, dz) {
   return true;
 }
 
-function findWalkableFloorAt(x, z, feetY, maxRise = 0.42) {
-  downRay.set(new THREE.Vector3(x, feetY + maxRise + 0.12, z), down);
-  downRay.far = 2.4;
+function findWalkableFloorAt(x, z, feetY, maxRise = STEP_HEIGHT) {
+  downRay.set(new THREE.Vector3(x, feetY + maxRise + 0.18, z), down);
+  downRay.far = maxRise + 2.2;
   const hits = downRay.intersectObjects(mapMeshes, false);
   for (const hit of hits) {
     if (!hit.face) continue;
@@ -221,13 +222,21 @@ function moveAxis(dx, dz) {
   // Probe the destination first. Stair risers can trip horizontal wall rays,
   // even though the tread above them is a valid walkable surface.
   if (grounded) {
-    const tread = findWalkableFloorAt(nx, nz, feetY, 0.48);
+    const len = Math.hypot(dx, dz);
+    const sx = len > 0 ? dx / len : 0;
+    const sz = len > 0 ? dz / len : 0;
+    const probes = [[nx, nz], [nx + sx * 0.16, nz + sz * 0.16], [nx - sx * 0.12, nz - sz * 0.12]];
+    let tread = null;
+    for (const [px, pz] of probes) {
+      const candidate = findWalkableFloorAt(px, pz, feetY, STEP_HEIGHT);
+      if (candidate && (!tread || Math.abs(candidate.point.y - feetY) < Math.abs(tread.point.y - feetY))) tread = candidate;
+    }
     if (tread) {
       const rise = tread.point.y - feetY;
       const normalMatrixAtTread = new THREE.Matrix3().getNormalMatrix(tread.object.matrixWorld);
       const treadNormal = tread.face.normal.clone().applyMatrix3(normalMatrixAtTread).normalize();
       const isWalkable = treadNormal.y >= Math.cos(55 * Math.PI / 180);
-      const isStepOrRamp = rise >= -0.55 && rise <= 0.48;
+      const isStepOrRamp = rise >= -0.75 && rise <= STEP_HEIGHT;
       if (isWalkable && isStepOrRamp && hasHeadroom(nx, nz, tread.point.y)) {
         // Only bypass the riser collision when a real tread/ramp surface
         // was found directly beneath the destination.
@@ -276,7 +285,7 @@ function update(dt) {
     const worldNormal = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
     const heightDelta = hit.point.y - feetY;
     const maxWalkableSlopeY = Math.cos(55 * Math.PI / 180);
-    const maxStepUp = 0.42;
+    const maxStepUp = STEP_HEIGHT;
     const canLandFromAbove = !grounded && verticalVelocity <= 0;
     const withinStepHeight = heightDelta <= maxStepUp;
     const reachableBelow = heightDelta >= -1.85;
