@@ -91,6 +91,8 @@ import concreteBumpUrl from './concrete_1k/textures/concrete_disp_1k.png?url';
 import concreteDiffuseUrl from './concrete_1k/textures/concrete_diff_1k.jpg?url';
 let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null, desertSoldierTemplate=null;
 let playerAvatar=null,playerEyeHeight=1.62;
+// Camera orientation is shared by mouse, touch look, spawn setup and the first-person avatar.
+let yaw=0,pitch=0;
 let bots=[];
 let playerActionState='idle',playerActionUntil=0;
 const animationNames={idle:/idle|stand|breath/i,move:/walk|run|locomotion|move/i,jump:/jump|climb|vault/i,attack:/aim|fire|shoot|combat|rifle/i,reload:/reload|weapon.?handling/i};
