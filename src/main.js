@@ -260,6 +260,10 @@ async function loadPlayableCharacter() {
       }
     });
     scene.add(characterRoot);
+    // Hide only the third-person body mesh. Hiding characterRoot would also
+    // hide its child camera and the camera-mounted arms/weapon viewmodel.
+    characterModel.visible = false;
+    characterRoot.visible = true;
     // Make the first-person camera a true child of the playable character.
     // Its world position is still wall-collision corrected each frame below.
     characterRoot.add(camera);
@@ -678,7 +682,7 @@ function update(dt) {
     // away from the playable character during movement, jumping, or turning.
     characterRoot.position.set(player.x, player.y, player.z);
     characterRoot.rotation.y = yaw + Math.PI;
-    characterRoot.visible = false;
+    characterRoot.visible = true;
     characterRoot.updateMatrixWorld(true);
   }
   if (characterMixer) characterMixer.update(dt);
