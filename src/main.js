@@ -35,7 +35,7 @@ let mapReady = false;
 let mapFloorY = 0;
 let worldHalf = 75;
 let mapMeshes = [];
-const STEP_HEIGHT = 0.38;
+const STEP_HEIGHT = 0.62;
 
 const loading = document.createElement('div');
 loading.id = 'map-loading';
@@ -162,7 +162,15 @@ function canMove(x, z, dx, dz) {
       raycaster.set(origin, dir);
       raycaster.far = radius;
       const nearby = raycaster.intersectObjects(mapMeshes, false);
-      if (nearby.length && nearby[0].distance < radius - 0.025) return false;
+      if (nearby.length && nearby[0].distance < radius - 0.025) {
+        const hit = nearby[0];
+        if (hit.face) {
+          normalMatrix.getNormalMatrix(hit.object.matrixWorld);
+          const wallNormal = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
+          // Ignore walkable treads and sloped floor surfaces in this overlap test.
+          if (Math.abs(wallNormal.y) < Math.cos(55 * Math.PI / 180)) return false;
+        }
+      }
     }
   }
 
@@ -292,8 +300,10 @@ function update(dt) {
   // GLB meshes may be rotated/scaled, so face.normal must be transformed
   // from geometry-local space before deciding whether a triangle is floor.
   const feetY = camera.position.y - 1.7;
-  downRay.set(new THREE.Vector3(player.x, feetY + 0.55, player.z), down);
-  downRay.far = 2.4;
+  // A higher probe prevents small gaps in the GLB floor triangulation
+  // from making the player fall through stairs and uneven floor sections.
+  downRay.set(new THREE.Vector3(player.x, feetY + 1.25, player.z), down);
+  downRay.far = 3.2;
   const floorHits = downRay.intersectObjects(mapMeshes, false);
   let floor = null;
   for (const hit of floorHits) {
