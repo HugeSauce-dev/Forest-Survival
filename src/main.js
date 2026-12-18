@@ -26,7 +26,9 @@ const colliders = [];
 const raycaster = new THREE.Raycaster();
 raycaster.far = 2.1;
 const downRay = new THREE.Raycaster();
+const ceilingRay = new THREE.Raycaster();
 const down = new THREE.Vector3(0, -1, 0);
+const up = new THREE.Vector3(0, 1, 0);
 const forward = new THREE.Vector3();
 let mapReady = false;
 let mapFloorY = 0;
@@ -158,6 +160,26 @@ function canMove(x, z, dx, dz) {
       raycaster.set(origin, forward);
       const hits = raycaster.intersectObjects(mapMeshes, false);
       if (hits.length && hits[0].distance < raycaster.far) return false;
+    }
+  }
+
+  // Check overhead clearance along the whole move, not just at the player
+  // center. This prevents the camera/player capsule entering low ceilings.
+  const steps = Math.max(1, Math.ceil(len / 0.18));
+  for (let step = 1; step <= steps; step++) {
+    const t = step / steps;
+    const px = player.x + dx * t;
+    const pz = player.z + dz * t;
+    for (const offset of offsets) {
+      const origin = new THREE.Vector3(
+        px + side.x * offset,
+        feetY + 0.12,
+        pz + side.z * offset
+      );
+      ceilingRay.set(origin, up);
+      ceilingRay.far = 1.62;
+      const overhead = ceilingRay.intersectObjects(mapMeshes, false);
+      if (overhead.length && overhead[0].distance < 1.62) return false;
     }
   }
   return true;
