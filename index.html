@@ -239,35 +239,42 @@ concreteAlbedoMap.wrapS=concreteAlbedoMap.wrapT=THREE.RepeatWrapping;
 concreteAlbedoMap.repeat.set(2.5,2.5);
 function applyDust2MaterialPass(root){
  if(!root)return;
+ let concreteSurfaces=0;
  root.traverse(o=>{
   if(!o.isMesh||!o.material)return;
   const materials=Array.isArray(o.material)?o.material:[o.material];
+  const surfaceName=((o.name||'')+' '+materials.map(m=>m.name||'').join(' ')).toLowerCase();
+  const isConcrete=/concrete|cement|pavement|asphalt|floor|ground|road|wall|stone|brick/.test(surfaceName);
   materials.forEach(m=>{
-   const name=(m.name||o.name||'').toLowerCase();
-   if(!m.bumpMap&&!m.transparent){
-    m.bumpMap=concreteDetailMap;
-    m.bumpScale=/floor|ground|road|concrete|wall|stone|brick/.test(name)?.018:.008;
+   if(!m.transparent&&isConcrete){
+    // Preserve the GLB's authored albedo whenever it exists. Use the supplied
+    // concrete albedo only on otherwise untextured concrete surfaces.
+    if(!m.map){m.map=concreteAlbedoMap;m.color?.set(0xffffff)}
+    if(!m.bumpMap){m.bumpMap=concreteDetailMap;m.bumpScale=.012}
+    m.roughness=Math.max(m.roughness??.82,.88);
+    m.metalness=Math.min(m.metalness??0,.04);
+    concreteSurfaces++;
+   }else if(!m.transparent){
+    m.roughness=Math.max(m.roughness??.72,.78);
    }
-   if(!m.roughnessMap&&!m.transparent){
-    m.roughnessMap=concreteAlbedoMap;
-    m.roughness=Math.max(m.roughness??.8,.86);
-   }
-   if(/sand|sandstone|desert|stucco/.test(name)){
-    if(m.color)m.color.lerp(new THREE.Color(0xd8bd91),.10);
+   if(/sand|sandstone|desert|stucco/.test(surfaceName)){
+    if(m.color&&!m.map)m.color.lerp(new THREE.Color(0xd8bd91),.10);
     m.roughness=Math.max(m.roughness??.84,.88);
     m.metalness=Math.min(m.metalness??0,.03);
-   }else if(/metal|steel|iron/.test(name)){
+   }else if(/metal|steel|iron/.test(surfaceName)){
     m.roughness=Math.min(m.roughness??.7,.58);
     m.metalness=Math.max(m.metalness??0,.28);
-   }else if(/glass/.test(name)){
+   }else if(/glass/.test(surfaceName)){
     m.roughness=Math.min(m.roughness??.5,.24);
     m.metalness=Math.min(m.metalness??0,.08);
    }
    m.needsUpdate=true;
   });
  });
+ console.info('Concrete PBR detail applied to',concreteSurfaces,'Dust2 surface materials');
 }
 mapLoader.load(dust2MapUrl,gltf=>{
+ try{
  const model=gltf.scene;
  model.updateMatrixWorld(true);
  const bounds=new THREE.Box3().setFromObject(model);
@@ -357,7 +364,15 @@ mapLoader.load(dust2MapUrl,gltf=>{
   $('start').textContent='RETRY MAP';
   $('start').onclick=()=>location.reload();
  }
-},undefined,err=>{console.error('Could not load Dust2 map GLB',err);$('message').textContent='MAP LOAD ERROR';$('hint').textContent='Map failed to load. Tap RETRY MAP to try again.';$('start').disabled=false;$('start').textContent='RETRY MAP';$('start').onclick=()=>location.reload();});
+ }catch(error){
+  console.error('Dust2 map initialization failed',error);
+  $('message').textContent='MAP INITIALIZATION ERROR';
+  $('hint').textContent='Dust2 loaded but could not initialize: '+(error?.message||error);
+  $('start').disabled=false;$('start').textContent='RETRY MAP';$('start').onclick=()=>location.reload();
+ }
+},progress=>{
+ if(progress.total>0)$('hint').textContent='Loading Dust2 map… '+Math.round(progress.loaded/progress.total*100)+'%';
+},err=>{console.error('Could not load Dust2 map GLB',err);$('message').textContent='MAP LOAD ERROR';$('hint').textContent='Map failed to load: '+(err?.message||'network or GLB error')+'. Tap RETRY MAP.';$('start').disabled=false;$('start').textContent='RETRY MAP';$('start').onclick=()=>location.reload();});
 function mapWallClear(x,z,radius=.42,baseY=0){
   if(!mapRoot.children.length)return false;
   // Broad phase: query only GLB meshes close to the player's capsule.
@@ -489,7 +504,22 @@ function findWalkableSpawn(model,bounds){
    return spawn;
   }
  }
- console.warn('No collision-safe floor found inside Dust2 T spawn zone');
+ // Some community Dust2 exports have a different origin or include the
+ // surrounding skybox in their bounds. If the nominal T pad has no floor,
+ // search the attacker end of the actual imported mesh before giving up.
+ for(const lf of [.055,.10,.16,.22,.29,.36])for(const cf of [.18,.34,.50,.66,.82]){
+  const target=mapPointAt(lf,cf);
+  const spawn=findWalkableNear(target.x,target.z,8,null);
+  if(spawn){
+   mapLayout.playerSpawnFraction=(spawn[axis]-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);
+   mapLayout.playerSpawnCrossFraction=(spawn[crossAxis]-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
+   mapLayout.playerSpawnZone='attackers-fallback';
+   mapLayout.teamSpawnPoints={attackers:[spawn.clone()],defenders:[]};
+   console.warn('Using verified walkable fallback spawn near Dust2 attacker end');
+   return spawn;
+  }
+ }
+ console.warn('No collision-safe floor found in the Dust2 attacker-side search area');
  return null;
 }
 // simple weapon held in view
@@ -929,7 +959,7 @@ function start(){
  active=true;$('overlay').style.display='none';$('mobile').classList.add('on');spawnBots();updateObjectiveHud();
  if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();last=performance.now()
 }
-$('start').disabled=true;$('start').textContent='LOADING MAP…';$('start').onclick=start;
+$('start').disabled=true;$('start').textContent='LOADING DUST2 MAP…';$('hint').textContent='Loading Dust2 geometry and concrete surface textures…';$('start').onclick=start;
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==renderer.domElement&&active&&matchMedia('(pointer:fine)').matches){/* click to resume aim */}});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.45,Math.min(1.45,pitch));camera.rotation.set(pitch,yaw,0,'YXZ')}});
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'){e.preventDefault();if(jumpHeight<=.02)jumpVelocity=7.2}if(e.code==='KeyB'){e.preventDefault();shopOpen?closeBuyMenu():openBuyMenu()}if(e.code==='KeyR')reload()});document.addEventListener('keyup',e=>keys[e.code]=false);
