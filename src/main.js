@@ -132,6 +132,8 @@ viewArms.position.set(0, -0.46, -0.10);
 viewArms.visible = false;
 let firstPersonArms = null;
 let firstPersonArmMixer = null;
+let akModelReady = false;
+let akAttachedToCharacter = false;
 let viewBobTime = 0;
 
 const rifle = new THREE.Group();
@@ -164,8 +166,8 @@ async function loadAKViewModel() {
       const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
       materials.forEach((mat) => {
         if (!mat) return;
-        mat.depthTest = false;
-        mat.depthWrite = false;
+        mat.depthTest = true;
+        mat.depthWrite = true;
         mat.needsUpdate = true;
       });
     });
@@ -255,6 +257,38 @@ function createAKGripHands(weaponModel) {
     }
   });
   rifle.add(hands);
+}
+
+function attachAKToCharacter() {
+  if (!akModelReady || !characterModel || akAttachedToCharacter) return;
+  let rightHand = null;
+  characterModel.traverse((obj) => {
+    if (!rightHand && obj.isBone && /^(hand|wrist)[ _.-]?r(ight)?$/i.test(obj.name)) rightHand = obj;
+  });
+  if (!rightHand) rightHand = characterModel.getObjectByName('Hand_R');
+  if (!rightHand) {
+    console.warn('AK attachment skipped: the desert soldier has no right-hand bone.');
+    return;
+  }
+  // Reuse the exact loaded AK asset and transfer it from the hidden first-person
+  // viewmodel to the soldier's hand. Local grip offsets can be tuned in debug.
+  viewArms.remove(rifle);
+  rightHand.add(rifle);
+  rifle.position.set(0.015, 0.015, 0.025);
+  rifle.rotation.set(0, Math.PI / 2, 0);
+  rifle.scale.setScalar(1);
+  rifle.traverse((obj) => {
+    if (!obj.isMesh) return;
+    obj.frustumCulled = false;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    mats.forEach((mat) => {
+      if (!mat) return;
+      mat.depthTest = true;
+      mat.depthWrite = true;
+      mat.needsUpdate = true;
+    });
+  });
+  akAttachedToCharacter = true;
 }
 
 loadAKViewModel();
@@ -473,6 +507,7 @@ async function loadPlayableCharacter() {
         armAction.play();
       }
     }
+    attachAKToCharacter();
     setCharacterAnimation('idle');
   } catch (error) {
     console.error('Playable desert soldier failed to load:', error);
