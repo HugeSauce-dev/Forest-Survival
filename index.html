@@ -93,13 +93,13 @@ cloudLayer.renderOrder=1;scene.add(cloudLayer);
 const sunGlow=new THREE.Mesh(new THREE.SphereGeometry(2.1,20,16),new THREE.MeshBasicMaterial({color:0xffe6b5,toneMapped:false}));
 sunGlow.position.copy(skySunDirection).multiplyScalar(360);scene.add(sunGlow);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,180);camera.position.set(0,1.7,19.5);
-const isMobile=matchMedia('(pointer:coarse)').matches||innerWidth<800;const renderer=new THREE.WebGLRenderer({antialias:!isMobile,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.2:1.6));renderer.shadowMap.enabled=!isMobile;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xdcecff,0x66513a,2.15));const sun=new THREE.DirectionalLight(0xffdfb0,2.8);sun.position.copy(skySunDirection).multiplyScalar(55);sun.castShadow=!isMobile;sun.shadow.mapSize.set(isMobile?768:2048,isMobile?768:2048);sun.shadow.camera.left=-44;sun.shadow.camera.right=44;sun.shadow.camera.top=44;sun.shadow.camera.bottom=-44;sun.shadow.camera.near=.5;sun.shadow.camera.far=110;sun.shadow.bias=-.00018;sun.shadow.normalBias=.025;scene.add(sun);const desertFill=new THREE.DirectionalLight(0xa9c5dc,.62);desertFill.position.set(22,13,-24);scene.add(desertFill);
+const isMobile=matchMedia('(pointer:coarse)').matches||innerWidth<800;const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?.85:1.25));renderer.shadowMap.enabled=!isMobile;renderer.shadowMap.type=THREE.BasicShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdcecff,0x66513a,2.15));const sun=new THREE.DirectionalLight(0xffdfb0,2.8);sun.position.copy(skySunDirection).multiplyScalar(55);sun.castShadow=!isMobile;sun.shadow.mapSize.set(512,512);sun.shadow.camera.left=-44;sun.shadow.camera.right=44;sun.shadow.camera.top=44;sun.shadow.camera.bottom=-44;sun.shadow.camera.near=.5;sun.shadow.camera.far=110;sun.shadow.bias=-.00018;sun.shadow.normalBias=.025;scene.add(sun);const desertFill=new THREE.DirectionalLight(0xa9c5dc,.62);desertFill.position.set(22,13,-24);scene.add(desertFill);
 const materialCache=new Map(),boxGeometryCache=new Map(),cylinderGeometryCache=new Map();
 let dustParticles=null,dustParticlePositions=null;
 function addDustAtmosphere(bounds){
  if(dustParticles){scene.remove(dustParticles);dustParticles.geometry.dispose();dustParticles.material.dispose()}
- const count=isMobile?65:150,positions=new Float32Array(count*3);
+ const count=isMobile?18:55,positions=new Float32Array(count*3);
  const span=bounds.getSize(new THREE.Vector3());
  for(let i=0;i<count;i++){
   positions[i*3]=bounds.min.x+Math.random()*span.x;
@@ -111,8 +111,10 @@ function addDustAtmosphere(bounds){
  const material=new THREE.PointsMaterial({color:0xe5c99c,size:isMobile?.045:.06,transparent:true,opacity:.19,depthWrite:false,sizeAttenuation:true});
  dustParticles=new THREE.Points(geometry,material);dustParticlePositions=positions;scene.add(dustParticles);
 }
+let dustUpdateFrame=0;
 function updateDustAtmosphere(dt){
  if(!dustParticles||!dustParticlePositions||!mapBounds)return;
+ if((dustUpdateFrame++%4)!==0)return;
  const p=dustParticlePositions;
  for(let i=0;i<p.length;i+=3){
   p[i]+=.12*dt;p[i+1]+=.025*dt;
@@ -122,11 +124,11 @@ function updateDustAtmosphere(dt){
  dustParticles.geometry.attributes.position.needsUpdate=true;
 }
 function addDesertSurfaceDetail(bounds){
- const count=isMobile?36:100;
+ const count=isMobile?10:32;
  const geometry=new THREE.IcosahedronGeometry(.13,0);
  const material=new THREE.MeshStandardMaterial({color:0x88765c,roughness:1,metalness:0});
  const stones=new THREE.InstancedMesh(geometry,material,count);
- stones.castShadow=!isMobile;stones.receiveShadow=true;
+ stones.castShadow=false;stones.receiveShadow=false;
  const ray=new THREE.Raycaster(),dummy=new THREE.Object3D(),normalMatrix=new THREE.Matrix3();
  const span=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
  let placed=0,tries=0;
@@ -167,11 +169,11 @@ mapLoader.load(dust2MapUrl,gltf=>{
  model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
  model.traverse(o=>{
   if(o.isMesh){
-   o.castShadow=!isMobile;
-   o.receiveShadow=true;
+   o.castShadow=false;
+   o.receiveShadow=!isMobile;
    if(o.material){
     const materials=Array.isArray(o.material)?o.material:[o.material];
-    materials.forEach(m=>{const surfaceName=(m.name||'').toLowerCase();if(/sand|stone|concrete|wall|ground|floor|brick/.test(surfaceName)){m.roughness=Math.max(m.roughness??.8,.82);m.metalness=Math.min(m.metalness??0,.08)}m.envMapIntensity=.35;for(const key of ['map','emissiveMap']){const tex=m[key];if(tex){tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true}}for(const key of ['normalMap','roughnessMap','metalnessMap','aoMap','alphaMap','bumpMap']){const tex=m[key];if(tex){tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true}}m.side=THREE.DoubleSide;m.needsUpdate=true});if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();
+    materials.forEach(m=>{const surfaceName=(m.name||'').toLowerCase();if(/sand|stone|concrete|wall|ground|floor|brick/.test(surfaceName)){m.roughness=Math.max(m.roughness??.8,.82);m.metalness=Math.min(m.metalness??0,.08)}m.envMapIntensity=.35;for(const key of ['map','emissiveMap']){const tex=m[key];if(tex){tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true}}for(const key of ['normalMap','roughnessMap','metalnessMap','aoMap','alphaMap','bumpMap']){const tex=m[key];if(tex){tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true}}m.side=THREE.DoubleSide;m.needsUpdate=true});if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();
    }
   }
  });
@@ -610,32 +612,31 @@ function hurt(n){playSound('hurt');if(armor>0){let a=Math.min(armor,n*.6);armor-
 function moveArenaEntity(entity,dx,dz,radius=.38){
  const distance=Math.hypot(dx,dz);
  if(distance<.0001)return;
- const steps=Math.max(1,Math.ceil(distance/.18));
+ const steps=Math.max(1,Math.ceil(distance/.25));
  const sx=dx/steps,sz=dz/steps;
  let x=entity.position.x,z=entity.position.z;
  const baseY=entity===camera?entity.position.y-1.7:entity.position.y;
- const heights=[baseY+.4,baseY+1.25],directions=8;
  for(let step=0;step<steps;step++){
   x+=sx;z+=sz;
-  // Keep the player inside the actual imported map bounds, not a guessed square.
   if(mapBounds){
    x=THREE.MathUtils.clamp(x,mapBounds.min.x+radius,mapBounds.max.x-radius);
    z=THREE.MathUtils.clamp(z,mapBounds.min.z+radius,mapBounds.max.z-radius);
   }
-  // Resolve against the GLB's real triangles. This avoids the oversized
-  // axis-aligned boxes that made doorways and corridors impassable.
-  for(let pass=0;pass<2;pass++){
-   let pushed=false;
-   for(const y of heights){
-    for(let i=0;i<directions;i++){
-     const a=i*Math.PI*2/directions,dir=new THREE.Vector3(Math.cos(a),0,Math.sin(a));
-     mapRaycaster.set(new THREE.Vector3(x,y,z),dir);
-     mapRaycaster.near=.015;mapRaycaster.far=radius;
-     const hit=mapRaycaster.intersectObject(mapRoot,true)[0];
-     if(hit&&hit.distance<radius){const push=radius-hit.distance+.012;x-=dir.x*push;z-=dir.z*push;pushed=true;}
-    }
+  // Broad-phase against precomputed map bounds; only raycast the detailed GLB
+  // when the entity is actually close to a wall.
+  let nearWall=false;
+  for(let i=0;i<colliders.length;i++){
+   const c=colliders[i];
+   if(x>=c.minX-radius-.15&&x<=c.maxX+radius+.15&&z>=c.minZ-radius-.15&&z<=c.maxZ+radius+.15){nearWall=true;break}
+  }
+  if(nearWall){
+   const y=baseY+.9,directions=6;
+   for(let i=0;i<directions;i++){
+    const a=i*Math.PI*2/directions,dir=new THREE.Vector3(Math.cos(a),0,Math.sin(a));
+    mapRaycaster.set(new THREE.Vector3(x,y,z),dir);mapRaycaster.near=.015;mapRaycaster.far=radius;
+    const hit=mapRaycaster.intersectObject(mapRoot,true)[0];
+    if(hit&&hit.distance<radius){const push=radius-hit.distance+.012;x-=dir.x*push;z-=dir.z*push}
    }
-   if(!pushed)break;
   }
  }
  entity.position.x=x;entity.position.z=z;
@@ -664,8 +665,9 @@ function update(dt){updateDustAtmosphere(dt);updateWeaponEffects(dt);updateProje
 if(touchFire)shoot();
 for(const b of bots){let dx=camera.position.x-b.position.x,dz=camera.position.z-b.position.z,dist=Math.hypot(dx,dz);const moving=dist>7;let attacking=false;if(moving){const step=Math.min(1.1*dt,Math.max(0,dist-6.2));moveArenaEntity(b,dx/(dist||1)*step,dz/(dist||1)*step,.42)}else{b.userData.shoot-=dt;if(b.userData.shoot<=0){b.userData.shoot=1.3+Math.random()*1.2;attacking=true;if(Math.random()<.48)hurt(7+Math.random()*7)}}setEnemyAnimation(b,moving?'move':'attack',dt);const targetYaw=Math.atan2(dx,dz);const target=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),targetYaw);b.quaternion.slerp(target,1-Math.exp(-dt*9));}
 updateHud()}
-function loop(now){let dt=Math.min((now-last)/1000,.04);last=now;update(dt);renderer.render(scene,camera);requestAnimationFrame(loop)}requestAnimationFrame(loop);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.2:1.6))});
+let lastRender=0;const renderInterval=isMobile?1000/45:0;
+function loop(now){let dt=Math.min((now-last)/1000,.04);last=now;update(dt);if(!renderInterval||now-lastRender>=renderInterval){renderer.render(scene,camera);lastRender=now}requestAnimationFrame(loop)}requestAnimationFrame(loop);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?.85:1.25))});
 // Touch joysticks
 function pad(id,kind){const el=$(id),stick=el.querySelector('.stick');let pid=null;el.addEventListener('pointerdown',e=>{pid=e.pointerId;el.setPointerCapture(pid);move(e)});el.addEventListener('pointermove',e=>{if(e.pointerId===pid)move(e)});function move(e){let r=el.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),k=Math.min(1,48/(len||1));stick.style.transform='translate('+dx*k+'px,'+dy*k+'px)';if(kind==='move')moveTouch={x:dx*k/48,y:dy*k/48};else lookTouch={x:dx*k/48,y:dy*k/48}}function end(){pid=null;stick.style.transform='';if(kind==='move')moveTouch={x:0,y:0};else lookTouch={x:0,y:0}}el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end)}
 pad('move','move');
