@@ -538,13 +538,45 @@ mapLoader.load(dust2MapUrl,gltf=>{
    }
    if(emergencyFloor)break;
   }
+  // Wider final pass: search the actual GLB floor over the whole arena,
+  // rather than only nine centre points. Some Dust2 exports have offset
+  // geometry or spawn zones that do not match the original Hammer layout.
+  if(!emergencyFloor){
+   const floorBySide={attackers:[],defenders:[]};
+   const crossAxis=axis==='x'?'z':'x';
+   for(let li=1;li<=9;li++){
+    for(let ci=1;ci<=9;ci++){
+     const p=new THREE.Vector3();
+     p[axis]=THREE.MathUtils.lerp(mapBounds.min[axis]+1,mapBounds.max[axis]-1,li/10);
+     p[crossAxis]=THREE.MathUtils.lerp(mapBounds.min[crossAxis]+1,mapBounds.max[crossAxis]-1,ci/10);
+     emergencyRay.set(new THREE.Vector3(p.x,emergencyTop,p.z),new THREE.Vector3(0,-1,0));
+     const hits=emergencyRay.intersectObject(mapRoot,true);
+     for(const hit of hits){
+      if(!hit.face||hit.point.y<mapBounds.min.y-.05)continue;
+      const normal=hit.face.normal.clone().applyMatrix3(emergencyNormal.getNormalMatrix(hit.object.matrixWorld)).normalize();
+      if(Math.abs(normal.y)<.55)continue;
+      const side=((p[axis]-mapBounds.min[axis])/(mapBounds.max[axis]-mapBounds.min[axis]||1))<.5?'attackers':'defenders';
+      const point=new THREE.Vector3(p.x,hit.point.y+.14,p.z);
+      if(!floorBySide[side].some(q=>q.distanceTo(point)<2.2))floorBySide[side].push(point);
+      break;
+     }
+    }
+   }
+   if(floorBySide.attackers.length)emergencyFloor=floorBySide.attackers[0].clone();
+   mapLayout=mapLayout||{axis,minLong:mapBounds.min[axis],maxLong:mapBounds.max[axis],minCross:mapBounds.min[crossAxis],maxCross:mapBounds.max[crossAxis]};
+   mapLayout.teamSpawnPoints=floorBySide;
+   mapLayout.spawnZones={attackers:{name:'T SPAWN',longMin:0,longMax:.5,crossMin:0,crossMax:1},defenders:{name:'CT SPAWN',longMin:.5,longMax:1,crossMin:0,crossMax:1}};
+   console.warn('Dust2 broad floor scan candidates:',floorBySide.attackers.length,'T,',floorBySide.defenders.length,'CT');
+  }
   if(emergencyFloor){
    playerSpawn=emergencyFloor.clone();
-   const opposite=emergencyFloor.clone();
-   opposite[axis]=THREE.MathUtils.lerp(mapBounds.min[axis]+1,mapBounds.max[axis]-1,.82);
    mapLayout=mapLayout||{axis,minLong:mapBounds.min[axis],maxLong:mapBounds.max[axis],minCross:mapBounds.min[axis==='x'?'z':'x'],maxCross:mapBounds.max[axis==='x'?'z':'x']};
-   mapLayout.teamSpawnPoints={attackers:[emergencyFloor.clone()],defenders:[opposite]};
-   mapLayout.spawnZones={attackers:{name:'T SPAWN',longMin:0,longMax:.55,crossMin:0,crossMax:1},defenders:{name:'CT SPAWN',longMin:.55,longMax:1,crossMin:0,crossMax:1}};
+   if(!mapLayout.teamSpawnPoints?.attackers?.length)mapLayout.teamSpawnPoints={...(mapLayout.teamSpawnPoints||{}),attackers:[emergencyFloor.clone()]};
+   if(!mapLayout.teamSpawnPoints?.defenders?.length){
+    const other=(mapLayout.teamSpawnPoints?.attackers||[])[0].clone();
+    other[axis]=THREE.MathUtils.lerp(mapBounds.min[axis]+1,mapBounds.max[axis]-1,.82);
+    mapLayout.teamSpawnPoints.defenders=[other];
+   }
    console.warn('Dust2 emergency geometry spawn enabled; detailed scan found no team pads');
   }
  }
