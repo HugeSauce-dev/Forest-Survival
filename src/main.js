@@ -262,58 +262,67 @@ async function loadPlayableCharacter() {
       makeLimb([0.24, -0.13, -0.80], [0.19, -0.20, -0.91], 0.075, gloveMat);
       viewArms.add(fallbackArms);
     }
-    // The soldier asset supplies forearms but no distinct hand meshes.
-    // Add camera-mounted tactical gloves so both arms visibly end in hands
-    // and can be seen gripping the AK in the first-person view.
-    const hasNamedHands = (() => {
-      let found = false;
-      firstPersonArms?.traverse((obj) => {
-        if ((obj.isMesh || obj.isSkinnedMesh) && /(hand|palm|glove|finger)/i.test([obj.name, obj.parent?.name].join(' '))) found = true;
+    // Build a matched pair of tactical gloves around the repository AK.
+    // Keep the soldier's forearms, but replace extracted hand meshes so the
+    // grip is clean and both hands are deliberately posed on the weapon.
+    firstPersonArms?.traverse((obj) => {
+      if (!obj.isMesh && !obj.isSkinnedMesh) return;
+      if (/(hand|palm|glove|finger)/i.test([obj.name, obj.parent?.name].join(' '))) obj.visible = false;
+    });
+    const gloveMat = new THREE.MeshStandardMaterial({ color: 0x30352b, roughness: 0.96 });
+    const gloveEdgeMat = new THREE.MeshStandardMaterial({ color: 0x1d231d, roughness: 0.9 });
+    const addSegment = (group, a, b, radius, material) => {
+      const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b);
+      const delta = to.clone().sub(from);
+      const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, Math.max(0.008, delta.length() - radius * 2), 3, 7), material);
+      mesh.position.copy(from).add(to).multiplyScalar(0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 32;
+      mesh.material.depthTest = false;
+      mesh.material.depthWrite = false;
+      group.add(mesh);
+    };
+    const makeGripHand = ({x, y, z, rotation, thumbSide, support}) => {
+      const hand = new THREE.Group();
+      hand.position.set(x, y, z);
+      hand.rotation.set(rotation[0], rotation[1], rotation[2]);
+      const palm = new THREE.Mesh(new THREE.SphereGeometry(0.073, 16, 12), gloveMat);
+      palm.scale.set(support ? 0.88 : 0.78, 1.12, 0.62);
+      palm.renderOrder = 32;
+      hand.add(palm);
+      for (let finger = 0; finger < 4; finger++) {
+        const fx = (finger - 1.5) * 0.030;
+        const length = 0.067 - Math.abs(finger - 1.5) * 0.006;
+        addSegment(hand, [fx, -0.035, -0.025], [fx + thumbSide * 0.006, -0.035 - length * 0.58, -0.006], 0.014, gloveMat);
+        addSegment(hand, [fx + thumbSide * 0.006, -0.035 - length * 0.58, -0.006], [fx + thumbSide * 0.010, -0.035 - length, 0.025], 0.012, gloveMat);
+      }
+      addSegment(hand, [thumbSide * 0.060, 0.015, -0.005], [thumbSide * 0.075, -0.005, 0.045], 0.017, gloveMat);
+      addSegment(hand, [thumbSide * 0.075, -0.005, 0.045], [thumbSide * 0.025, -0.035, 0.055], 0.015, gloveMat);
+      for (let k = 0; k < 4; k++) {
+        const pad = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), gloveEdgeMat);
+        pad.scale.set(1.0, 0.72, 0.55);
+        pad.position.set((k - 1.5) * 0.030, 0.012, -0.036);
+        pad.renderOrder = 33;
+        hand.add(pad);
+      }
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.055, 10), gloveEdgeMat);
+      cuff.rotation.x = Math.PI / 2;
+      cuff.position.set(0, 0.082, 0.005);
+      cuff.renderOrder = 31;
+      hand.add(cuff);
+      hand.traverse(obj => {
+        if (!obj.isMesh) return;
+        obj.frustumCulled = false;
+        obj.renderOrder = Math.max(obj.renderOrder || 0, 32);
+        obj.material.depthTest = false;
+        obj.material.depthWrite = false;
       });
-      return found;
-    })();
-    if (!hasNamedHands) {
-      const gloveMaterial = new THREE.MeshStandardMaterial({
-        color: 0x30352b, roughness: 0.94, metalness: 0
-      });
-      const addGloveHand = (x, y, z, side) => {
-        const hand = new THREE.Group();
-        hand.position.set(x, y, z);
-        hand.rotation.set(-0.22, side * 0.16, side * -0.18);
-        const palm = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 10), gloveMaterial);
-        palm.scale.set(0.82, 1.12, 0.52);
-        palm.renderOrder = 26;
-        hand.add(palm);
-        // Four short articulated-looking fingers across the front of the palm.
-        for (let i = 0; i < 4; i++) {
-          const finger = new THREE.Mesh(
-            new THREE.CapsuleGeometry(0.014, 0.055 - i * 0.004, 3, 6),
-            gloveMaterial
-          );
-          finger.position.set((i - 1.5) * 0.031, -0.073 + Math.abs(i - 1.5) * 0.008, -0.018);
-          finger.rotation.z = (i - 1.5) * -0.10;
-          finger.renderOrder = 26;
-          hand.add(finger);
-        }
-        const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.017, 0.052, 3, 6), gloveMaterial);
-        thumb.position.set(side * 0.075, -0.012, -0.006);
-        thumb.rotation.z = side * -0.85;
-        thumb.renderOrder = 26;
-        hand.add(thumb);
-        hand.traverse(obj => {
-          if (obj.isMesh) {
-            obj.frustumCulled = false;
-            obj.renderOrder = 26;
-            obj.material.depthTest = false;
-            obj.material.depthWrite = false;
-          }
-        });
-        viewArms.add(hand);
-      };
-      // Place the hands at the sleeve ends around the weapon's grip/fore-end.
-      addGloveHand(0.19, -0.235, -0.83, 1);
-      addGloveHand(-0.19, -0.245, -0.86, -1);
-    }
+      viewArms.add(hand);
+    };
+    // Left support hand clamps the handguard; right hand wraps the pistol grip.
+    makeGripHand({ x: -0.205, y: -0.205, z: -0.91, rotation: [-0.48, -0.22, -0.34], thumbSide: 1, support: true });
+    makeGripHand({ x: 0.205, y: -0.205, z: -0.75, rotation: [-0.34, 0.28, 0.28], thumbSide: -1, support: false });
 
     characterModel.traverse((obj) => {
       if (obj.isMesh) {
