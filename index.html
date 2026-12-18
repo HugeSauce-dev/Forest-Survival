@@ -219,7 +219,15 @@ const mapLoader=new GLTFLoader();
 // The repository's concrete_1k GLTF material pack supplies the concrete
 // height and albedo maps. Keep the original Dust2 albedo textures intact and
 // layer the concrete height map subtly over architectural surfaces.
-const concreteDetailMap=new THREE.TextureLoader().load(concreteBumpUrl,texture=>{
+const concreteTextureLoader=new THREE.TextureLoader();
+const concreteDetailMap=concreteTextureLoader.load(concreteBumpUrl,texture=>{
+ texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+ texture.repeat.set(2.5,2.5);
+ texture.anisotropy=Math.min(isMobile?2:4,renderer.capabilities.getMaxAnisotropy());
+ texture.needsUpdate=true;
+});
+const concreteAlbedoMap=concreteTextureLoader.load(concreteDiffuseUrl,texture=>{
+ texture.colorSpace=THREE.NoColorSpace;
  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
  texture.repeat.set(2.5,2.5);
  texture.anisotropy=Math.min(isMobile?2:4,renderer.capabilities.getMaxAnisotropy());
@@ -227,6 +235,8 @@ const concreteDetailMap=new THREE.TextureLoader().load(concreteBumpUrl,texture=>
 });
 concreteDetailMap.wrapS=concreteDetailMap.wrapT=THREE.RepeatWrapping;
 concreteDetailMap.repeat.set(2.5,2.5);
+concreteAlbedoMap.wrapS=concreteAlbedoMap.wrapT=THREE.RepeatWrapping;
+concreteAlbedoMap.repeat.set(2.5,2.5);
 function applyDust2MaterialPass(root){
  if(!root)return;
  root.traverse(o=>{
@@ -237,6 +247,10 @@ function applyDust2MaterialPass(root){
    if(!m.bumpMap&&!m.transparent){
     m.bumpMap=concreteDetailMap;
     m.bumpScale=/floor|ground|road|concrete|wall|stone|brick/.test(name)?.018:.008;
+   }
+   if(!m.roughnessMap&&!m.transparent){
+    m.roughnessMap=concreteAlbedoMap;
+    m.roughness=Math.max(m.roughness??.8,.86);
    }
    if(/sand|sandstone|desert|stucco/.test(name)){
     if(m.color)m.color.lerp(new THREE.Color(0xd8bd91),.10);
