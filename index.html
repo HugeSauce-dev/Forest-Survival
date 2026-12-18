@@ -593,12 +593,35 @@ function resetPlayerToSpawn(){
  }
 }
 function start(){
- initAudio();if(!mapReady){$('hint').textContent='Loading Dust2 map… please wait.';return}
- if(plantedBomb?.mesh)scene.remove(plantedBomb.mesh);
- plantedBomb=null;bombPlantProgress=0;bombDefuseProgress=0;bombTime=35;bombDefuser=null;
- resetPlayerToSpawn();
- active=true;$('overlay').style.display='none';$('mobile').classList.add('on');spawnBots();updateObjectiveHud();
- if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();last=performance.now()
+ if(!mapReady||!playerSpawn){
+  $('hint').textContent='Dust2 is still preparing a safe spawn. Please wait for map loading to finish.';
+  return;
+ }
+ try{
+  initAudio();
+  if(plantedBomb?.mesh)scene.remove(plantedBomb.mesh);
+  plantedBomb=null;bombPlantProgress=0;bombDefuseProgress=0;bombTime=35;bombDefuser=null;
+  resetPlayerToSpawn();
+  // Enter gameplay before optional bot/Pointer Lock work. A browser refusing
+  // pointer lock must never leave the DEPLOY overlay stuck on screen.
+  active=true;
+  $('overlay').style.display='none';
+  $('mobile').classList.add('on');
+  $('message').textContent='';
+  spawnBots();
+  updateObjectiveHud();
+  last=performance.now();
+  if(matchMedia('(pointer:fine)').matches){
+   try{renderer.domElement.requestPointerLock?.()}catch(error){console.warn('Pointer lock unavailable; click the game view to aim',error)}
+  }
+ }catch(error){
+  active=false;
+  $('overlay').style.display='grid';
+  $('mobile').classList.remove('on');
+  $('message').textContent='STARTUP ERROR';
+  $('hint').textContent='The round could not start: '+(error?.message||String(error));
+  console.error('Dust2 round startup failed',error);
+ }
 }
 $('start').disabled=true;$('start').textContent='LOADING DUST2 MAP…';$('hint').textContent='Loading Dust2 geometry and concrete surface textures…';$('start').onclick=start;
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==renderer.domElement&&active&&matchMedia('(pointer:fine)').matches){/* click to resume aim */}});
