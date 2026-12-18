@@ -86,7 +86,7 @@ mapLoader.load(dust2MapUrl,gltf=>{
  const size=bounds.getSize(new THREE.Vector3());
  const center=bounds.getCenter(new THREE.Vector3());
  const horizontal=Math.max(size.x,size.z)||1;
- const scale=52/horizontal;
+ const scale=78/horizontal;
  model.scale.setScalar(scale);
  model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
  model.traverse(o=>{
@@ -143,24 +143,27 @@ function mapWallClear(x,z,radius=.42,baseY=0){
 }
 const floorRaycaster=new THREE.Raycaster();
 function floorHeightAt(x,z){
- floorRaycaster.set(new THREE.Vector3(x,35,z),new THREE.Vector3(0,-1,0));
+ const rayTop=mapBounds?mapBounds.max.y+Math.max(10,mapBounds.getSize(new THREE.Vector3()).y*.1):80;
+ floorRaycaster.set(new THREE.Vector3(x,rayTop,z),new THREE.Vector3(0,-1,0));
  const hits=floorRaycaster.intersectObject(mapRoot,true);
- const floor=hits.find(h=>h.face&&h.point.y<2.5&&h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).y>.65);
+ const floor=hits.find(h=>h.face&&h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).y>.65);
  return floor?floor.point.y:null;
 }
 function findWalkableSpawn(model,bounds){
  const floorRay=new THREE.Raycaster();
  let best=null,bestScore=Infinity;
- const xMin=Math.max(bounds.min.x,-25),xMax=Math.min(bounds.max.x,25);
- const zMin=Math.max(bounds.min.z,-25),zMax=Math.min(bounds.max.z,25);
- for(let ring=0;ring<=25;ring+=.75){
+ const center=bounds.getCenter(new THREE.Vector3());
+ const xMin=Math.max(bounds.min.x,center.x-30),xMax=Math.min(bounds.max.x,center.x+30);
+ const zMin=Math.max(bounds.min.z,center.z-30),zMax=Math.min(bounds.max.z,center.z+30);
+ const rayTop=bounds.max.y+Math.max(10,bounds.getSize(new THREE.Vector3()).y*.1);
+ for(let ring=0;ring<=30;ring+=.75){
   for(let x=-ring;x<=ring;x+=.75){
    for(const z of [-ring,ring]){
     const px=x,pz=z;
     if(px<xMin||px>xMax||pz<zMin||pz>zMax)continue;
-    floorRay.set(new THREE.Vector3(px,35,pz),new THREE.Vector3(0,-1,0));
+    floorRay.set(new THREE.Vector3(px,rayTop,pz),new THREE.Vector3(0,-1,0));
     const hits=floorRay.intersectObject(model,true);
-    const floor=hits.find(h=>h.face&&h.point.y<2.5&&h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).y>.65);
+    const floor=hits.find(h=>h.face&&h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).y>.65);
     if(!floor||!mapWallClear(px,pz,.55,floor.point.y))continue;
     const score=px*px+pz*pz;
     if(score>=bestScore)continue;
@@ -171,9 +174,9 @@ function findWalkableSpawn(model,bounds){
    for(const x of [-ring,ring]){
     const px=x,pz=z;
     if(px<xMin||px>xMax||pz<zMin||pz>zMax)continue;
-    floorRay.set(new THREE.Vector3(px,35,pz),new THREE.Vector3(0,-1,0));
+    floorRay.set(new THREE.Vector3(px,rayTop,pz),new THREE.Vector3(0,-1,0));
     const hits=floorRay.intersectObject(model,true);
-    const floor=hits.find(h=>h.face&&h.point.y<2.5&&h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).y>.65);
+    const floor=hits.find(h=>h.face&&h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).y>.65);
     if(!floor||!mapWallClear(px,pz,.55,floor.point.y))continue;
     const score=px*px+pz*pz;
     if(score<bestScore){bestScore=score;best=new THREE.Vector3(px,floor.point.y+.02,pz)}
@@ -311,7 +314,7 @@ function applySoldierModel(g){
  model.updateMatrixWorld(true);
  let bounds=new THREE.Box3().setFromObject(model), size=bounds.getSize(new THREE.Vector3());
  if(size.y>0){
-   model.scale.setScalar(1.85/size.y);
+   model.scale.setScalar(1.8/size.y);
    model.updateMatrixWorld(true);
    bounds=new THREE.Box3().setFromObject(model);
    const center=bounds.getCenter(new THREE.Vector3());
