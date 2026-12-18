@@ -178,30 +178,34 @@ async function loadAKViewModel() {
     model.position.y -= 0.02;
     model.position.z -= 0.02;
     akModelReady = true;
-    // Keep the AK in the camera-mounted first-person viewmodel; do not move it to the hidden full-body rig.
+    attachAKToCharacter();
   } catch (error) {
     console.error('Repository AK-47 model failed to load:', error);
   }
 }
 
 function attachAKToCharacter() {
-  if (!akModelReady || !characterModel || akAttachedToCharacter) return;
-  let rightHand = null;
-  characterModel.traverse((obj) => {
-    if (!rightHand && obj.isBone && /^(hand|wrist)[ _.-]?r(ight)?$/i.test(obj.name)) rightHand = obj;
-  });
-  if (!rightHand) rightHand = characterModel.getObjectByName('Hand_R');
-  if (!rightHand) {
-    console.warn('AK attachment skipped: the desert soldier has no right-hand bone.');
+  if (!akModelReady || !firstPersonArms || akAttachedToCharacter) return;
+  // Attach to the same cloned desert-soldier skeleton that renders in first
+  // person. This keeps the AK locked to the animated right hand instead of
+  // floating independently on the camera.
+  firstPersonArms.updateMatrixWorld(true);
+  const rightHand = firstPersonArms.getObjectByName('Hand_R')
+    || firstPersonArms.getObjectByName('hand_R')
+    || firstPersonArms.getObjectByName('RightHand');
+  if (!rightHand?.isBone) {
+    console.warn('AK attachment skipped: no compatible right-hand bone in the desert soldier rig.');
     return;
   }
-  // Reuse the exact loaded AK asset and transfer it from the hidden first-person
-  // viewmodel to the soldier's hand. Local grip offsets can be tuned in debug.
   viewArms.remove(rifle);
   rightHand.add(rifle);
+  const handWorldScale = rightHand.getWorldScale(new THREE.Vector3());
+  const parentScale = Math.max(0.0001, (handWorldScale.x + handWorldScale.y + handWorldScale.z) / 3);
   rifle.position.set(0.015, 0.015, 0.025);
   rifle.rotation.set(0, Math.PI / 2, 0);
-  rifle.scale.setScalar(1);
+  // The AK asset is normalized to its viewmodel size; compensate for the
+  // soldier-arm extraction scale so it remains a readable weapon in-hand.
+  rifle.scale.setScalar(1 / parentScale);
   rifle.traverse((obj) => {
     if (!obj.isMesh) return;
     obj.frustumCulled = false;
@@ -330,6 +334,7 @@ async function loadPlayableCharacter() {
       viewArms.add(firstPersonArms);
       // Keep only the original playable soldier's skinned arms and hands; no generated glove or finger geometry.
       firstPersonArmMixer = new THREE.AnimationMixer(firstPersonArms);
+      attachAKToCharacter();
     } else {
       console.error('The playable soldier arm mesh could not be extracted; refusing to draw mismatched placeholder arms.');
     }
