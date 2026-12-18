@@ -192,7 +192,7 @@ let characterLoadFailed = false;
 const animationFiles = [locomotionUrl, idlesUrl, jumpsUrl, actionsUrl, combatUrl];
 
 function normalizedBoneName(name) {
-  return name.replace(/^.*:/, '').replace(/_\\d+$/, '').toLowerCase();
+  return name.replace(/^.*:/, '').replace(/_\d+$/, '').replace(/[.\s-]/g, '').toLowerCase();
 }
 
 function retargetAnimationClip(sourceClip, targetRoot, suffix) {
@@ -215,8 +215,26 @@ function retargetAnimationClip(sourceClip, targetRoot, suffix) {
   return new THREE.AnimationClip(suffix + sourceClip.name, sourceClip.duration, tracks);
 }
 
+function findCharacterAction(requested) {
+  if (characterActions[requested]) return characterActions[requested];
+  const key = requested.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const entries = Object.entries(characterActions);
+  const patterns = {
+    idle: [/rifle.*idle/, /weapon.*idle/, /idle/],
+    walk: [/rifle.*walk/, /weapon.*walk/, /walk/],
+    run: [/rifle.*run/, /weapon.*run/, /run/],
+    'jumpinplace': [/jump.*in.*place/, /jump/],
+    'fallloop': [/fall/, /airborne/]
+  }[key] || [new RegExp(key)];
+  for (const pattern of patterns) {
+    const match = entries.find(([clipName]) => pattern.test(clipName.toLowerCase().replace(/[^a-z0-9]/g, '')));
+    if (match) return match[1];
+  }
+  return null;
+}
+
 function setCharacterAction(name, fade = 0.16) {
-  const next = characterActions[name];
+  const next = findCharacterAction(name);
   if (!next || activeCharacterAction === next) return;
   next.reset().fadeIn(fade).play();
   if (activeCharacterAction) activeCharacterAction.fadeOut(fade);
@@ -245,8 +263,8 @@ async function loadPlayableCharacter() {
       }
       if (node.isBone) {
         const n = normalizedBoneName(node.name);
-        if (n === 'righthand') rightHandBone = node;
-        if (n === 'lefthand') leftHandBone = node;
+        if (!rightHandBone && (n === 'righthand' || n === 'handr' || n === 'rhand' || /right.*hand/.test(n))) rightHandBone = node;
+        if (!leftHandBone && (n === 'lefthand' || n === 'handl' || n === 'lhand' || /left.*hand/.test(n))) leftHandBone = node;
       }
     });
     scene.add(playerCharacter);
@@ -255,10 +273,16 @@ async function loadPlayableCharacter() {
     // hand. The first-person AK remains a separate camera-space viewmodel.
     const akGltf = await loader.loadAsync(akModelUrl);
     worldAK = cloneSkinned(akGltf.scene);
-    worldAK.scale.setScalar(0.24);
+    worldAK.updateMatrixWorld(true);
+    const weaponBounds = new THREE.Box3().setFromObject(worldAK);
+    const weaponSize = weaponBounds.getSize(new THREE.Vector3());
+    const weaponLength = Math.max(weaponSize.x, weaponSize.y, weaponSize.z);
+    // Normalize the world rifle to a believable shoulder-to-muzzle length.
+    worldAK.scale.setScalar(weaponLength > 0 ? 0.78 / weaponLength : 0.24);
     worldAK.position.set(0.055, 0.025, 0.04);
     worldAK.rotation.set(0, Math.PI, 0);
     if (rightHandBone) rightHandBone.add(worldAK);
+    else playerCharacter.add(worldAK);
 
     characterMixer = new THREE.AnimationMixer(playerCharacter);
     for (const url of animationFiles) {
