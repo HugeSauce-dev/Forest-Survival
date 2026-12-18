@@ -143,15 +143,34 @@ function canMove(x, z, dx, dz) {
   const len = Math.hypot(dx, dz);
   if (len < 0.0001) return true;
 
+  // Reject destinations whose player capsule overlaps nearby wall/box faces.
+  // This occupancy test also catches the case where movement starts inside a
+  // box: a forward-only sweep can otherwise point away from the nearest face.
+  const feetY = camera.position.y - 1.7;
+  const radius = 0.38;
+  const heights = [0.22, 0.82, 1.48];
+  const offsets = [-radius, 0, radius];
+  const radialDirs = [
+    new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0),
+    new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1),
+    new THREE.Vector3(0.707, 0, 0.707), new THREE.Vector3(-0.707, 0, 0.707),
+    new THREE.Vector3(0.707, 0, -0.707), new THREE.Vector3(-0.707, 0, -0.707)
+  ];
+  for (const height of heights) {
+    const origin = new THREE.Vector3(x, feetY + height, z);
+    for (const dir of radialDirs) {
+      raycaster.set(origin, dir);
+      raycaster.far = radius;
+      const nearby = raycaster.intersectObjects(mapMeshes, false);
+      if (nearby.length && nearby[0].distance < radius - 0.025) return false;
+    }
+  }
+
   // Sweep a small upright player capsule using several horizontal rays.
   // Multiple heights catch low walls, waist-high cover, and tall walls;
   // side-offset rays stop the player's shoulders from clipping corners.
   forward.set(dx / len, 0, dz / len);
   const side = new THREE.Vector3(-forward.z, 0, forward.x);
-  const feetY = camera.position.y - 1.7;
-  const radius = 0.34;
-  const heights = [0.22, 0.82, 1.48];
-  const offsets = [-radius, 0, radius];
   raycaster.far = len + radius + 0.08;
 
   for (const height of heights) {
