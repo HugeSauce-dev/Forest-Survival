@@ -85,9 +85,9 @@ mapLoader.load(dust2MapUrl,gltf=>{
   $('hint').textContent='Map loaded, but no safe floor position was found.';
  }
 },undefined,err=>{console.error('Could not load Dust2 map GLB',err);$('message').textContent='MAP LOAD ERROR';$('hint').textContent='Could not load the Dust2 map file.';});
-function mapWallClear(x,z,radius=.42){
+function mapWallClear(x,z,radius=.42,baseY=0){
  if(!mapReady&&!mapRoot.children.length)return false;
- const heights=[.35,.9,1.45];
+ const heights=[baseY+.35,baseY+.9,baseY+1.45];
  const directions=12;
  for(const y of heights){
   for(let i=0;i<directions;i++){
@@ -121,7 +121,7 @@ function findWalkableSpawn(model,bounds){
     floorRay.set(new THREE.Vector3(px,35,pz),new THREE.Vector3(0,-1,0));
     const hits=floorRay.intersectObject(model,true);
     const floor=hits.find(h=>h.face&&h.point.y<2.5&&h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).y>.65);
-    if(!floor||!mapWallClear(px,pz,.55))continue;
+    if(!floor||!mapWallClear(px,pz,.55,floor.point.y))continue;
     const score=px*px+pz*pz;
     if(score>=bestScore)continue;
     bestScore=score;best=new THREE.Vector3(px,floor.point.y+.02,pz);
@@ -426,7 +426,8 @@ function moveArenaEntity(entity,dx,dz,radius=.38){
   // axis-aligned boxes that made doorways and corridors impassable.
   for(let pass=0;pass<3;pass++){
    let pushed=false;
-   const heights=[.35,.9,1.45],count=16;
+   const baseY=entity===camera?entity.position.y-1.7:entity.position.y;
+   const heights=[baseY+.35,baseY+.9,baseY+1.45],count=16;
    for(const y of heights){
     for(let i=0;i<count;i++){
      const a=i*Math.PI*2/count,dir=new THREE.Vector3(Math.cos(a),0,Math.sin(a));
