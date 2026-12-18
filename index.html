@@ -586,11 +586,14 @@ mapLoader.load(dust2MapUrl,gltf=>{
  }
  if(playerSpawn){
   createSpawnZoneMarkers();
-  // Preserve the elevated map preview until DEPLOY; start() switches to
-  // the validated player spawn and first-person camera.
-  // Face from the T-side spawn down the map's long axis toward the opposite team.
+  // Keep the deploy screen over a live first-person view at the validated
+  // player spawn. DEPLOY starts the round without changing this camera framing.
   yaw=mapLayout?.axis==='x'?-Math.PI/2:Math.PI;
   mapReady=true;
+  faceMapFromSpawn();
+  if(!resetPlayerToSpawn())throw new Error('Could not place first-person preview at the validated spawn');
+  camera.updateMatrixWorld(true);
+  renderer.render(scene,camera);
   $('deploy-status').classList.add('ready');
   $('deploy-status-label').textContent='READY TO DEPLOY';
   $('hint').textContent='Dust2 playable · preparing precise collision…';
