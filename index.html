@@ -869,12 +869,13 @@ function moveArenaEntity(entity,dx,dz,radius=.38){
    return !nearSolid(nx,nz)||mapWallClear(nx,nz,radius,baseY);
   }
   for(let step=0;step<steps;step++){
+   const previousX=x,previousZ=z,previousY=baseY;
    // Axis-separated resolution lets the player slide along walls and corners.
    const nextX=x+sx;if(canOccupy(nextX,z))x=nextX;
    const nextZ=z+sz;if(canOccupy(x,nextZ))z=nextZ;
    const ground=floorHeightAt(x,z,.42,baseY);
-   // Require a walkable surface; allow stair descent, but never step into a pit.
-   if(ground===null||ground<baseY-.72)break;
+   // Require a walkable surface; restore the last safe position at pits/edges.
+   if(ground===null||ground<baseY-.72){x=previousX;z=previousZ;baseY=previousY;break}
    baseY=ground;
   }
   entity.position.x=x;entity.position.z=z;
