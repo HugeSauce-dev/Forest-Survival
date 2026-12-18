@@ -511,20 +511,29 @@ async function loadPlayableCharacter() {
     characterModel.visible = false;
     characterRoot.visible = true;
     characterMixer = new THREE.AnimationMixer(characterModel);
+    // Build the playable soldier from the repository's complete animation assembly.
+    // Always load locomotion explicitly; an empty (but truthy) soldier.animations
+    // array must never cause the locomotion pack to be skipped.
     const packs = [
-      {url: locomotionUrl, fallback: soldier.animations},
-      {url: idlesUrl}, {url: jumpsUrl}, {url: actionsUrl}, {url: combatUrl}
+      {name: 'locomotion', url: locomotionUrl},
+      {name: 'idles', url: idlesUrl},
+      {name: 'jumps/climbing', url: jumpsUrl},
+      {name: 'actions', url: actionsUrl},
+      {name: 'weapon combat', url: combatUrl}
     ];
     const clips = [...(soldier.animations || [])];
+    const loadedAnimationPacks = [];
     for (const pack of packs) {
-      if (pack.fallback) continue;
       try {
         const gltf = await loader.loadAsync(pack.url);
-        clips.push(...(gltf.animations || []));
+        const packClips = gltf.animations || [];
+        clips.push(...packClips);
+        loadedAnimationPacks.push({name: pack.name, clips: packClips.length});
       } catch (error) {
-        console.warn('An animation pack could not be loaded:', error);
+        console.warn('Animation pack failed to load:', pack.name, error);
       }
     }
+    console.info('Playable soldier animation assembly:', loadedAnimationPacks);
     const choose = (patterns) => clips.find((clip) => patterns.some((p) => p.test(clip.name)));
     const definitions = {
       idle: choose([/rifle idle/i, /weapon idle/i, /^idle$/i, /idle/i, /standing/i]),
