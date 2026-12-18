@@ -463,14 +463,13 @@ function playerSpawnCapsuleClear(x,z,floorY){
 }
 function findWalkableNear(targetX,targetZ,maxRadius=3,zone=null){
  const floorRay=new THREE.Raycaster();
- const rayTop=mapBounds.max.y+Math.max(10,mapBounds.getSize(new THREE.Vector3()).y*.1);
+ const rayTop=mapBounds.max.y+Math.max(12,mapBounds.getSize(new THREE.Vector3()).y*.15);
  const verticalSpan=mapBounds.getSize(new THREE.Vector3()).y;
- const groundLimit=mapBounds.min.y+Math.max(7,verticalSpan*.28);
- // Spawn probing runs during startup on mobile too. Keep the raycast budget
- // bounded; the previous 32-ray rings multiplied by dozens of spawn targets
- // could stall the main thread before the first frame appeared.
- const samples=12,normalMatrix=new THREE.Matrix3();
- for(let ring=0;ring<=maxRadius;ring+=.75){
+ // The source GLB includes upper platforms and roofs. Keep spawn candidates
+ // close to the actual ground datum rather than accepting a roof as a spawn.
+ const groundLimit=mapBounds.min.y+Math.max(4.5,verticalSpan*.22);
+ const samples=16,normalMatrix=new THREE.Matrix3();
+ for(let ring=0;ring<=maxRadius+.001;ring+=.5){
   const count=ring===0?1:samples;
   for(let i=0;i<count;i++){
    const angle=i*Math.PI*2/count;
@@ -484,18 +483,20 @@ function findWalkableNear(targetX,targetZ,maxRadius=3,zone=null){
    }
    floorRay.set(new THREE.Vector3(x,rayTop,z),new THREE.Vector3(0,-1,0));
    const floors=floorRay.intersectObject(mapRoot,true);
-   const floor=floors.find(h=>{
-    if(!h.face||h.point.y>groundLimit)return false;
-    const normal=h.face.normal.clone().applyMatrix3(normalMatrix.getNormalMatrix(h.object.matrixWorld)).normalize();
-    return normal.y>.72;
-   });
-   if(!floor||!playerSpawnCapsuleClear(x,z,floor.point.y))continue;
-   // The triangle octree already checks the complete player capsule. Avoid
-   // hundreds of additional perimeter raycasts for every candidate spawn.
-   const headRay=new THREE.Raycaster();
-   headRay.set(new THREE.Vector3(x,floor.point.y+1.72,z),new THREE.Vector3(0,1,0));headRay.far=.42;
-   if(headRay.intersectObject(mapRoot,true).length)continue;
-   return new THREE.Vector3(x,floor.point.y+.08,z);
+   let floor=null;
+   for(const hit of floors){
+    if(!hit.face||hit.point.y>groundLimit)continue;
+    const normal=hit.face.normal.clone().applyMatrix3(normalMatrix.getNormalMatrix(hit.object.matrixWorld)).normalize();
+    if(normal.y<=.72)continue;
+    if(!playerSpawnCapsuleClear(x,z,hit.point.y))continue;
+    // Avoid starting beneath low ceilings, overhangs or door lintels.
+    const headRay=new THREE.Raycaster();
+    headRay.set(new THREE.Vector3(x,hit.point.y+1.68,z),new THREE.Vector3(0,1,0));
+    headRay.far=.48;
+    if(headRay.intersectObject(mapRoot,true).length)continue;
+    floor=hit;break;
+   }
+   if(floor)return new THREE.Vector3(x,floor.point.y+.12,z);
   }
  }
  return null;
@@ -504,39 +505,21 @@ function findWalkableSpawn(model,bounds){
  const center=bounds.getCenter(new THREE.Vector3());
  const axis=mapLongAxis(bounds),crossAxis=axis==='x'?'z':'x';
  mapLayout={axis,minLong:bounds.min[axis],maxLong:bounds.max[axis],minCross:bounds.min[crossAxis],maxCross:bounds.max[crossAxis],center};
- // Define opposing deployment compounds in normalized coordinates of the
- // complete, full-scale GLB footprint. Keep the pads at opposite map ends,
- // away from the central lanes and objective sites.
+ // Search wider end compounds because GLB exports may include decorative
+ // geometry outside the playable footprint. Both teams remain at opposite ends.
  mapLayout.spawnZones={
-  attackers:{name:'T SPAWN',longMin:.025,longMax:.205,crossMin:.20,crossMax:.80},
-  defenders:{name:'CT SPAWN',longMin:.795,longMax:.975,crossMin:.20,crossMax:.80}
+  attackers:{name:'T SPAWN',longMin:.015,longMax:.34,crossMin:.06,crossMax:.94},
+  defenders:{name:'CT SPAWN',longMin:.66,longMax:.985,crossMin:.06,crossMax:.94}
  };
  const collectZone=(zone,count,minSpacing)=>{
   const points=[];
-  const longSlots=[.12,.36,.60,.84],crossSlots=[.12,.38,.64,.88];
-  // Deterministic grid sampling finds actual walkable floor triangles inside
-  // the GLB zone; it does not assume that the rectangular bounds are floor.
-  for(const lf of longSlots)for(const cf of crossSlots){
+  for(let lf=.08;lf<=.92;lf+=.14)for(let cf=.08;cf<=.92;cf+=.14){
    const target=mapPointAt(
     THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),
     THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf)
    );
-   const found=findWalkableNear(target.x,target.z,1.5,zone);
-   if(!found)continue;
-   if(points.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<minSpacing))continue;
-   points.push(found);
-   if(points.length>=count)return points;
-  }
-  // Small extra grid pass handles GLB exports whose playable floor is offset
-  // from the nominal compound center while remaining inside the correct end.
-  for(let lf=.08;lf<=.92;lf+=.14)for(let cf=.10;cf<=.90;cf+=.20){
-   const target=mapPointAt(
-    THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),
-    THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf)
-   );
-   const found=findWalkableNear(target.x,target.z,2.25,zone);
-   if(!found)continue;
-   if(points.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<minSpacing))continue;
+   const found=findWalkableNear(target.x,target.z,2.5,zone);
+   if(!found||points.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<minSpacing))continue;
    points.push(found);
    if(points.length>=count)return points;
   }
@@ -547,441 +530,31 @@ function findWalkableSpawn(model,bounds){
  mapLayout.teamSpawnPoints={attackers,defenders};
  if(attackers.length){
   const spawn=attackers[0].clone();
-  const long=spawn[axis],cross=spawn[crossAxis];
-  mapLayout.playerSpawnFraction=(long-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);
-  mapLayout.playerSpawnCrossFraction=(cross-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
+  mapLayout.playerSpawnFraction=(spawn[axis]-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);
+  mapLayout.playerSpawnCrossFraction=(spawn[crossAxis]-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
   mapLayout.playerSpawnZone='attackers';
-  if(defenders.length<6)console.warn('Dust2 CT spawn zone has limited verified floor positions:',defenders.length);
-  console.info('Dust2 verified team spawn pads:',attackers.length,'T positions,',defenders.length,'CT positions');
+  if(defenders.length<6)console.warn('Dust2 CT spawn candidates:',defenders.length);
+  console.info('Dust2 verified spawn candidates:',attackers.length,'T,',defenders.length,'CT');
   return spawn;
  }
- // Fallback stays on the attacker end only; never silently put the player in
- // mid or the CT compound if the exported T pad is malformed.
- for(const lf of [.055,.10,.16,.22,.29,.36])for(const cf of [.18,.34,.50,.66,.82]){
-  const target=mapPointAt(lf,cf);
-  const spawn=findWalkableNear(target.x,target.z,8,null);
-  if(spawn){
-   mapLayout.playerSpawnFraction=(spawn[axis]-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);
-   mapLayout.playerSpawnCrossFraction=(spawn[crossAxis]-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
-   mapLayout.playerSpawnZone='attackers-fallback';
-   mapLayout.teamSpawnPoints.attackers=[spawn.clone()];
-   console.warn('Using verified walkable fallback spawn near Dust2 attacker end');
-   return spawn;
+ // Last-resort deterministic raster scan of the attacker-side third. This
+ // does not depend on guessed spawn-point coordinates or tiny local search rings.
+ for(let lf=.025;lf<=.38;lf+=.035){
+  for(let cf=.06;cf<=.94;cf+=.055){
+   const target=mapPointAt(lf,cf);
+   const found=findWalkableNear(target.x,target.z,.75,mapLayout.spawnZones.attackers);
+   if(found){
+    mapLayout.playerSpawnZone='attackers-fallback';
+    mapLayout.teamSpawnPoints.attackers=[found.clone()];
+    mapLayout.playerSpawnFraction=(found[axis]-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);
+    mapLayout.playerSpawnCrossFraction=(found[crossAxis]-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
+    console.warn('Dust2 fallback spawn found on attacker-side floor');
+    return found;
+   }
   }
  }
- console.warn('No collision-safe floor found in the Dust2 attacker-side search area');
+ console.error('Dust2 spawn scan failed', {bounds:bounds.min.toArray().concat(bounds.max.toArray()),axis,attackers:attackers.length,defenders:defenders.length});
  return null;
-}
-// simple weapon held in view
-const gun=new THREE.Group();const metal=mat(0x242b30,.35,.7),dark=mat(0x111518,.55,.2);let receiver=new THREE.Mesh(new THREE.BoxGeometry(.18,.16,.55),metal);receiver.position.set(.36,-.28,-.65);gun.add(receiver);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.65,10),dark);barrel.rotation.x=-Math.PI/2;barrel.position.set(.36,-.24,-1.1);gun.add(barrel);let grip=new THREE.Mesh(new THREE.BoxGeometry(.12,.28,.16),dark);grip.position.set(.36,-.47,-.48);grip.rotation.x=-.2;gun.add(grip);camera.add(gun);scene.add(camera);
-// Load the CS2 AK-47 from the repository and replace the primitive placeholder.
-function attachEnemyAK(enemy){
- if(!enemyAKTemplate||!enemy)return;
- const holder=new THREE.Group();
- const rifle=enemyAKTemplate.clone(true);
- rifle.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
- holder.add(rifle);
- rifle.updateMatrixWorld(true);
- const sourceBounds=new THREE.Box3().setFromObject(rifle);
- const size=sourceBounds.getSize(new THREE.Vector3());
- const longest=Math.max(size.x,size.y,size.z)||1;
- holder.scale.setScalar(.92/longest);
- // Normalize the barrel direction toward the enemy's local +Z.
- holder.rotation.y=size.x>size.z?Math.PI/2:0;
- holder.updateMatrixWorld(true);
- const fittedBounds=new THREE.Box3().setFromObject(holder);
- const center=fittedBounds.getCenter(new THREE.Vector3());
- holder.position.set(.34-center.x,1.34-center.y,.12-center.z);
- holder.rotation.x=-.08;
- holder.rotation.z=.02;
- enemy.add(holder);
- enemy.userData.enemyWeapon=holder;
-}
-function attachAKToAllEnemies(){bots.forEach(attachEnemyAK)}
-const weaponDefinitions=[
- {name:'AK-47',url:ak47ModelUrl,format:'gltf',length:1.18,price:2700,mag:30,reserve:90,detail:'Automatic assault rifle'},
- {name:'P90',url:p90Url,format:'fbx',length:.92,price:2350,mag:50,reserve:150,detail:'High-capacity automatic'},
- {name:'PISTOL',url:pistolUrl,format:'fbx',length:.72,price:500,mag:15,reserve:45,detail:'Semi-automatic sidearm'},
- {name:'REVOLVER',url:revolverUrl,format:'fbx',length:.78,price:900,mag:6,reserve:24,detail:'Heavy high-damage sidearm'},
- {name:'RIFLE',url:rifleUrl,format:'fbx',length:1.02,price:2100,mag:30,reserve:90,detail:'Assault rifle'},
- {name:'SHOTGUN',url:shotgunUrl,format:'fbx',length:1.08,price:1800,mag:8,reserve:32,detail:'Close-range weapon'},
- {name:'SNIPER',url:sniperUrl,format:'fbx',length:1.18,price:4750,mag:10,reserve:30,detail:'Long-range precision rifle'}
-];
-const weaponTemplates=new Array(weaponDefinitions.length).fill(null);
-let selectedWeapon=2;
-let cash=8000,shopOpen=false;
-function mountWeapon(index){
- const template=weaponTemplates[index];if(!template)return;
- if(gun.userData.weaponModel)gun.remove(gun.userData.weaponModel);
- const root=new THREE.Group(),model=template.clone(true);
- model.traverse(o=>{
-  if(!o.isMesh)return;
-  o.castShadow=false;o.receiveShadow=false;o.frustumCulled=false;
-  if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{m.side=THREE.DoubleSide;m.needsUpdate=true})}
- });
- root.add(model);model.updateMatrixWorld(true);
- const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),longest=Math.max(size.x,size.y,size.z)||1;
- // Normalize every imported weapon to a consistent first-person length and
- // point its long axis down the camera's -Z viewing direction.
- root.scale.setScalar(weaponDefinitions[index].length/longest);
- // Imported weapon packs do not share a forward axis. Rotate the model's
- // longest dimension onto the camera's -Z aim axis, including Y-up FBX guns.
- if(size.y>=size.x&&size.y>=size.z){
-  root.rotation.x=-Math.PI/2;
- }else if(size.x>=size.z){
-  root.rotation.y=Math.PI/2;
- }else{
-  root.rotation.y=Math.PI;
- }
- root.updateMatrixWorld(true);
- const fitted=new THREE.Box3().setFromObject(root),center=fitted.getCenter(new THREE.Vector3());
- root.position.set(.34-center.x,-.32-center.y,-.78-center.z);
- root.visible=true;
- gun.add(root);gun.userData.weaponModel=root;
- $('weapon').firstChild.textContent=weaponDefinitions[index].name+' ';
-}
-function updateCash(){const value='$'+cash.toLocaleString('en-US');$('cash').textContent=value;$('buy-balance').textContent=value}
-function renderBuyMenu(){$('buy-grid').innerHTML=weaponDefinitions.map((w,i)=>'<button class="buy-card" data-weapon="'+i+'" '+(!weaponTemplates[i]||cash<w.price?'disabled':'')+'><span><strong>'+w.name+'</strong><small>'+w.detail+' · '+w.mag+' rounds</small></span><em>$'+w.price.toLocaleString('en-US')+'</em></button>').join('');updateCash()}
-function openBuyMenu(){if(shopOpen)return;shopOpen=true;mouseFire=false;touchFire=false;$('buy-menu').classList.add('open');weaponDefinitions.forEach((_,i)=>loadWeapon(i));renderBuyMenu()}
-function closeBuyMenu(){shopOpen=false;$('buy-menu').classList.remove('open');if(active&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.()}
-function buyWeapon(index){const w=weaponDefinitions[index];if(!w||!weaponTemplates[index]){$('buy-foot').firstElementChild.textContent='Weapon model is still loading.';return}if(cash<w.price){$('buy-foot').firstElementChild.textContent='Not enough cash for '+w.name+'.';return}cash-=w.price;selectedWeapon=index;mountWeapon(index);ammo=w.mag;reserve=w.reserve;reloading=false;reloadAnim=0;updateHud();renderBuyMenu();$('buy-foot').firstElementChild.textContent=w.name+' purchased and equipped.'}
-
-const gltfWeaponLoader=new GLTFLoader(),fbxWeaponLoader=new FBXLoader();
-const weaponLoads=new Set();
-function loadWeapon(index){
- if(weaponLoads.has(index)||weaponTemplates[index])return;
- weaponLoads.add(index);
- const def=weaponDefinitions[index],loader=def.format==='gltf'?gltfWeaponLoader:fbxWeaponLoader;
- loader.load(def.url,result=>{
-  weaponTemplates[index]=def.format==='gltf'?result.scene:result;
-  if(index===0){enemyAKTemplate=result.scene;attachAKToAllEnemies();if(playerAvatar)attachPlayerAK(playerAvatar.userData.model)}
-  if(index===selectedWeapon)mountWeapon(index);
-  if(shopOpen)renderBuyMenu();
-  console.info(def.name+' model loaded');
- },undefined,err=>{weaponLoads.delete(index);console.error('Could not load '+def.name+' model',err)});
-}
-// Only the starting pistol and AK (bot weapon) are required for the first match.
-loadWeapon(2);loadWeapon(0);
-gun.clear();
-// First-person viewmodel arms: desert combat sleeves, cuffs and tactical gloves.
-// They live on the camera-mounted weapon rig, so they remain aligned with the
-// weapon during aiming, recoil and mobile touch-look.
-const viewArms=new THREE.Group();
- // Raise the forearms into the lower camera frame and keep the hands close to
- // the weapon. The previous rig sat too far below the camera.
- viewArms.position.set(0,.22,0);
- const sleeveMat=new THREE.MeshStandardMaterial({color:0x75684d,roughness:.94,metalness:0});
- const cuffMat=new THREE.MeshStandardMaterial({color:0x4b493b,roughness:.9,metalness:0});
- const gloveMat=new THREE.MeshStandardMaterial({color:0x242a28,roughness:.82,metalness:.02});
- const gloveDetailMat=new THREE.MeshStandardMaterial({color:0x55564a,roughness:.88,metalness:0});
- function viewArmSegment(a,b,r1,r2,material){
-  const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),delta=end.clone().sub(start);
-  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,delta.length(),14,1),material);
-  mesh.position.copy(start).add(end).multiplyScalar(.5);
-  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
-  mesh.frustumCulled=false;mesh.renderOrder=2;viewArms.add(mesh);return mesh;
- }
- function viewArmJoint(p,r,material){
-  const mesh=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),material);
-  mesh.position.set(...p);mesh.scale.y=.9;mesh.frustumCulled=false;mesh.renderOrder=2;viewArms.add(mesh);return mesh;
- }
- // Sleeves enter from the bottom corners; gloved hands meet the fore-end and grip.
- viewArmSegment([-.70,-.79,-.22],[-.43,-.53,-.62],.17,.135,sleeveMat);
- viewArmSegment([-.43,-.53,-.62],[-.19,-.40,-.83],.135,.095,cuffMat);
- viewArmJoint([-.16,-.39,-.84],.105,gloveMat);
- viewArmSegment([-.16,-.39,-.84],[.07,-.35,-.83],.082,.065,gloveMat);
- viewArmSegment([.72,-.78,-.18],[.55,-.52,-.56],.17,.135,sleeveMat);
- viewArmSegment([.55,-.52,-.56],[.43,-.43,-.72],.135,.095,cuffMat);
- viewArmJoint([.42,-.42,-.74],.105,gloveMat);
- viewArmSegment([.42,-.42,-.74],[.32,-.39,-.60],.08,.06,gloveMat);
- viewArmSegment([-.13,-.40,-.86],[-.02,-.37,-.81],.04,.03,gloveDetailMat);
- viewArmSegment([.40,-.43,-.75],[.35,-.40,-.68],.038,.028,gloveDetailMat);
- viewArms.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
- // Do not mount a separate arm pair to the camera: the desert soldier avatar\n// is the player's body. Keeping duplicate camera-parented arms made the view\n// feel like the camera was attached to floating arms instead of the player.\nviewArms.visible=false;
-const muzzleFlash=new THREE.Group();
-const flashMat=new THREE.MeshBasicMaterial({color:0xffb12b,transparent:true,opacity:.95,side:THREE.DoubleSide,depthWrite:false});
-const flashCore=new THREE.Mesh(new THREE.PlaneGeometry(.24,.24),flashMat);
-const flashGlow=new THREE.Mesh(new THREE.PlaneGeometry(.42,.12),new THREE.MeshBasicMaterial({color:0xffe6a0,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false}));
-flashGlow.rotation.z=.7;muzzleFlash.add(flashCore,flashGlow);
-muzzleFlash.position.set(.36,-.31,-1.55);muzzleFlash.visible=false;gun.add(muzzleFlash);
-const muzzleLight=new THREE.PointLight(0xff9b32,0,3,2);muzzleLight.position.copy(muzzleFlash.position);gun.add(muzzleLight);
-gun.userData.muzzleFlash=muzzleFlash;gun.userData.muzzleLight=muzzleLight;
-let yaw=0,pitch=0,playerActionState='idle',playerActionUntil=0,health=100,armor=100,ammo=15,reserve=45,scoreB=0,scoreR=0,round=1,time=120,active=false,reloading=false,lastShot=0,playerVel=new THREE.Vector3(),keys={},bots=[],last=performance.now(),moveTouch={x:0,y:0},touchFire=false,mouseFire=false;
-let weaponKick=0,cameraRecoil=0,reloadAnim=0,muzzleTimer=0,jumpHeight=0,jumpVelocity=0;
-const shellCasings=[];
-const $=id=>document.getElementById(id);function updateHud(){$('health').textContent=health;$('armor').textContent=armor;$('ammo').textContent=ammo;$('reserve').textContent=reserve;$('score').textContent='BLUE '+scoreB+' : '+scoreR+' RED';$('round').textContent='ROUND '+round;$('clock').textContent=String(Math.floor(time/60)).padStart(2,'0')+':'+String(Math.max(0,Math.floor(time%60))).padStart(2,'0');updateCash()}
-// Lightweight synthesized game audio: no external sound files or extra downloads.
-let audioContext=null,masterGain=null,footstepClock=0,lastFootstep=0;
-function initAudio(){
- if(audioContext){if(audioContext.state==='suspended')audioContext.resume();return}
- const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;
- audioContext=new AudioCtx();masterGain=audioContext.createGain();masterGain.gain.value=.48;masterGain.connect(audioContext.destination);
-}
-function tone(freq,endFreq,duration,type='sawtooth',volume=.12,delay=0){
- if(!audioContext)return;const t=audioContext.currentTime+delay,o=audioContext.createOscillator(),g=audioContext.createGain();
- o.type=type;o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(Math.max(25,endFreq),t+duration);
- g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+duration);
- o.connect(g);g.connect(masterGain);o.start(t);o.stop(t+duration+.02);
-}
-function noiseBurst(duration=.12,volume=.16,filterFreq=1800){
- if(!audioContext)return;const length=Math.max(1,Math.floor(audioContext.sampleRate*duration)),buffer=audioContext.createBuffer(1,length,audioContext.sampleRate),data=buffer.getChannelData(0);
- for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*(1-i/length);
- const src=audioContext.createBufferSource(),filter=audioContext.createBiquadFilter(),gain=audioContext.createGain(),t=audioContext.currentTime;
- src.buffer=buffer;filter.type='lowpass';filter.frequency.value=filterFreq;gain.gain.setValueAtTime(volume,t);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
- src.connect(filter);filter.connect(gain);gain.connect(masterGain);src.start(t);src.stop(t+duration);
-}
-const assetSoundPools={
- step:stepConcretePool,concrete:stepConcretePool,wood:stepWoodPool,carpet:stepCarpetPool,grass:stepGrassPool,
- impact:impactGenericPool,metal:impactMetalPool,woodImpact:impactWoodPool,glass:impactGlassPool,soft:impactSoftPool
-};
-function playAssetSound(name,volume=.5){
- const pool=assetSoundPools[name];if(!pool||!pool.length)return;
- const src=pool[Math.floor(Math.random()*pool.length)],audio=new Audio(src);
- audio.volume=volume;audio.play().catch(()=>{});
-}
-function playSound(name){
- if(!audioContext)return;
- if(name==='rifle'){noiseBurst(.19,.34,2600);tone(115,42,.16,'sawtooth',.22);tone(850,170,.055,'square',.055,.012)}
- else if(name==='reload'){tone(720,480,.055,'square',.055);tone(510,330,.07,'square',.06,.24);noiseBurst(.055,.07,3200);tone(900,620,.08,'square',.05,.72)}
- else if(name==='hit'){tone(260,90,.12,'triangle',.13);noiseBurst(.07,.09,1100)}
- else if(name==='hurt'){tone(170,65,.22,'sawtooth',.14);noiseBurst(.13,.1,700)}
- else if(name==='step'){playAssetSound('step',.38);}
- else if(name==='empty'){tone(420,300,.06,'square',.06)}
- else if(name==='round'){tone(440,660,.24,'sine',.12);tone(660,880,.3,'sine',.1,.2)}
-}
-function setupPlayerAvatar(){
- if(!desertSoldierTemplate||!mapReady||!playerSpawn)return;
- if(playerAvatar){scene.remove(playerAvatar);playerAvatar=null}
- const model=cloneSkinned(desertSoldierTemplate);
- model.updateMatrixWorld(true);
- let bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
- if(size.y>0){
-  model.scale.setScalar(1.8/size.y);
-  model.updateMatrixWorld(true);
-  bounds=new THREE.Box3().setFromObject(model);
-  playerEyeHeight=THREE.MathUtils.clamp(bounds.getSize(new THREE.Vector3()).y*.91,1.52,1.68);
-  // Dust2 can load before the desert soldier GLB. Reconcile the camera with
-  // the measured rig eye height once the real model is available, without
-  // teleporting a player who has already moved away from the spawn.
-  if(playerSpawn&&Math.hypot(camera.position.x-playerSpawn.x,camera.position.z-playerSpawn.z)<1.0){
-   camera.position.set(playerSpawn.x,playerSpawn.y+playerEyeHeight,playerSpawn.z);
-   camera.rotation.set(pitch,yaw,0,'YXZ');
-  }
-  const center=bounds.getCenter(new THREE.Vector3());
-  model.position.set(-center.x,-bounds.min.y,-center.z);
- }
- // First-person-only body rig: keep the complete body rendered below the eye line,
- // but hide head geometry so the camera can never enter the face/helmet mesh.
- model.frustumCulled=false;
- model.traverse(o=>{
-  o.frustumCulled=false;
-  if(o.isMesh){
-   o.castShadow=!isMobile;o.receiveShadow=!isMobile;
-   if(/head|hair|helmet|face|eyebrow|eyelash/i.test(o.name))o.visible=false;
-  }
- });
- playerAvatar=new THREE.Group();
- playerAvatar.add(model);
- playerAvatar.position.set(camera.position.x,camera.position.y-playerEyeHeight,camera.position.z);
- playerAvatar.rotation.y=Math.PI;
- // Drive every part of the desert soldier rig. Only remove root position
-  // tracks so animation does not pull the character away from the camera.
-  const mixer=new THREE.AnimationMixer(model),clips=soldierClips||[];
-  const findPlayerClip=pattern=>clips.find(c=>pattern.test(c.name));
-  const idleClip=findPlayerClip(/idle|stand|breath/i);
-  const walkClip=findPlayerClip(/walk|walking|jog|run|running|move|locomotion/i);
-  const aimClip=findPlayerClip(/aim|rifle|shoot|combat|fire/i);
-  const jumpClip=findPlayerClip(/jump|fall|land/i);
-  const actions={};
-  if(idleClip)actions.idle=mixer.clipAction(idleClip);
-  const makeBodyAction=(clip,label)=>{
-   if(!clip)return null;
-   const tracks=clip.tracks.filter(t=>{
-    const path=t.name.toLowerCase(),bone=path.split('.')[0];
-    // Strip only root translation; preserve pelvis, spine, arms, hands and legs.
-    return !(/(hips|root|armature)/i.test(bone)&&/\.position$/i.test(path));
-   });
-   return tracks.length?mixer.clipAction(new THREE.AnimationClip(clip.name+'_player_'+label,clip.duration,tracks)):null;
-  };
-  actions.move=makeBodyAction(walkClip,'full_body_walk');
-  if(aimClip)actions.aim=makeBodyAction(aimClip,'full_body_aim')||mixer.clipAction(aimClip);
-  const jumpAction=makeBodyAction(jumpClip,'full_body_jump');if(jumpAction)actions.jump=jumpAction;
-  const fireClip=findPlayerClip(/fire|shoot|attack|rifle.*(shot|fire)/i);
-  const reloadClip=findPlayerClip(/reload|magazine/i);
-  if(fireClip)actions.fire=makeBodyAction(fireClip,'full_body_fire')||mixer.clipAction(fireClip);
-  if(reloadClip)actions.reload=makeBodyAction(reloadClip,'full_body_reload')||mixer.clipAction(reloadClip);
-  const initial=actions.idle||actions.aim||actions.move||actions.jump;
-  if(initial)initial.reset().setEffectiveWeight(1).play();
- playerAvatar.userData.mixer=mixer;
- playerAvatar.userData.actions=actions;
- playerAvatar.userData.activeAction=initial||null;
- playerAvatar.userData.model=model;
- playerAvatar.userData.team=playerTeam;
- // Keep the head hidden to avoid first-person camera clipping, while the
- // complete animated body remains visible below the camera.
- scene.add(playerAvatar);
- playerAvatar.visible=true;
- playerAvatar.frustumCulled=false;
- if(weaponTemplates[0])attachPlayerAK(model);
- console.info('First-person Terrorist body rig ready; full-body actions:',Object.keys(actions));
-}
-function attachPlayerAK(model){
- if(!model||!weaponTemplates[0])return;
- let hand=null;
- model.traverse(o=>{
-  if(!hand&&o.isBone&&/(right|_r|r_).*(hand|wrist)|(hand|wrist).*(right|_r|r_)/i.test(o.name))hand=o;
- });
- if(!hand){console.warn('Desert soldier right-hand bone not found; AK not attached');return}
- const holder=new THREE.Group(),rifle=weaponTemplates[0].clone(true);
- rifle.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
- holder.add(rifle);
- rifle.updateMatrixWorld(true);
- const bounds=new THREE.Box3().setFromObject(rifle),size=bounds.getSize(new THREE.Vector3());
- const longest=Math.max(size.x,size.y,size.z)||1;
- holder.scale.setScalar(.92/longest);
- holder.rotation.y=size.x>size.z?Math.PI/2:0;
- holder.updateMatrixWorld(true);
- const fitted=new THREE.Box3().setFromObject(holder),center=fitted.getCenter(new THREE.Vector3());
- holder.position.set(-center.x+.025,-center.y-.025,-center.z-.08);
- // Slightly roll the receiver into a natural two-handed low-ready grip.
- holder.rotation.x=-.08;
- hand.add(holder);
- playerAvatar.userData.playerWeapon=holder;
-}
-function updatePlayerAvatar(dt=0,moving=false,jumping=false){
- if(!playerAvatar)return;
- // First-person camera remains the only player camera. The complete animated
- // Terrorist rig follows the collision capsule; head meshes stay hidden.
- // The character rig is the camera anchor: first resolve its world-space
- // body position, then place the eye camera at the measured rig eye height.
- // This prevents animation/root motion or camera drift from separating the
- // first-person view from the controlled Terrorist model.
- playerAvatar.position.set(camera.position.x,camera.position.y-playerEyeHeight-jumpHeight,camera.position.z);
- playerAvatar.rotation.y=yaw+Math.PI;
- camera.position.set(
-  playerAvatar.position.x,
-  playerAvatar.position.y+playerEyeHeight+jumpHeight,
-  playerAvatar.position.z
- );
- camera.rotation.set(pitch+cameraRecoil,yaw,0,'YXZ');
- const data=playerAvatar.userData,actions=data.actions||{};
- const now=performance.now();
- if(playerActionUntil&&now>=playerActionUntil)playerActionState='idle';
- let desired;
- if(jumping)desired=actions.jump||actions.move||actions.aim||actions.idle;
- else if(playerActionState==='reload')desired=actions.reload||actions.aim||actions.idle;
- else if(playerActionState==='fire')desired=actions.fire||actions.aim||actions.idle;
- else desired=moving?(actions.move||actions.aim||actions.idle):(actions.aim||actions.idle||actions.move);
- if(desired&&desired!==data.activeAction){
-  desired.reset().setEffectiveTimeScale(playerActionState==='fire'?1.12:1).setEffectiveWeight(1).fadeIn(.12).play();
-  if(data.activeAction)data.activeAction.fadeOut(.12);
-  data.activeAction=desired;
- }
- if(data.mixer)data.mixer.update(dt);
-}
-function applySoldierModel(g){
- if(!soldierTemplate||!g)return;
- while(g.children.length)g.remove(g.children[0]);
- const source=(g.userData.variant==='desert'&&desertSoldierTemplate)?desertSoldierTemplate:soldierTemplate;
- const model=cloneSkinned(source);
- model.updateMatrixWorld(true);
- let bounds=new THREE.Box3().setFromObject(model), size=bounds.getSize(new THREE.Vector3());
- if(size.y>0){
-   model.scale.setScalar(1.8/size.y);
-   model.updateMatrixWorld(true);
-   bounds=new THREE.Box3().setFromObject(model);
-   const center=bounds.getCenter(new THREE.Vector3());
-   model.position.set(-center.x,-bounds.min.y,-center.z);
- }
- model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
- g.add(model);
- const mixer=new THREE.AnimationMixer(model), clips=soldierClips;
- const pick=patterns=>{
-   for(const pattern of patterns){
-     const found=clips.find(clip=>pattern.test(clip.name));
-     if(found)return found;
-   }
-   return null;
- };
- // Use the complete animation-pack clips on enemies: locomotion animates the
- // whole soldier, while combat clips drive the upper body and weapon posture.
- const idleClip=pick([/idle.*(rifle|weapon|combat)/i,/idle|stand|breath/i]);
- const walkClip=pick([/walk.*(rifle|weapon|combat)/i,/walk|walking|jog|run|running|move|locomotion/i]);
- const attackClip=pick([/shoot|fire|attack|combat|rifle.*(aim|fire)/i,/aim/i]);
- const actions={};
- if(idleClip)actions.idle=mixer.clipAction(idleClip);
- if(walkClip){
-   const tracks=walkClip.tracks.filter(track=>{
-     const path=track.name.toLowerCase();
-     // Keep all body/arm/hand animation but remove root translation so the
-     // AI movement system, not the animation, controls world position.
-     return !(/(hips|root|armature)/i.test(path)&&/\.position$/i.test(path));
-   });
-   if(tracks.length)actions.move=mixer.clipAction(new THREE.AnimationClip(walkClip.name+'_enemy_full_body',walkClip.duration,tracks));
- }
- if(attackClip)actions.attack=mixer.clipAction(attackClip);
- if(!actions.attack&&actions.move)actions.attack=actions.move;
- const initial=actions.idle||actions.move||actions.attack;
- if(initial)initial.reset().setEffectiveWeight(1).play();
- for(const action of Object.values(actions))if(action!==initial)action.enabled=true;
- const bones=[];
- model.traverse(o=>{
-   if(!o.isBone)return;
-   const n=o.name.toLowerCase();
-   let kind=null;
-   if(/left.*(thigh|upleg|leg)|thigh.*left|upleg.*left/.test(n))kind='leftLeg';
-   else if(/right.*(thigh|upleg|leg)|thigh.*right|upleg.*right/.test(n))kind='rightLeg';
-   else if(/left.*(arm|shoulder)|upperarm.*left/.test(n))kind='leftArm';
-   else if(/right.*(arm|shoulder)|upperarm.*right/.test(n))kind='rightArm';
-   else if(/spine|chest/.test(n))kind='spine';
-   else if(/neck|head/.test(n))kind='head';
-   if(kind)bones.push({bone:o,kind,base:o.quaternion.clone()});
- });
- g.userData.mixer=mixer;
- g.userData.actions=actions;
- g.userData.activeAction=initial||null;
- g.userData.proceduralBones=bones;
- g.userData.animTime=Math.random()*Math.PI*2;
- g.userData.animState='idle';
- g.userData.model=model;
- attachEnemyAK(g);
-}
-function setEnemyAnimation(g,state,dt){
- const data=g.userData,actions=data.actions||{};
- data.animTime=(data.animTime||0)+dt;
- const desired=state==='move'?(actions.move||actions.idle||actions.attack):(state==='attack'?(actions.attack||actions.idle||actions.move):(actions.idle||actions.move||actions.attack));
- if(desired&&desired!==data.activeAction){
-   desired.reset().setEffectiveTimeScale(state==='move'?.88:1).setEffectiveWeight(1).fadeIn(.22).play();
-   if(data.activeAction)data.activeAction.fadeOut(.22);
-   data.activeAction=desired;
- }
- if(data.mixer)data.mixer.update(dt);
- // Procedural movement is only a fallback when the animation library has no walk cycle.
- if(!actions.move){
-   const swing=state==='move'?Math.sin(data.animTime*7)*.42:Math.sin(data.animTime*1.7)*.025;
-   for(const item of data.proceduralBones||[]){
-     const {bone,kind,base}=item;
-     let angle=0;
-     if(kind==='leftLeg')angle=swing;
-     if(kind==='rightLeg')angle=-swing;
-     if(kind==='leftArm')angle=state==='attack'?.30:0;
-     if(kind==='rightArm')angle=state==='attack'?.38:0;
-     if(kind==='spine')angle=state==='move'?Math.sin(data.animTime*7)*.025:0;
-     bone.quaternion.copy(base).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),angle));
-   }
- }
-}
-function makeBot(i){
- const g=new THREE.Group(),red=mat(0x9b3d32),vest=mat(0x343d42),skin=mat(0xb98d70);
- const torso=new THREE.Mesh(new THREE.BoxGeometry(.72,1,.38),red);torso.position.y=1.25;g.add(torso);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.23,12,10),skin);head.position.y=1.92;g.add(head);
- const legs=new THREE.Mesh(new THREE.BoxGeometry(.62,.75,.34),vest);legs.position.y=.42;g.add(legs);
- const gunMesh=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.7),metal);gunMesh.position.set(.42,1.25,-.3);g.add(gunMesh);
- g.position.set((i%2?1:-1)*(7+Math.random()*5)*.78,0,-(17+Math.random()*8)*.78);
- g.userData={hp:100,shoot:1+Math.random()*2,side:Math.random()*6.28,variant:'american',team:botTeam,sightCheck:0,hasSight:false};
- g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
- scene.add(g);bots.push(g);
- applySoldierModel(g);
 }
 function findBotSpawn(index){
  if(!mapLayout?.teamSpawnPoints?.defenders?.length)return null;
