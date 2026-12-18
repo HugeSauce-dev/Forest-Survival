@@ -537,6 +537,13 @@ function setupPlayerAvatar(){
   model.updateMatrixWorld(true);
   bounds=new THREE.Box3().setFromObject(model);
   playerEyeHeight=THREE.MathUtils.clamp(bounds.getSize(new THREE.Vector3()).y*.91,1.52,1.68);
+  // Dust2 can load before the desert soldier GLB. Reconcile the camera with
+  // the measured rig eye height once the real model is available, without
+  // teleporting a player who has already moved away from the spawn.
+  if(playerSpawn&&Math.hypot(camera.position.x-playerSpawn.x,camera.position.z-playerSpawn.z)<1.0){
+   camera.position.set(playerSpawn.x,playerSpawn.y+playerEyeHeight,playerSpawn.z);
+   camera.rotation.set(pitch,yaw,0,'YXZ');
+  }
   const center=bounds.getCenter(new THREE.Vector3());
   model.position.set(-center.x,-bounds.min.y,-center.z);
  }
