@@ -225,11 +225,17 @@ function mapWallClear(x,z,radius=.42,baseY=0){
  return true;
 }
 const floorRaycaster=new THREE.Raycaster();
-function floorHeightAt(x,z){
+function floorHeightAt(x,z,maxStepUp=Infinity,referenceY=null){
  const rayTop=mapBounds?mapBounds.max.y+Math.max(10,mapBounds.getSize(new THREE.Vector3()).y*.1):80;
  floorRaycaster.set(new THREE.Vector3(x,rayTop,z),new THREE.Vector3(0,-1,0));
  const hits=floorRaycaster.intersectObject(mapRoot,true);
- const floor=hits.find(h=>h.face&&h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).y>.65);
+ const floor=hits.find(h=>{
+  if(!h.face)return false;
+  const normal=h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).normalize();
+  // Only walk on upward-facing surfaces, and never snap the player up onto
+  // a roof or the top of the entire map when another floor is below.
+  return normal.y>.65&&(referenceY===null||h.point.y<=referenceY+maxStepUp);
+ });
  return floor?floor.point.y:null;
 }
 function findWalkableSpawn(model,bounds){
@@ -650,7 +656,10 @@ function moveArenaEntity(entity,dx,dz,radius=.38){
   }
  }
  entity.position.x=x;entity.position.z=z;
- const ground=floorHeightAt(x,z);
+ // Limit vertical snapping to a realistic step height. The previous
+ // unrestricted downward ray selected rooftops above the player whenever
+ // their X/Z footprint overlapped, allowing the player to clip onto map tops.
+ const ground=floorHeightAt(x,z,.38,baseY);
  if(ground!==null)entity.position.y=entity===camera?ground+1.7:ground;
 }
 function movePlayer(dx,dz){moveArenaEntity(camera,dx,dz,.4)}
