@@ -93,7 +93,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import dust2MapUrl from './de_dust2_-_cs_map.glb?url';
 import concreteBumpUrl from './concrete_1k/textures/concrete_disp_1k.png?url';
 import concreteDiffuseUrl from './concrete_1k/textures/concrete_diff_1k.jpg?url';
-let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null, desertSoldierTemplate=null;
+let soldierTemplate=null, soldierClips=[], desertSoldierClips=[], enemyAKTemplate=null, desertSoldierTemplate=null;
 let playerAvatar=null,playerEyeHeight=1.62;
 // Camera orientation is shared by mouse, touch look, spawn setup and the first-person avatar.
 let yaw=0,pitch=0;
@@ -105,13 +105,14 @@ let moveTouch={x:0,y:0},lookTouch={x:0,y:0};
 let bots=[];
 let playerActionState='idle',playerActionUntil=0;
 const animationNames={idle:/idle|stand|breath/i,move:/walk|run|locomotion|move/i,jump:/jump|climb|vault/i,attack:/aim|fire|shoot|combat|rifle/i,reload:/reload|weapon.?handling/i};
-function chooseRigClip(state){
- const re=animationNames[state]||animationNames.idle;
- return soldierClips.find(c=>re.test(c.name||''))||null;
+function chooseRigClip(state,data){
+  const re=animationNames[state]||animationNames.idle;
+  const clips=data?.clips?.length?data.clips:soldierClips;
+  return clips.find(c=>re.test(c.name||''))||null;
 }
 function setRigAction(actor,state,dt=0){
  const data=actor?.userData;if(!data?.mixer)return;
- const clip=chooseRigClip(state);
+ const clip=chooseRigClip(state,data);
  if(clip&&data.currentClip!==clip){
   try{
    const next=data.mixer.clipAction(clip);next.reset().fadeIn(.16).play();
@@ -150,15 +151,16 @@ function attachRigModel(actor,template,clips=soldierClips){
 function applySoldierModel(actor){
  if(!actor)return;
  const template=actor.userData.team==='terrorist'?desertSoldierTemplate:soldierTemplate;
- if(template)attachRigModel(actor,template,soldierClips);
+ if(template)attachRigModel(actor,template,actor.userData.team==='terrorist'?desertSoldierClips:soldierClips);
 }
 function setupPlayerAvatar(){
  if(!desertSoldierTemplate||playerAvatar)return;
  playerAvatar=new THREE.Group();playerAvatar.name='Terrorist_Player_Animated';
- scene.add(playerAvatar);attachRigModel(playerAvatar,desertSoldierTemplate,soldierClips);
+ scene.add(playerAvatar);attachRigModel(playerAvatar,desertSoldierTemplate,desertSoldierClips);
  // First-person view: retain the full animated body but hide only the head mesh
  // to prevent the camera from clipping through the face at eye level.
- playerAvatar.userData.model?.traverse(o=>{
+ playerAvatar.userData.clips=desertSoldierClips;
+  playerAvatar.userData.model?.traverse(o=>{
   if(o.isMesh&&/head|helmet|hair/i.test(o.name||''))o.visible=false;
  });
  if(playerSpawn)playerAvatar.position.copy(playerSpawn);
@@ -168,7 +170,8 @@ function updatePlayerAvatar(dt,moving=false,airborne=false){
  playerAvatar.position.set(camera.position.x,camera.position.y-playerEyeHeight-jumpHeight,camera.position.z);
  playerAvatar.rotation.y=yaw+Math.PI;
  const now=performance.now();
- const state=now<playerActionUntil?playerActionState:(airborne?'jump':moving?'move':'idle');
+ const moveStrength=Math.hypot(moveTouch.x,moveTouch.y);
+  const state=now<playerActionUntil?playerActionState:(airborne?'jump':moving?(moveStrength>.78?'run':'move'):'idle');
  setRigAction(playerAvatar,state,dt);
  if(playerAvatar.userData.fallbackLimbs){
   const phase=now*.012*(moving?1.7:.25),swing=moving?.48:0;
@@ -208,7 +211,8 @@ function loadCharacterAssets(){
   console.info('American Soldier GLB loaded for Counter-Terrorist bot team',soldierClips.length,'animation clips');
  },undefined,err=>console.error('Could not load american_soldier_rigged.glb',err));
  soldierLoader.load(desertSoldierUrl,gltf=>{
-  desertSoldierTemplate=gltf.scene;bots.forEach(applySoldierModel);setupPlayerAvatar();
+  desertSoldierTemplate=gltf.scene;desertSoldierClips=gltf.animations||[];bots.forEach(applySoldierModel);setupPlayerAvatar();
+   console.info('Desert soldier animations:',desertSoldierClips.map(c=>c.name));
   console.info('Desert soldier GLB loaded for Terrorist player team');
  },undefined,err=>console.warn('Desert soldier variant unavailable',err));
  // Animation libraries are cosmetic; load them after the map and first playable weapon.
