@@ -237,10 +237,9 @@ mapLoader.load(dust2MapUrl,gltf=>{
 },undefined,err=>{console.error('Could not load Dust2 map GLB',err);$('message').textContent='MAP LOAD ERROR';$('hint').textContent='Could not load the Dust2 map file.';});
 function mapWallClear(x,z,radius=.42,baseY=0){
   if(!mapRoot.children.length)return false;
-  // Broad phase: only test nearby mesh bounds, not the entire Dust2 scene.
-  // This is both more accurate around rotated/thin geometry and cheaper on mobile.
+  // Broad phase: query only GLB meshes close to the player's capsule.
   const candidates=[];
-  const reach=radius+.055,bodyTop=baseY+1.72;
+  const reach=radius+.07,bodyTop=baseY+1.72;
   for(let i=0;i<colliders.length;i++){
    const c=colliders[i];
    if(c.maxX<x-reach||c.minX>x+reach||c.maxZ<z-reach||c.minZ>z+reach)continue;
@@ -248,32 +247,25 @@ function mapWallClear(x,z,radius=.42,baseY=0){
    candidates.push(c.mesh);
   }
   if(!candidates.length)return true;
-  // Approximate the player's body as a vertical capsule. Sixteen radial
-  // directions and four heights catch narrow pillars, door jambs and corners.
-  const heights=[baseY+.2,baseY+.62,baseY+1.08,baseY+1.52];
+  // Cast inward from the capsule perimeter. This catches surfaces even when
+  // the previous frame has already put the camera center inside a GLB mesh.
+  // Five heights approximate the player's full standing collision capsule.
+  const heights=[baseY+.18,baseY+.58,baseY+1.02,baseY+1.48,baseY+1.68];
   const origin=new THREE.Vector3();
-  // Raycasts that start inside a GLB surface can miss its near face. For
-  // thin wall/pillar bounds, use a conservative expanded-AABB fallback so
-  // the camera capsule cannot continue into the mesh after such a miss.
-  for(let i=0;i<colliders.length;i++){
-   const c=colliders[i];
-   if(!candidates.includes(c.mesh))continue;
-   const width=c.maxX-c.minX,depth=c.maxZ-c.minZ;
-   if(Math.min(width,depth)<.42){
-    const closestX=THREE.MathUtils.clamp(x,c.minX,c.maxX);
-    const closestZ=THREE.MathUtils.clamp(z,c.minZ,c.maxZ);
-    const dx=x-closestX,dz=z-closestZ;
-    if(dx*dx+dz*dz<=(radius+.025)*(radius+.025))return false;
-   }
+  const directions=[];
+  for(let i=0;i<24;i++){
+   const a=i*Math.PI*2/24;
+   directions.push(new THREE.Vector3(-Math.cos(a),0,-Math.sin(a)));
   }
+  mapRaycaster.near=.001;
+  mapRaycaster.far=radius*2+.14;
   for(const y of heights){
-   for(let i=0;i<20;i++){
-    const a=i*Math.PI*2/20;
-    mapRaycaster.set(origin.set(x,y,z),new THREE.Vector3(Math.cos(a),0,Math.sin(a)));
-    mapRaycaster.near=.001;
-    mapRaycaster.far=reach;
+   for(let i=0;i<directions.length;i++){
+    const inward=directions[i];
+    origin.set(x-inward.x*(radius+.07),y,z-inward.z*(radius+.07));
+    mapRaycaster.set(origin,inward);
     const hit=mapRaycaster.intersectObjects(candidates,false)[0];
-    if(hit&&hit.distance<radius-.012)return false;
+    if(hit&&hit.distance<radius*2+.12)return false;
    }
   }
   return true;
