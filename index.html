@@ -326,6 +326,32 @@ function triggerMuzzleFlash(){
  if(gun.userData.muzzleLight)gun.userData.muzzleLight.intensity=3.8;
 }
 let shotBloom=0;
+const activeProjectiles=[],bulletHoles=[];
+const projectileGeometry=new THREE.SphereGeometry(.022,8,6);
+const projectileMaterial=new THREE.MeshBasicMaterial({color:0xffd36a,toneMapped:false});
+const holeGeometry=new THREE.CircleGeometry(.075,12);
+const holeMaterial=new THREE.MeshBasicMaterial({color:0x171411,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+function spawnProjectile(start,end){
+ const mesh=new THREE.Mesh(projectileGeometry,projectileMaterial);
+ mesh.position.copy(start);scene.add(mesh);
+ const distance=start.distanceTo(end);
+ activeProjectiles.push({mesh,start:start.clone(),end:end.clone(),life:0,duration:Math.max(.045,Math.min(.16,distance/420))});
+}
+function placeBulletHole(point,normal){
+ const hole=new THREE.Mesh(holeGeometry,holeMaterial);
+ hole.position.copy(point).addScaledVector(normal,.009);
+ hole.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+ scene.add(hole);bulletHoles.push(hole);
+ if(bulletHoles.length>120)scene.remove(bulletHoles.shift());
+}
+function updateProjectiles(dt){
+ for(let i=activeProjectiles.length-1;i>=0;i--){
+  const p=activeProjectiles[i];p.life+=dt;
+  const t=Math.min(1,p.life/p.duration);
+  p.mesh.position.lerpVectors(p.start,p.end,t);
+  if(t>=1){scene.remove(p.mesh);activeProjectiles.splice(i,1)}
+ }
+}
 function shoot(){
  if(!active||reloading)return;
  const now=performance.now();if(now-lastShot<115)return;lastShot=now;
@@ -338,12 +364,16 @@ function shoot(){
  const spread=shotBloom+(moving ? 0.004 : 0);
  const ray=new THREE.Raycaster();
  ray.setFromCamera(new THREE.Vector2((Math.random()-.5)*spread,(Math.random()-.5)*spread),camera);
- // Only the soldier's skinned body is hittable; the rifle model cannot absorb shots.
- const targets=[];
- bots.forEach(b=>{if(b.userData.model)b.userData.model.traverse(o=>{if(o.isMesh)targets.push(o)})});
- const hit=ray.intersectObjects(targets,false)[0];
+ // Raycast against the arena and enemy bodies, never the first-person weapon.
+ const targets=[mapRoot];
+ bots.forEach(b=>{if(b.userData.model)targets.push(b.userData.model)});
+ const hit=ray.intersectObjects(targets,true)[0];
+ const start=camera.getWorldPosition(new THREE.Vector3()).add(ray.ray.direction.clone().multiplyScalar(.8));
+ const end=hit?hit.point.clone():start.clone().add(ray.ray.direction.clone().multiplyScalar(65));
+ spawnProjectile(start,end);
  if(hit){
-   const b=bots.find(x=>x.userData.model&&hit.object.parent);
+   const normal=hit.face?hit.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)).normalize():ray.ray.direction.clone().negate();
+   placeBulletHole(hit.point,normal);
    const victim=bots.find(x=>{let found=false;x.userData.model?.traverse(o=>{if(o===hit.object)found=true});return found});
    if(victim){
      const headshot=hit.point.y>victim.position.y+1.58;
@@ -392,7 +422,7 @@ function updateWeaponEffects(dt){
    if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();s.mesh.material.dispose();shellCasings.splice(i,1)}
  }
 }
-function update(dt){updateWeaponEffects(dt);if(!active)return;time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,0);movePlayer(0,dz);camera.position.y=1.7;
+function update(dt){updateWeaponEffects(dt);updateProjectiles(dt);if(!active)return;time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,0);movePlayer(0,dz);camera.position.y=1.7;
 
 if(touchFire)shoot();
 for(const b of bots){let dx=camera.position.x-b.position.x,dz=camera.position.z-b.position.z,dist=Math.hypot(dx,dz);const moving=dist>7;let attacking=false;if(moving){const step=Math.min(1.1*dt,Math.max(0,dist-6.2));moveArenaEntity(b,dx/(dist||1)*step,0,.42,21.7);moveArenaEntity(b,0,dz/(dist||1)*step,.42,21.7)}else{b.userData.shoot-=dt;if(b.userData.shoot<=0){b.userData.shoot=1.3+Math.random()*1.2;attacking=true;if(Math.random()<.48)hurt(7+Math.random()*7)}}setEnemyAnimation(b,moving?'move':'attack',dt);const targetYaw=Math.atan2(dx,dz);const target=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),targetYaw);b.quaternion.slerp(target,1-Math.exp(-dt*9));}
