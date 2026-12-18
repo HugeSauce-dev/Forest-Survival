@@ -282,7 +282,9 @@ function addArticulatedFingerRig(armModel) {
     const palm = new THREE.Group();
     palm.name = `Integrated_Glove_Palm_${side}`;
     palm.position.copy(forward).multiplyScalar(fingerLength * 0.12);
-    palm.quaternion.setFromUnitVectors(yAxis, forward);
+    const palmNormal = new THREE.Vector3().crossVectors(across, forward).normalize();
+    const palmBasis = new THREE.Matrix4().makeBasis(across, forward, palmNormal);
+    palm.quaternion.setFromRotationMatrix(palmBasis);
     hand.add(palm);
 
     // A rounded palm and back-of-hand shell make the fingers read as one glove,
@@ -320,7 +322,7 @@ function addArticulatedFingerRig(armModel) {
         isThumb ? palmLength * 0.12 : palmLength * 0.73,
         isThumb ? fingerRadius * 1.1 : 0
       );
-      root.quaternion.setFromUnitVectors(yAxis, forward);
+      // Palm group already establishes the finger direction and hand basis.
       if (isThumb) root.rotation.z += side === 'L' ? -0.65 : 0.65;
       palm.add(root);
 
