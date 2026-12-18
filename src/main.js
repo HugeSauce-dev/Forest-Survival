@@ -15,7 +15,8 @@ const root = document.querySelector('#game');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xb8c5ca);
 scene.fog = new THREE.Fog(0xb8c5ca, 95, 260);
-const camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.1, 600);
+const camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.08, 600);
+camera.rotation.order = 'YXZ';
 // Camera-mounted first-person arms must be in the scene graph to render.
 scene.add(camera);
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -118,15 +119,15 @@ let currentCharacterAction = null;
 // First-person viewmodel: reuse the playable soldier's actual rigged arm meshes.
 const viewArms = new THREE.Group();
 camera.add(viewArms);
-viewArms.position.set(0, -0.72, -0.12);
+viewArms.position.set(0, -0.46, -0.10);
 viewArms.visible = false;
 let firstPersonArms = null;
 let firstPersonArmMixer = null;
 
 const rifle = new THREE.Group();
-// Raise the weapon into the natural first-person sightline.
-rifle.position.set(0.18, -0.14, -0.82);
-rifle.rotation.set(-0.02, -0.16, -0.035);
+// Keep the AK centered in the lower-right sightline, close enough to read clearly.
+rifle.position.set(0.17, 0.08, -0.68);
+rifle.rotation.set(-0.015, -0.10, -0.025);
 viewArms.add(rifle);
 
 async function loadAKViewModel() {
@@ -384,8 +385,8 @@ function canMove(x, z, dx, dz) {
   // This occupancy test also catches the case where movement starts inside a
   // box: a forward-only sweep can otherwise point away from the nearest face.
   const feetY = player.y;
-  const radius = 0.38;
-  const heights = [0.22, 0.82, 1.48];
+  const radius = 0.42;
+  const heights = [0.20, 0.86, 1.55];
   const offsets = [-radius, 0, radius];
   const radialDirs = [
     new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0),
@@ -470,9 +471,9 @@ function findWalkableFloorAt(x, z, feetY, maxRise = STEP_HEIGHT) {
 function hasHeadroom(x, z, floorY) {
   for (const offset of [-0.28, 0, 0.28]) {
     ceilingRay.set(new THREE.Vector3(x + offset, floorY + 0.12, z), up);
-    ceilingRay.far = 1.72;
+    ceilingRay.far = 1.82;
     const hits = ceilingRay.intersectObjects(mapMeshes, false);
-    if (hits.length && hits[0].distance < 1.72) return false;
+    if (hits.length && hits[0].distance < 1.82) return false;
   }
   return true;
 }
@@ -592,13 +593,17 @@ function moveAxis(dx, dz) {
 
 function getWallSafeCameraPosition(x, y, z) {
   const position = new THREE.Vector3(x, y, z);
-  const radius = 0.22;
+  const radius = 0.30;
   const directions = [
     new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0),
     new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1),
     new THREE.Vector3(0.707, 0, 0.707), new THREE.Vector3(-0.707, 0, 0.707),
     new THREE.Vector3(0.707, 0, -0.707), new THREE.Vector3(-0.707, 0, -0.707),
-    new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0)
+    new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0),
+    new THREE.Vector3(0.5, 0.707, 0.5), new THREE.Vector3(-0.5, 0.707, 0.5),
+    new THREE.Vector3(0.5, 0.707, -0.5), new THREE.Vector3(-0.5, 0.707, -0.5),
+    new THREE.Vector3(0.5, -0.707, 0.5), new THREE.Vector3(-0.5, -0.707, 0.5),
+    new THREE.Vector3(0.5, -0.707, -0.5), new THREE.Vector3(-0.5, -0.707, -0.5)
   ];
   // A small camera collision sphere prevents the eye point entering walls,
   // ceilings, or floors even if a narrow map seam bypasses player collision.
@@ -707,7 +712,7 @@ function update(dt) {
   );
   const eye = getWallSafeCameraPosition(
     characterRoot ? characterRoot.position.x : player.x,
-    (characterRoot ? characterRoot.position.y : player.y) + 1.62,
+    (characterRoot ? characterRoot.position.y : player.y) + 1.58,
     characterRoot ? characterRoot.position.z : player.z
   );
   // Convert the collision-corrected world eye position into character-local
@@ -718,11 +723,17 @@ function update(dt) {
     camera.position.copy(eye);
   }
   viewArms.visible = active;
-  camera.lookAt(
-    eye.x + viewDirection.x,
-    eye.y + viewDirection.y,
-    eye.z + viewDirection.z
-  );
+  if (characterRoot && camera.parent === characterRoot) {
+    // The root faces yaw + PI, so a local half-turn keeps the camera's
+    // world heading exactly aligned with touch-look without parent-space drift.
+    camera.rotation.set(pitch, -Math.PI, 0, 'YXZ');
+  } else {
+    camera.lookAt(
+      eye.x + viewDirection.x,
+      eye.y + viewDirection.y,
+      eye.z + viewDirection.z
+    );
+  }
   document.querySelector('#coords').textContent = Math.round(player.x) + ', ' + Math.round(player.z);
 }
 
