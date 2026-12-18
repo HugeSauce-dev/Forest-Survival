@@ -46,6 +46,7 @@ soldierLoader.load(soldierModelUrl, gltf=>{
  });
  soldierLoader.load(desertSoldierUrl,gltf=>{
   desertSoldierTemplate=gltf.scene;
+  bots.forEach(applySoldierModel);
   console.info('Desert soldier variant loaded');
  },undefined,err=>console.warn('Desert soldier variant unavailable',err));
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9eb4c1);scene.fog=new THREE.Fog(0x9eb4c1,35,105);
