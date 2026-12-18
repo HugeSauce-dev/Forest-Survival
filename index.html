@@ -43,7 +43,7 @@ import impactWood0 from './impactWood_medium_000.ogg?url';
 import impactGlass0 from './impactGlass_medium_000.ogg?url';
 import { clone as cloneSkinned } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null, desertSoldierTemplate=null;
-let playerAvatar=null;
+let playerAvatar=null,playerEyeHeight=1.62;
 const animationPackUrls=[locomotionUrl,idlePackUrl,jumpPackUrl,actionPackUrl,combatPackUrl];
 const soldierLoader=new GLTFLoader();
 soldierLoader.load(soldierModelUrl, gltf=>{
@@ -211,7 +211,7 @@ mapLoader.load(dust2MapUrl,gltf=>{
  playerSpawn=findWalkableSpawn(model,mapBounds);
  if(playerSpawn){
   camera.position.copy(playerSpawn);
-  camera.position.y+=1.7;
+  camera.position.y+=playerEyeHeight;
   mapReady=true;
   setupPlayerAvatar();
   addDesertSurfaceDetail(mapBounds);
@@ -429,6 +429,7 @@ function setupPlayerAvatar(){
   model.scale.setScalar(1.8/size.y);
   model.updateMatrixWorld(true);
   bounds=new THREE.Box3().setFromObject(model);
+  playerEyeHeight=THREE.MathUtils.clamp(bounds.getSize(new THREE.Vector3()).y*.91,1.52,1.68);
   const center=bounds.getCenter(new THREE.Vector3());
   model.position.set(-center.x,-bounds.min.y,-center.z);
  }
@@ -441,14 +442,14 @@ function setupPlayerAvatar(){
  });
  playerAvatar=new THREE.Group();
  playerAvatar.add(model);
- playerAvatar.position.set(camera.position.x,camera.position.y-1.7,camera.position.z);
+ playerAvatar.position.set(camera.position.x,camera.position.y-playerEyeHeight,camera.position.z);
  playerAvatar.rotation.y=Math.PI;
  scene.add(playerAvatar);
  console.info('First-person desert player avatar ready');
 }
 function updatePlayerAvatar(){
  if(!playerAvatar)return;
- playerAvatar.position.set(camera.position.x,camera.position.y-1.7,camera.position.z);
+ playerAvatar.position.set(camera.position.x,camera.position.y-playerEyeHeight,camera.position.z);
  playerAvatar.rotation.y=yaw+Math.PI;
 }
 function applySoldierModel(g){
@@ -697,7 +698,7 @@ function moveArenaEntity(entity,dx,dz,radius=.38){
  const steps=Math.max(1,Math.ceil(distance/.25));
  const sx=dx/steps,sz=dz/steps;
  let x=entity.position.x,z=entity.position.z;
- const baseY=entity===camera?entity.position.y-1.7:entity.position.y;
+ const baseY=entity===camera?entity.position.y-playerEyeHeight:entity.position.y;
  for(let step=0;step<steps;step++){
   x+=sx;z+=sz;
   if(mapBounds){
@@ -726,7 +727,7 @@ function moveArenaEntity(entity,dx,dz,radius=.38){
  // unrestricted downward ray selected rooftops above the player whenever
  // their X/Z footprint overlapped, allowing the player to clip onto map tops.
  const ground=floorHeightAt(x,z,.38,baseY);
- if(ground!==null)entity.position.y=entity===camera?ground+1.7:ground;
+ if(ground!==null)entity.position.y=entity===camera?ground+playerEyeHeight:ground;
 }
 function movePlayer(dx,dz){moveArenaEntity(camera,dx,dz,.4)}
 function updateWeaponEffects(dt){
