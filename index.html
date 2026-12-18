@@ -51,8 +51,8 @@ soldierLoader.load(soldierModelUrl, gltf=>{
  },undefined,err=>console.warn('Desert soldier variant unavailable',err));
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9eb4c1);scene.fog=new THREE.Fog(0x9eb4c1,35,105);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,180);camera.position.set(0,1.7,19.5);
-const isMobile=matchMedia('(pointer:coarse)').matches||innerWidth<800;const renderer=new THREE.WebGLRenderer({antialias:!isMobile,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.2:1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xdcecff,0x4a5146,2));const sun=new THREE.DirectionalLight(0xffe2b8,2.5);sun.position.set(-18,28,14);sun.castShadow=true;sun.shadow.mapSize.set(isMobile?768:1536,isMobile?768:1536);sun.shadow.camera.left=-38;sun.shadow.camera.right=38;sun.shadow.camera.top=38;sun.shadow.camera.bottom=-38;scene.add(sun);
+const isMobile=matchMedia('(pointer:coarse)').matches||innerWidth<800;const renderer=new THREE.WebGLRenderer({antialias:!isMobile,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.2:1.6));renderer.shadowMap.enabled=!isMobile;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdcecff,0x4a5146,2));const sun=new THREE.DirectionalLight(0xffe2b8,2.5);sun.position.set(-18,28,14);sun.castShadow=!isMobile;sun.shadow.mapSize.set(isMobile?768:1536,isMobile?768:1536);sun.shadow.camera.left=-38;sun.shadow.camera.right=38;sun.shadow.camera.top=38;sun.shadow.camera.bottom=-38;scene.add(sun);
 const materialCache=new Map(),boxGeometryCache=new Map(),cylinderGeometryCache=new Map();
 const mat=(c,r=.85,m=0)=>{const key=[c,r,m].join(':');if(!materialCache.has(key))materialCache.set(key,new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m}));return materialCache.get(key)};
 const boxGeometry=(x,y,z)=>{const key=[x,y,z].join(':');if(!boxGeometryCache.has(key))boxGeometryCache.set(key,new THREE.BoxGeometry(x,y,z));return boxGeometryCache.get(key)};
@@ -125,10 +125,10 @@ function mapWallClear(x,z,radius=.42,baseY=0){
  }
  return true;
 }
+const floorRaycaster=new THREE.Raycaster();
 function floorHeightAt(x,z){
- const ray=new THREE.Raycaster();
- ray.set(new THREE.Vector3(x,35,z),new THREE.Vector3(0,-1,0));
- const hits=ray.intersectObject(mapRoot,true);
+ floorRaycaster.set(new THREE.Vector3(x,35,z),new THREE.Vector3(0,-1,0));
+ const hits=floorRaycaster.intersectObject(mapRoot,true);
  const floor=hits.find(h=>h.face&&h.point.y<2.5&&h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).y>.65);
  return floor?floor.point.y:null;
 }
@@ -457,10 +457,14 @@ function endRound(win){active=false;if(win)scoreB++;else scoreR++;updateHud();$(
 function hurt(n){if(armor>0){let a=Math.min(armor,n*.6);armor-=a;n-=a}health=Math.max(0,health-n);updateHud();if(health<=0)endRound(false)}
 function moveArenaEntity(entity,dx,dz,radius=.38){
  const distance=Math.hypot(dx,dz);
- const steps=Math.max(1,Math.ceil(distance/.12));
+ if(distance<.0001)return;
+ const steps=Math.max(1,Math.ceil(distance/.18));
  const sx=dx/steps,sz=dz/steps;
+ let x=entity.position.x,z=entity.position.z;
+ const baseY=entity===camera?entity.position.y-1.7:entity.position.y;
+ const heights=[baseY+.4,baseY+1.25],directions=8;
  for(let step=0;step<steps;step++){
-  let x=entity.position.x+sx,z=entity.position.z+sz;
+  x+=sx;z+=sz;
   // Keep the player inside the actual imported map bounds, not a guessed square.
   if(mapBounds){
    x=THREE.MathUtils.clamp(x,mapBounds.min.x+radius,mapBounds.max.x-radius);
@@ -468,28 +472,23 @@ function moveArenaEntity(entity,dx,dz,radius=.38){
   }
   // Resolve against the GLB's real triangles. This avoids the oversized
   // axis-aligned boxes that made doorways and corridors impassable.
-  for(let pass=0;pass<3;pass++){
+  for(let pass=0;pass<2;pass++){
    let pushed=false;
-   const baseY=entity===camera?entity.position.y-1.7:entity.position.y;
-   const heights=[baseY+.35,baseY+.9,baseY+1.45],count=16;
    for(const y of heights){
-    for(let i=0;i<count;i++){
-     const a=i*Math.PI*2/count,dir=new THREE.Vector3(Math.cos(a),0,Math.sin(a));
+    for(let i=0;i<directions;i++){
+     const a=i*Math.PI*2/directions,dir=new THREE.Vector3(Math.cos(a),0,Math.sin(a));
      mapRaycaster.set(new THREE.Vector3(x,y,z),dir);
      mapRaycaster.near=.015;mapRaycaster.far=radius;
      const hit=mapRaycaster.intersectObject(mapRoot,true)[0];
-     if(hit&&hit.distance<radius){
-      const push=radius-hit.distance+.012;
-      x-=dir.x*push;z-=dir.z*push;pushed=true;
-     }
+     if(hit&&hit.distance<radius){const push=radius-hit.distance+.012;x-=dir.x*push;z-=dir.z*push;pushed=true;}
     }
    }
    if(!pushed)break;
   }
-  entity.position.x=x;entity.position.z=z;
-  const ground=floorHeightAt(x,z);
-  if(ground!==null)entity.position.y=entity===camera?ground+1.7:ground;
  }
+ entity.position.x=x;entity.position.z=z;
+ const ground=floorHeightAt(x,z);
+ if(ground!==null)entity.position.y=entity===camera?ground+1.7:ground;
 }
 function movePlayer(dx,dz){moveArenaEntity(camera,dx,dz,.4)}
 function updateWeaponEffects(dt){
@@ -508,10 +507,10 @@ function updateWeaponEffects(dt){
    if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();s.mesh.material.dispose();shellCasings.splice(i,1)}
  }
 }
-function update(dt){updateWeaponEffects(dt);updateProjectiles(dt);if(!active)return;time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,0);movePlayer(0,dz);
+function update(dt){updateWeaponEffects(dt);updateProjectiles(dt);if(!active)return;time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,dz);
 
 if(touchFire)shoot();
-for(const b of bots){let dx=camera.position.x-b.position.x,dz=camera.position.z-b.position.z,dist=Math.hypot(dx,dz);const moving=dist>7;let attacking=false;if(moving){const step=Math.min(1.1*dt,Math.max(0,dist-6.2));moveArenaEntity(b,dx/(dist||1)*step,0,.42,21.7);moveArenaEntity(b,0,dz/(dist||1)*step,.42,21.7)}else{b.userData.shoot-=dt;if(b.userData.shoot<=0){b.userData.shoot=1.3+Math.random()*1.2;attacking=true;if(Math.random()<.48)hurt(7+Math.random()*7)}}setEnemyAnimation(b,moving?'move':'attack',dt);const targetYaw=Math.atan2(dx,dz);const target=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),targetYaw);b.quaternion.slerp(target,1-Math.exp(-dt*9));}
+for(const b of bots){let dx=camera.position.x-b.position.x,dz=camera.position.z-b.position.z,dist=Math.hypot(dx,dz);const moving=dist>7;let attacking=false;if(moving){const step=Math.min(1.1*dt,Math.max(0,dist-6.2));moveArenaEntity(b,dx/(dist||1)*step,dz/(dist||1)*step,.42)}else{b.userData.shoot-=dt;if(b.userData.shoot<=0){b.userData.shoot=1.3+Math.random()*1.2;attacking=true;if(Math.random()<.48)hurt(7+Math.random()*7)}}setEnemyAnimation(b,moving?'move':'attack',dt);const targetYaw=Math.atan2(dx,dz);const target=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),targetYaw);b.quaternion.slerp(target,1-Math.exp(-dt*9));}
 updateHud()}
 function loop(now){let dt=Math.min((now-last)/1000,.04);last=now;update(dt);renderer.render(scene,camera);requestAnimationFrame(loop)}requestAnimationFrame(loop);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.2:1.6))});
