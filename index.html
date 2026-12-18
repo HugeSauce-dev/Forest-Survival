@@ -328,7 +328,7 @@ const weaponTemplates=new Array(weaponDefinitions.length).fill(null);
 let selectedWeapon=0;
 function mountWeapon(index){
  const template=weaponTemplates[index];if(!template)return;
- if(gun.userData.weaponModel){gun.remove(gun.userData.weaponModel);gun.userData.weaponModel.traverse(o=>{if(o.isMesh){o.geometry.dispose();}})}
+ if(gun.userData.weaponModel)gun.remove(gun.userData.weaponModel);
  const root=new THREE.Group(),model=template.clone(true);
  model.traverse(o=>{
   if(!o.isMesh)return;
