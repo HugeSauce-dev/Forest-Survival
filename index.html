@@ -399,6 +399,14 @@ function mapPointAt(longFraction,crossFraction=.5){
  p[axis==='x'?'z':'x']=THREE.MathUtils.lerp(minCross,maxCross,crossFraction);
  return p;
 }
+function playerSpawnCapsuleClear(x,z,floorY){
+ if(!mapOctreeReady)return mapWallClear(x,z,.55,floorY);
+ // Match the full-height capsule used during movement before accepting a spawn.
+ mapCollisionCapsule.radius=.48;
+ mapCollisionCapsule.start.set(x,floorY+.50,z);
+ mapCollisionCapsule.end.set(x,floorY+1.24,z);
+ return !mapOctree.capsuleIntersect(mapCollisionCapsule);
+}
 function findWalkableNear(targetX,targetZ,maxRadius=8){
  const floorRay=new THREE.Raycaster();
  const rayTop=mapBounds.max.y+Math.max(10,mapBounds.getSize(new THREE.Vector3()).y*.1);
@@ -420,14 +428,14 @@ function findWalkableNear(targetX,targetZ,maxRadius=8){
     const normal=h.face.normal.clone().applyMatrix3(normalMatrix.getNormalMatrix(h.object.matrixWorld)).normalize();
     return normal.y>.72;
    });
-   if(!floor||!mapWallClear(x,z,.72,floor.point.y))continue;
+   if(!floor||!mapWallClear(x,z,.55,floor.point.y)||!playerSpawnCapsuleClear(x,z,floor.point.y))continue;
    // Make sure the soldier can stand upright without a ceiling, arch or
    // overhanging piece of the imported GLB intersecting the spawn capsule.
    const headRay=new THREE.Raycaster();
    headRay.set(new THREE.Vector3(x,floor.point.y+1.72,z),new THREE.Vector3(0,1,0));
    headRay.far=.42;
    if(headRay.intersectObject(mapRoot,true).length)continue;
-   return new THREE.Vector3(x,floor.point.y+.035,z);
+   return new THREE.Vector3(x,floor.point.y+.08,z);
   }
  }
  return null;
@@ -908,9 +916,13 @@ function spawnBots(){
 }
 function resetPlayerToSpawn(){
  if(!playerSpawn||!mapReady)return;
- // Re-sample the actual GLB floor at the saved T-side spawn before each round.
- const floorY=floorHeightAt(playerSpawn.x,playerSpawn.z,Infinity,playerSpawn.y+.8);
- if(floorY!==null)playerSpawn.y=floorY+.035;
+ // Revalidate the saved T-side spawn against the current floor and collision mesh.
+ const floorY=floorHeightAt(playerSpawn.x,playerSpawn.z,Infinity,playerSpawn.y+1.2);
+ if(floorY===null||!playerSpawnCapsuleClear(playerSpawn.x,playerSpawn.z,floorY)){
+  const safe=findWalkableNear(playerSpawn.x,playerSpawn.z,10);
+  if(safe)playerSpawn.copy(safe);
+  else console.warn('Saved player spawn obstructed; retaining last valid spawn');
+ }else playerSpawn.y=floorY+.08;
  jumpHeight=0;jumpVelocity=0;
  camera.position.set(playerSpawn.x,playerSpawn.y+playerEyeHeight,playerSpawn.z);
  camera.rotation.set(pitch,yaw,0,'YXZ');
