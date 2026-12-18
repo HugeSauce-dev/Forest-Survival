@@ -91,6 +91,8 @@ new GLTFLoader().load(dust2Url, (gltf) => {
 let yaw = Math.PI;
 let pitch = 0;
 let active = false;
+let verticalVelocity = 0;
+let grounded = false;
 const player = { x: 0, z: 0, speed: 5.4 };
 const keys = {};
 addEventListener('keydown', (e) => { keys[e.code] = true; });
@@ -198,12 +200,34 @@ function update(dt) {
   if (canMove(player.x + dx, player.z, dx, 0)) player.x += dx;
   if (canMove(player.x, player.z + dz, 0, dz)) player.z += dz;
 
-  downRay.set(new THREE.Vector3(player.x, camera.position.y + 1.5, player.z), down);
-  downRay.far = 8;
-  const floor = downRay.intersectObjects(mapMeshes, false).find(hit => hit.face && hit.face.normal.y > 0.35);
-  if (floor) {
+  // Keep the player's feet on actual upward-facing world surfaces.
+  // GLB meshes may be rotated/scaled, so face.normal must be transformed
+  // from geometry-local space before deciding whether a triangle is floor.
+  const feetY = camera.position.y - 1.7;
+  downRay.set(new THREE.Vector3(player.x, feetY + 0.32, player.z), down);
+  downRay.far = 1.85;
+  const floorHits = downRay.intersectObjects(mapMeshes, false);
+  let floor = null;
+  for (const hit of floorHits) {
+    if (!hit.face) continue;
+    const worldNormal = hit.face.normal.clone()
+      .transformDirection(hit.object.matrixWorld);
+    const heightDelta = hit.point.y - feetY;
+    if (worldNormal.y > 0.55 && heightDelta <= 0.42 && heightDelta >= -1.85) {
+      floor = hit;
+      break;
+    }
+  }
+
+  if (floor && (grounded || verticalVelocity <= 0 || floor.point.y >= feetY - 0.08)) {
     mapFloorY = floor.point.y;
-    camera.position.y = THREE.MathUtils.lerp(camera.position.y, mapFloorY + 1.7, Math.min(1, dt * 12));
+    camera.position.y = mapFloorY + 1.7;
+    verticalVelocity = 0;
+    grounded = true;
+  } else {
+    grounded = false;
+    verticalVelocity = Math.max(-22, verticalVelocity - 24 * dt);
+    camera.position.y += verticalVelocity * dt;
   }
   camera.position.x = player.x;
   camera.position.z = player.z;
