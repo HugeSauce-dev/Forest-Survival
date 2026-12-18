@@ -493,21 +493,25 @@ function update(dt) {
   if (characterRoot) {
     characterRoot.position.set(player.x, player.y, player.z);
     characterRoot.rotation.y = yaw + Math.PI;
+    // First-person view: keep the animated body out of the camera.
+    characterRoot.visible = false;
   }
   if (characterMixer) characterMixer.update(dt);
   const moving = Math.hypot(sx, sy) > 0.12;
   const nextAnimation = verticalVelocity > 0.8 && characterActions.jump ? 'jump' : (moving ? (Math.hypot(sx, sy) > 0.78 ? 'run' : 'walk') : 'idle');
   setCharacterAnimation(characterActions[nextAnimation] ? nextAnimation : (characterActions.idle ? 'idle' : nextAnimation));
-  // Third-person follow camera keeps the animated soldier visible while
-  // retaining the same touch joystick and drag-to-look controls.
-  const target = new THREE.Vector3(player.x, player.y + 1.18, player.z);
-  const followDistance = 4.2;
-  camera.position.set(
-    player.x + Math.sin(yaw) * followDistance,
-    player.y + 2.15 + pitch * 1.1,
-    player.z + Math.cos(yaw) * followDistance
+  // First-person eye-level camera; yaw and pitch remain driven by touch-look.
+  const viewDirection = new THREE.Vector3(
+    -Math.sin(yaw) * Math.cos(pitch),
+    Math.sin(pitch),
+    -Math.cos(yaw) * Math.cos(pitch)
   );
-  camera.lookAt(target);
+  camera.position.set(player.x, player.y + 1.62, player.z);
+  camera.lookAt(
+    player.x + viewDirection.x,
+    player.y + 1.62 + viewDirection.y,
+    player.z + viewDirection.z
+  );
   document.querySelector('#coords').textContent = Math.round(player.x) + ', ' + Math.round(player.z);
 }
 
