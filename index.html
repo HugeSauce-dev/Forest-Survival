@@ -604,6 +604,7 @@ function start(){
  }
  try{
   initAudio();
+  smokeAvailable=true;
   if(plantedBomb?.mesh)scene.remove(plantedBomb.mesh);
   plantedBomb=null;bombPlantProgress=0;bombDefuseProgress=0;bombTime=35;bombDefuser=null;
   resetPlayerToSpawn();
