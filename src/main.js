@@ -177,90 +177,11 @@ async function loadAKViewModel() {
     model.position.x += 0.02;
     model.position.y -= 0.02;
     model.position.z -= 0.02;
-    // Add visible glove hands around the actual repository AK model so both
-    // hands visibly hold the weapon even if the soldier GLB arm extraction fails.
-    createAKGripHands(model);
     akModelReady = true;
     // Keep the AK in the camera-mounted first-person viewmodel; do not move it to the hidden full-body rig.
   } catch (error) {
     console.error('Repository AK-47 model failed to load:', error);
   }
-}
-
-function createAKGripHands(weaponModel) {
-  // Derive hand attachment points from the loaded repository AK geometry.
-  // This keeps the gloves aligned if the source model's scale/orientation changes.
-  const hands = new THREE.Group();
-  hands.name = 'PlayableCharacter_AK_GripHands';
-  const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x666348, roughness: 0.94 });
-  const gloveMat = new THREE.MeshStandardMaterial({ color: 0x242722, roughness: 0.86 });
-  const seamMat = new THREE.MeshStandardMaterial({ color: 0x44483b, roughness: 0.9 });
-
-  const sphere = (parent, position, scale, material, segments = 10) => {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, segments, Math.max(6, segments - 2)), material);
-    mesh.position.set(...position);
-    mesh.scale.set(...scale);
-    mesh.frustumCulled = false;
-    mesh.renderOrder = 32;
-    parent.add(mesh);
-    return mesh;
-  };
-  const link = (parent, a, b, radius, material, radial = 8) => {
-    const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
-    const delta = end.clone().sub(start);
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.88, radius, delta.length(), radial), material);
-    mesh.position.copy(start).add(end).multiplyScalar(0.5);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
-    mesh.frustumCulled = false;
-    mesh.renderOrder = 33;
-    parent.add(mesh);
-    return mesh;
-  };
-  const makeHand = (side, wrist, palm, grip, fingerSpread = 1) => {
-    const group = new THREE.Group();
-    group.name = side + '_AK_Glove';
-    // Sleeve tapers into a reinforced glove cuff.
-    link(group, wrist, palm, 0.075, sleeveMat, 10);
-    sphere(group, [wrist[0], wrist[1], wrist[2]], [0.085, 0.09, 0.095], seamMat);
-    sphere(group, palm, [0.082, 0.052, 0.105], gloveMat, 12);
-    // Four curled fingers reach around the weapon; the thumb crosses the grip.
-    const px = palm[0], py = palm[1], pz = palm[2];
-    for (let i = 0; i < 4; i++) {
-      const x = px + (i - 1.5) * 0.034 * fingerSpread;
-      const start = [x, py - 0.012, pz - 0.035];
-      const bend = [x + 0.012, py - 0.040, pz - 0.012];
-      const end = [x + 0.008, py - 0.046, pz + 0.035];
-      link(group, start, bend, 0.014, gloveMat, 7);
-      sphere(group, bend, [0.015, 0.015, 0.016], gloveMat, 7);
-      link(group, bend, end, 0.012, gloveMat, 7);
-    }
-    link(group,
-      [px + side * 0.065, py + 0.012, pz - 0.015],
-      [px + side * 0.035, py - 0.025, pz + 0.055],
-      0.018, gloveMat, 7);
-    group.userData.gripPoint = grip;
-    hands.add(group);
-  };
-
-  weaponModel.updateMatrixWorld(true);
-  const weaponBounds = new THREE.Box3().setFromObject(weaponModel);
-  const weaponSize = weaponBounds.getSize(new THREE.Vector3());
-  const weaponCenter = weaponBounds.getCenter(new THREE.Vector3());
-  const lowerY = weaponBounds.min.y + weaponSize.y * 0.19;
-  const supportZ = weaponBounds.min.z + weaponSize.z * 0.39;
-  const firingZ = weaponBounds.max.z - weaponSize.z * 0.23;
-  const side = Math.max(weaponSize.x * 0.22, 0.075);
-  // Support hand grips the forward handguard; firing hand grips the rear pistol-grip area.
-  // Both palms are placed against the measured weapon bounds, not guessed camera coordinates.
-  makeHand(-1, [-side * 2.3, lowerY - 0.20, supportZ + 0.31], [-side, lowerY, supportZ], [-side, lowerY, supportZ], -1);
-  makeHand(1, [side * 2.3, lowerY - 0.20, firingZ + 0.28], [side, lowerY, firingZ], [side, lowerY, firingZ], 1);
-  hands.traverse(obj => {
-    if (obj.isMesh && obj.material) {
-      obj.material.depthTest = false;
-      obj.material.depthWrite = false;
-    }
-  });
-  rifle.add(hands);
 }
 
 function attachAKToCharacter() {
@@ -356,7 +277,7 @@ async function loadPlayableCharacter() {
           const ib = sourceIndex ? sourceIndex.getX(i + 1) : i + 1;
           const ic = sourceIndex ? sourceIndex.getX(i + 2) : i + 2;
           const averageArmWeight = (armWeightAt(ia) + armWeightAt(ib) + armWeightAt(ic)) / 3;
-          if (averageArmWeight >= 0.30) kept.push(ia, ib, ic);
+          if (averageArmWeight >= 0.12) kept.push(ia, ib, ic);
         }
         if (kept.length) {
           const armGeometry = obj.geometry.clone();
@@ -409,62 +330,8 @@ async function loadPlayableCharacter() {
       viewArms.add(firstPersonArms);
       firstPersonArmMixer = new THREE.AnimationMixer(firstPersonArms);
     } else {
-      // Some soldier GLBs combine the entire body into one unnamed mesh.
-      // Use a guaranteed camera-mounted first-person arm model in that case.
-      console.warn('Soldier GLB has no separately named arm meshes; using fallback first-person arms.');
-      const fallbackArms = new THREE.Group();
-      const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x596044, roughness: 0.92 });
-      const gloveMat = new THREE.MeshStandardMaterial({ color: 0x252a25, roughness: 0.88 });
-      const makeLimb = (start, end, radius, material, radialSegments = 8) => {
-        const from = new THREE.Vector3(...start);
-        const to = new THREE.Vector3(...end);
-        const direction = new THREE.Vector3().subVectors(to, from);
-        const mesh = new THREE.Mesh(
-          new THREE.CylinderGeometry(radius * 0.82, radius, direction.length(), radialSegments),
-          material
-        );
-        mesh.position.copy(from).add(to).multiplyScalar(0.5);
-        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
-        mesh.frustumCulled = false;
-        mesh.renderOrder = 25;
-        fallbackArms.add(mesh);
-      };
-      // Camera-local coordinates: two sleeves extend inward toward the rifle grip.
-      makeLimb([-0.43, 0.18, -0.48], [-0.20, -0.16, -0.83], 0.105, sleeveMat);
-      makeLimb([0.43, 0.18, -0.48], [0.24, -0.13, -0.80], 0.105, sleeveMat);
-      makeLimb([-0.20, -0.16, -0.83], [-0.15, -0.22, -0.91], 0.075, gloveMat);
-      makeLimb([0.24, -0.13, -0.80], [0.19, -0.20, -0.91], 0.075, gloveMat);
-      // Keep a visible first-person sleeve/hand fallback when the source GLB
-      // has no separable arm triangles; this prevents an empty weapon viewmodel.
-      fallbackArms.visible = true;
-      viewArms.add(fallbackArms);
+      console.error('The playable soldier arm mesh could not be extracted; refusing to draw mismatched placeholder arms.');
     }
-    // Reliable camera-space forearms remain visible even when the source GLB's skin weights do not expose arm triangles.
-    const gripSleeves = new THREE.Group();
-    gripSleeves.name = 'FirstPersonVisibleForearms';
-    const sleeveMaterial = new THREE.MeshStandardMaterial({ color: 0x596044, roughness: 0.94, depthTest: false, depthWrite: false });
-    const gloveMaterial = new THREE.MeshStandardMaterial({ color: 0x242722, roughness: 0.88, depthTest: false, depthWrite: false });
-    const addForearm = (start, end, radius) => {
-      const a = new THREE.Vector3(...start), b = new THREE.Vector3(...end);
-      const delta = b.clone().sub(a);
-      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.82, radius, delta.length(), 12), sleeveMaterial);
-      mesh.position.copy(a).add(b).multiplyScalar(0.5);
-      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
-      mesh.frustumCulled = false; mesh.renderOrder = 34; gripSleeves.add(mesh);
-    };
-    const addGlove = (position, scale) => {
-      const glove = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), gloveMaterial);
-      glove.position.set(...position); glove.scale.set(...scale);
-      glove.frustumCulled = false; glove.renderOrder = 36; gripSleeves.add(glove);
-    };
-    // Support arm reaches the forward handguard; firing arm reaches the rear grip.
-    addForearm([-0.48, 0.18, -0.34], [-0.13, -0.12, -0.86], 0.105);
-    addForearm([0.49, 0.17, -0.32], [0.23, -0.10, -0.57], 0.105);
-    addGlove([-0.13, -0.12, -0.86], [0.105, 0.075, 0.12]);
-    addGlove([0.23, -0.10, -0.57], [0.105, 0.075, 0.12]);
-    gripSleeves.traverse(obj => { if (obj.isMesh) { obj.frustumCulled = false; obj.material.depthTest = false; obj.material.depthWrite = false; } });
-    viewArms.add(gripSleeves);
-    // Use the playable character's own sleeves, hands, and gloves in first person.
 
     characterModel.traverse((obj) => {
       if (obj.isMesh) {
