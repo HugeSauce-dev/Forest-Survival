@@ -252,14 +252,28 @@ function mapWallClear(x,z,radius=.42,baseY=0){
   // directions and four heights catch narrow pillars, door jambs and corners.
   const heights=[baseY+.2,baseY+.62,baseY+1.08,baseY+1.52];
   const origin=new THREE.Vector3();
+  // Raycasts that start inside a GLB surface can miss its near face. For
+  // thin wall/pillar bounds, use a conservative expanded-AABB fallback so
+  // the camera capsule cannot continue into the mesh after such a miss.
+  for(let i=0;i<colliders.length;i++){
+   const c=colliders[i];
+   if(!candidates.includes(c.mesh))continue;
+   const width=c.maxX-c.minX,depth=c.maxZ-c.minZ;
+   if(Math.min(width,depth)<.42){
+    const closestX=THREE.MathUtils.clamp(x,c.minX,c.maxX);
+    const closestZ=THREE.MathUtils.clamp(z,c.minZ,c.maxZ);
+    const dx=x-closestX,dz=z-closestZ;
+    if(dx*dx+dz*dz<=(radius+.025)*(radius+.025))return false;
+   }
+  }
   for(const y of heights){
-   for(let i=0;i<16;i++){
-    const a=i*Math.PI*2/16;
+   for(let i=0;i<20;i++){
+    const a=i*Math.PI*2/20;
     mapRaycaster.set(origin.set(x,y,z),new THREE.Vector3(Math.cos(a),0,Math.sin(a)));
-    mapRaycaster.near=.005;
+    mapRaycaster.near=.001;
     mapRaycaster.far=reach;
     const hit=mapRaycaster.intersectObjects(candidates,false)[0];
-    if(hit&&hit.distance<radius-.018)return false;
+    if(hit&&hit.distance<radius-.012)return false;
    }
   }
   return true;
@@ -866,7 +880,9 @@ function moveArenaEntity(entity,dx,dz,radius=.38){
   const distance=Math.hypot(dx,dz);
   if(distance<.0001)return;
   // Substeps prevent sprint-speed tunnelling through thin GLB surfaces.
-  const steps=Math.max(1,Math.ceil(distance/Math.max(.09,radius*.42)));
+  // Short movement increments make the camera capsule sweep continuous,
+  // even during sprinting and on thin door frames.
+  const steps=Math.max(1,Math.ceil(distance/Math.min(.085,radius*.2)));
   const sx=dx/steps,sz=dz/steps,isPlayer=entity===camera;
   let x=entity.position.x,z=entity.position.z;
   let baseY=isPlayer?entity.position.y-playerEyeHeight:entity.position.y;
@@ -897,7 +913,7 @@ function moveArenaEntity(entity,dx,dz,radius=.38){
   entity.position.x=x;entity.position.z=z;
   entity.position.y=isPlayer?baseY+playerEyeHeight:baseY;
  }
-function movePlayer(dx,dz){moveArenaEntity(camera,dx,dz,.4)}
+function movePlayer(dx,dz){moveArenaEntity(camera,dx,dz,.48)}
 function updateWeaponEffects(dt){
  shotBloom=Math.max(0,shotBloom-dt*.012);
  weaponKick=Math.max(0,weaponKick-dt*.85);
