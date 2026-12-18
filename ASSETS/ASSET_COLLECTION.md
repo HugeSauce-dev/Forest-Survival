@@ -69,5 +69,15 @@ ASSETS/
 5. Keep each downloaded asset's original license file and record creator, source URL, license, and any attribution in `THIRD_PARTY_CREDITS.md`.
 6. Do not copy Counter-Strike 2 proprietary game files, Valve assets, logos, sounds, or map exports unless you have the rights to use them. These links are independent third-party assets, not official CS2 assets.
 
-## Status
-This file is a curated download manifest. It does not mean the linked archives have been downloaded or imported into the game yet. Download and inspect each asset, then integrate and test it individually.
+## Integration status
+
+The game now loads these repository assets:
+- Dust2 GLB map and AK-47 GLB.
+- Desert soldier and rigged American soldier GLBs.
+- All five character animation packs: locomotion, idles, jumps/climbing, actions and weapon combat.
+- P90, pistol, revolver, rifle, shotgun and sniper FBX models.
+- Randomized concrete footsteps and generic, metal, wood, glass and soft impact audio pools.
+- The concrete 1K PBR package remains available for future map-material work; it is not overlaid indiscriminately on the imported map's own materials.
+- ZIP, Blend and OBJ copies remain source/authoring assets; the browser game loads runtime-friendly models and sounds rather than every duplicate.
+
+External resources above remain a curated acquisition list, not downloaded assets. Keep original license and attribution records with any new third-party downloads.
