@@ -84,7 +84,8 @@ const impactGlassPool=Object.values(import.meta.glob('./impactGlass_medium_*.ogg
 const impactSoftPool=Object.values(import.meta.glob('./impactSoft_medium_*.ogg',{eager:true,query:'?url',import:'default'}));
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null, desertSoldierTemplate=null;
-let playerAvatar=null,playerEyeHeight=1.62;\nconst playerTeam={id:'terrorist',name:'Terrorist',model:'desert-soldier.glb'};\nconst botTeam={id:'counter-terrorist',name:'Counter-Terrorist',model:'american_soldier_rigged.glb'};
+let playerAvatar=null,playerEyeHeight=1.62;
+const playerTeam={id:'terrorist',name:'Terrorist',model:'desert-soldier.glb'};\nconst botTeam={id:'counter-terrorist',name:'Counter-Terrorist',model:'american_soldier_rigged.glb'};
 const animationPackUrls=[locomotionUrl,idlePackUrl,jumpPackUrl,actionPackUrl,combatPackUrl];
 const soldierLoader=new GLTFLoader();
 const idleQueue=(task,timeout=1800)=>{
@@ -862,6 +863,7 @@ function spawnBots(){
  for(let i=0;i<6;i++){
   makeBot(i);
   const spawn=findBotSpawn(i);
+  if(!spawn){scene.remove(bots[i]);bots.pop();continue;}
   bots[i].position.copy(spawn);
  }
 }
