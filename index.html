@@ -210,10 +210,10 @@ mapLoader.load(dust2MapUrl,gltf=>{
  scene.fog.far=Math.max(135,mapSpan.length()*1.55);
  playerSpawn=findWalkableSpawn(model,mapBounds);
  if(playerSpawn){
-  setupPlayerAvatar();
   camera.position.copy(playerSpawn);
   camera.position.y+=1.7;
   mapReady=true;
+  setupPlayerAvatar();
   addDesertSurfaceDetail(mapBounds);
   addDustAtmosphere(mapBounds);
   $('start').disabled=false;
