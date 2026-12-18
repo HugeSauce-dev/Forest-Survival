@@ -1,13 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { clone as cloneSkinnedModel } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import dust2Url from '../de_dust2_-_cs_map.glb?url';
-import desertSoldierUrl from '../desert-soldier.glb?url';
-import locomotionUrl from '../a1-locomotion.glb?url';
-import idlesUrl from '../a2-idles.glb?url';
-import jumpsUrl from '../a4-jumps-climbing.glb?url';
-import actionsUrl from '../a6-actions.glb?url';
-import combatUrl from '../a8-weapon-combat.glb?url';
 import akModelUrl from '../rifle__ak-47_ver.2_weapon_model_cs2.glb?url';
 import './style.css';
 
@@ -114,35 +107,20 @@ let terminalVelocity = 22;
 let playerRadius = 0.42;
 let cameraCollisionRadius = 0.30;
 let cameraEyeHeight = 1.58;
-let cameraHeadLocal = new THREE.Vector3(0, 1.58, 0);
 let collisionEnabled = true;
 let debugPaused = false;
-let debugArmsEnabled = true;
 const player = { x: 0, y: 0, z: 0, speed: 5.4 };
-let characterRoot = null;
-let characterModel = null;
-let characterMixer = null;
-let characterActions = {};
-let currentCharacterAction = null;
-
-// First-person viewmodel: reuse the playable soldier's actual rigged arm meshes.
-const viewArms = new THREE.Group();
-camera.add(viewArms);
-viewArms.position.set(0, -0.46, -0.10);
-viewArms.visible = true;
-let firstPersonArms = null;
-let firstPersonArmMixer = null;
+const weaponViewModel = new THREE.Group();
+camera.add(weaponViewModel);
+weaponViewModel.position.set(0, -0.46, -0.10);
+weaponViewModel.visible = true;
 let akModelReady = false;
-let akAttachedToCharacter = false;
-let rightHandBone = null;
-let leftHandBone = null;
-let weaponGripUsesHand = false;
 let viewBobTime = 0;
 
-// A camera-space socket follows the animated soldier wrist without inheriting
+// The camera-space socket positions the standalone AK without inheriting
 // the skeleton's local bone scale.
 const weaponGrip = new THREE.Group();
-viewArms.add(weaponGrip);
+weaponViewModel.add(weaponGrip);
 const rifle = new THREE.Group();
 rifle.position.set(0, -0.015, -0.22);
 rifle.rotation.set(0, 0, 0);
@@ -184,324 +162,15 @@ async function loadAKViewModel() {
     model.position.y -= 0.02;
     model.position.z -= 0.02;
     akModelReady = true;
-    attachAKToCharacter();
+    weaponGrip.position.set(0.20, -0.035, -0.72);
   } catch (error) {
     console.error('Repository AK-47 model failed to load:', error);
   }
 }
 
-function attachAKToCharacter() {
-  if (!akModelReady || !firstPersonArms || akAttachedToCharacter) return;
-  const rigBones = [];
-  firstPersonArms.traverse((obj) => {
-    if (obj.isSkinnedMesh && obj.skeleton?.bones) rigBones.push(...obj.skeleton.bones);
-  });
-  const uniqueBones = [...new Set(rigBones)];
-  const findHand = (side) => {
-    const shortSide = side === 'right' ? 'r' : 'l';
-    const exact = uniqueBones.find((bone) => new RegExp("hand[_ .-]*" + shortSide + "(?:ight)?$", "i").test(bone.name || ''));
-    if (exact) return exact;
-    const sidePattern = side === 'right'
-      ? /(?:right.*hand|hand.*right|hand[_ .-]*r(?:ight)?)/i
-      : /(?:left.*hand|hand.*left|hand[_ .-]*l(?:eft)?)/i;
-    return uniqueBones.find((bone) => sidePattern.test(bone.name || '')) || null;
-  };
-  rightHandBone = findHand('right');
-  leftHandBone = findHand('left');
-  weaponGripUsesHand = !!rightHandBone;
-  if (weaponGrip.parent !== viewArms) {
-    weaponGrip.removeFromParent();
-    viewArms.add(weaponGrip);
-  }
-  if (rifle.parent !== weaponGrip) {
-    rifle.removeFromParent();
-    weaponGrip.add(rifle);
-  }
-  // The normalized AK origin is near its center. Offset it forward so the
-  // rear trigger/grip area meets the right palm.
-  rifle.position.set(0, -0.015, -0.22);
-  rifle.rotation.set(0, 0, 0);
-  rifle.scale.setScalar(1);
-  weaponGrip.position.set(0.20, -0.035, -0.72);
-  weaponGrip.quaternion.identity();
-  weaponGrip.scale.setScalar(1);
-  rifle.visible = true;
-  weaponGrip.visible = true;
-  if (weaponGripUsesHand) {
-    console.info('AK grip socket attached to soldier hand:', rightHandBone.name,
-      'support hand:', leftHandBone?.name || 'weapon pose animation');
-  } else {
-    console.warn('No right-hand bone found; keeping AK at fallback viewmodel position.');
-  }
-  akAttachedToCharacter = true;
-}
-
-function updateWeaponGrip() {
-  if (!weaponGripUsesHand || !rightHandBone || !firstPersonArms) return;
-  firstPersonArms.updateMatrixWorld(true);
-  viewArms.updateMatrixWorld(true);
-  const handWorldPosition = rightHandBone.getWorldPosition(new THREE.Vector3());
-  const handViewPosition = viewArms.worldToLocal(handWorldPosition);
-  // Follow the animated palm position while keeping the muzzle aimed forward.
-  weaponGrip.position.copy(handViewPosition);
-  weaponGrip.quaternion.identity();
-  weaponGrip.scale.setScalar(1);
-}
-
+loadAKViewModel();
 loadAKViewModel();
 
-async function loadPlayableCharacter() {
-  const loader = new GLTFLoader();
-  try {
-    const soldier = await loader.loadAsync(desertSoldierUrl);
-    characterModel = soldier.scene;
-    characterModel.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(characterModel);
-    const size = bounds.getSize(new THREE.Vector3());
-    const center = bounds.getCenter(new THREE.Vector3());
-    const scale = size.y > 0 ? 1.78 / size.y : 1;
-    characterModel.scale.setScalar(scale);
-    characterModel.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
-    characterRoot = new THREE.Group();
-    characterRoot.add(characterModel);
-
-    // Clone the same playable character rig so its skinned arm meshes keep
-    // their original bones and weights. Hide every body part except arms/hands.
-    firstPersonArms = cloneSkinnedModel(characterModel);
-    const armPartPattern = /(arm|forearm|hand|wrist|glove|sleeve|bicep)/i;
-    let visibleArmParts = 0;
-    firstPersonArms.traverse((obj) => {
-      if (!obj.isMesh && !obj.isSkinnedMesh) return;
-      const label = [obj.name, obj.parent?.name, ...(Array.isArray(obj.material) ? obj.material : [obj.material]).map(m => m?.name || '')].join(' ');
-      let isArmPart = armPartPattern.test(label);
-
-      // The repository's desert-soldier GLB stores the whole body in one
-      // skinned mesh. In that case, extract only triangles weighted to the
-      // character's actual upper-arm, forearm, and hand bones.
-      if (!isArmPart && obj.isSkinnedMesh && obj.geometry?.attributes?.skinIndex && obj.geometry?.attributes?.skinWeight) {
-        const bones = obj.skeleton?.bones || [];
-        const armBoneIndices = new Set();
-        // Prefer semantic rig names, but also support GLBs whose arm bones are
-        // exported with generic names. The soldier is normalized to ~1.78m,
-        // so lateral bones in the upper-body band are a safe arm fallback.
-        firstPersonArms.updateMatrixWorld(true);
-        bones.forEach((bone, index) => {
-          const boneName = bone.name || '';
-          if (/(arm|forearm|hand|wrist|clavicle|shoulder|palm|finger|thumb|upper.?limb|lower.?limb)/i.test(boneName)) {
-            armBoneIndices.add(index);
-            return;
-          }
-          const p = bone.getWorldPosition(new THREE.Vector3());
-          if (Math.abs(p.x) > 0.16 && p.y > 0.55 && p.y < 1.72) armBoneIndices.add(index);
-        });
-        const skinIndex = obj.geometry.attributes.skinIndex;
-        const skinWeight = obj.geometry.attributes.skinWeight;
-        const sourceIndex = obj.geometry.index;
-        const vertexCount = obj.geometry.attributes.position?.count || 0;
-        const indexCount = sourceIndex ? sourceIndex.count : vertexCount;
-        const kept = [];
-        const componentAt = (attribute, vertex, slot) => (
-          slot === 0 ? attribute.getX(vertex)
-            : slot === 1 ? attribute.getY(vertex)
-              : slot === 2 ? attribute.getZ(vertex) : attribute.getW(vertex)
-        );
-        const armWeightAt = (vertex) => {
-          let weight = 0;
-          for (let slot = 0; slot < 4; slot++) {
-            if (armBoneIndices.has(componentAt(skinIndex, vertex, slot))) {
-              weight += componentAt(skinWeight, vertex, slot);
-            }
-          }
-          return weight;
-        };
-        for (let i = 0; i + 2 < indexCount; i += 3) {
-          const ia = sourceIndex ? sourceIndex.getX(i) : i;
-          const ib = sourceIndex ? sourceIndex.getX(i + 1) : i + 1;
-          const ic = sourceIndex ? sourceIndex.getX(i + 2) : i + 2;
-          const averageArmWeight = (armWeightAt(ia) + armWeightAt(ib) + armWeightAt(ic)) / 3;
-          if (averageArmWeight >= 0.035) kept.push(ia, ib, ic);
-        }
-        if (kept.length) {
-          const armGeometry = obj.geometry.clone();
-          armGeometry.setIndex(new THREE.BufferAttribute(new Uint32Array(kept), 1));
-          armGeometry.boundingBox = null;
-          armGeometry.boundingSphere = null;
-          armGeometry.computeBoundingBox();
-          armGeometry.computeBoundingSphere();
-          obj.geometry = armGeometry;
-          isArmPart = true;
-        }
-      }
-
-      obj.visible = isArmPart;
-      if (isArmPart) {
-        visibleArmParts++;
-        obj.frustumCulled = false;
-        obj.castShadow = false;
-        obj.renderOrder = 20;
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        mats.forEach(m => { if (m) { m.depthTest = false; m.depthWrite = false; m.needsUpdate = true; } });
-      }
-    });
-    if (visibleArmParts > 0) {
-      // Fit the extracted soldier arms into camera-local space so their
-      // hands sit around the independently loaded AK instead of at body scale.
-      firstPersonArms.rotation.y = Math.PI;
-      firstPersonArms.updateMatrixWorld(true);
-      const armBounds = new THREE.Box3();
-      firstPersonArms.traverse((obj) => {
-        if ((obj.isMesh || obj.isSkinnedMesh) && obj.visible) {
-          armBounds.expandByObject(obj, true);
-        }
-      });
-      const armSize = armBounds.getSize(new THREE.Vector3());
-      const fitScale = armSize.x > 0.001 ? 0.88 / armSize.x : 1;
-      firstPersonArms.scale.multiplyScalar(fitScale);
-      firstPersonArms.updateMatrixWorld(true);
-      const fittedBounds = new THREE.Box3().setFromObject(firstPersonArms);
-      const fittedCenter = fittedBounds.getCenter(new THREE.Vector3());
-      firstPersonArms.position.set(
-        -fittedCenter.x,
-        -0.28 - fittedBounds.max.y,
-        -0.76 - fittedCenter.z
-      );
-      firstPersonArms.updateMatrixWorld(true);
-      // Render the actual playable-character arm and hand meshes in the first-person view.
-      // The clone preserves the source GLB's skinned geometry and bone weights.
-      firstPersonArms.visible = true;
-      firstPersonArms.traverse((obj) => {
-        if (!obj.isMesh && !obj.isSkinnedMesh) return;
-        // Keep the mesh-selection result from the extraction pass: never turn
-        // the soldier's torso/head back on in the first-person camera clone.
-        if (!obj.visible) return;
-        obj.frustumCulled = false;
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        mats.forEach((mat) => {
-          if (!mat) return;
-          mat.transparent = false;
-          mat.opacity = 1;
-          mat.depthTest = false;
-          mat.depthWrite = false;
-          mat.needsUpdate = true;
-        });
-      });
-      viewArms.add(firstPersonArms);
-      // Preserve the original soldier's skinned arms and hands; no generated geometry.
-      firstPersonArmMixer = new THREE.AnimationMixer(firstPersonArms);
-      attachAKToCharacter();
-      viewArms.visible = true;
-    } else {
-      console.error('The playable soldier arm mesh could not be extracted; refusing to draw mismatched placeholder arms.');
-    }
-
-    characterModel.traverse((obj) => {
-      if (obj.isMesh) {
-        obj.frustumCulled = true;
-        obj.castShadow = false;
-        obj.receiveShadow = false;
-        if (obj.material) {
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          mats.forEach((m) => { m.side = THREE.DoubleSide; });
-        }
-      }
-    });
-    scene.add(characterRoot);
-    // Locate the actual head geometry on the playable character and put the
-    // camera at its center, rather than using a guessed height above the feet.
-    characterRoot.updateMatrixWorld(true);
-    const headBounds = new THREE.Box3();
-    let hasHeadGeometry = false;
-    characterModel.traverse((obj) => {
-      if (!obj.isMesh && !obj.isSkinnedMesh) return;
-      if (/(head|helmet|face)/i.test([obj.name, obj.parent?.name].join(' '))) {
-        headBounds.expandByObject(obj);
-        hasHeadGeometry = true;
-      }
-    });
-    if (hasHeadGeometry && !headBounds.isEmpty()) {
-      // Center the camera on the detected head volume, with a slight eye-line bias.
-      cameraHeadLocal.copy(characterRoot.worldToLocal(headBounds.getCenter(new THREE.Vector3())));
-      cameraHeadLocal.y += 0.035;
-    } else {
-      // Retain a safe eye-level fallback only if the GLB has no named head.
-      cameraHeadLocal.set(0, 1.58, 0);
-      console.warn('No named head mesh found; using fallback camera position.');
-    }
-    // Keep the complete desert-soldier rig loaded and animated, but hide its body in first-person.
-    // The camera-mounted skinned arm clone and AK are the only visible character parts.
-    characterModel.visible = false;
-    characterRoot.visible = true;
-    characterMixer = new THREE.AnimationMixer(characterModel);
-    // Build the playable soldier from the repository's complete animation assembly.
-    // Always load locomotion explicitly; an empty (but truthy) soldier.animations
-    // array must never cause the locomotion pack to be skipped.
-    const packs = [
-      {name: 'locomotion', url: locomotionUrl},
-      {name: 'idles', url: idlesUrl},
-      {name: 'jumps/climbing', url: jumpsUrl},
-      {name: 'actions', url: actionsUrl},
-      {name: 'weapon combat', url: combatUrl}
-    ];
-    const clips = [...(soldier.animations || [])];
-    const loadedAnimationPacks = [];
-    for (const pack of packs) {
-      try {
-        const gltf = await loader.loadAsync(pack.url);
-        const packClips = gltf.animations || [];
-        clips.push(...packClips);
-        loadedAnimationPacks.push({name: pack.name, clips: packClips.length});
-      } catch (error) {
-        console.warn('Animation pack failed to load:', pack.name, error);
-      }
-    }
-    console.info('Playable soldier animation assembly:', loadedAnimationPacks);
-    const choose = (patterns) => clips.find((clip) => patterns.some((p) => p.test(clip.name)));
-    const definitions = {
-      idle: choose([/rifle idle/i, /weapon idle/i, /^idle$/i, /idle/i, /standing/i]),
-      walk: choose([/^walk$/i, /walk/i]),
-      run: choose([/^run$/i, /run/i, /jog/i]),
-      jump: choose([/jump/i])
-    };
-    for (const [name, clip] of Object.entries(definitions)) {
-      if (clip) characterActions[name] = characterMixer.clipAction(clip);
-    }
-    if (firstPersonArmMixer) {
-      const armPose = clips.find((clip) => {
-        if (!/(weapon|rifle|aim|combat|hold)/i.test(clip.name)) return false;
-        const trackNames = clip.tracks.map((track) => track.name.toLowerCase());
-        const rightTracked = rightHandBone && trackNames.some((name) => name.includes(rightHandBone.name.toLowerCase()));
-        const leftTracked = leftHandBone && trackNames.some((name) => name.includes(leftHandBone.name.toLowerCase()));
-        return rightTracked || leftTracked;
-      }) || clips.find((clip) => /(weapon|rifle|aim|combat|hold)/i.test(clip.name)) || definitions.idle;
-      if (armPose) {
-        const armAction = firstPersonArmMixer.clipAction(armPose);
-        armAction.reset();
-        armAction.setEffectiveWeight(1);
-        armAction.play();
-        console.info('First-person soldier weapon pose:', armPose.name);
-      }
-    }
-    // The full soldier rig receives locomotion/action animation while the camera stays first-person.
-    // The AK remains parented to viewArms so it is never hidden with the body mesh.
-    setCharacterAnimation('idle');
-  } catch (error) {
-    console.error('Playable desert soldier failed to load:', error);
-  }
-}
-
-function setCharacterAnimation(name) {
-  if (!characterMixer || !characterActions[name] || currentCharacterAction === name) return;
-  const next = characterActions[name];
-  next.reset();
-  next.enabled = true;
-  next.setEffectiveTimeScale(1);
-  next.setEffectiveWeight(1);
-  next.play();
-  if (currentCharacterAction && characterActions[currentCharacterAction]) {
-    characterActions[currentCharacterAction].crossFadeTo(next, 0.18, false);
-  }
-  currentCharacterAction = name;
-}
 const jumpButton = document.querySelector('#jump-button');
 if (jumpButton) {
   jumpButton.addEventListener('pointerdown', (e) => {
@@ -861,57 +530,38 @@ function update(dt) {
     }
     jumpRequested = false;
   }
-  if (characterRoot) {
-    // The character root is the single source of truth for player position
-    // and heading. The camera is parented to this root, so it cannot drift
-    // away from the playable character during movement, jumping, or turning.
-    characterRoot.position.set(player.x, player.y, player.z);
-    characterRoot.rotation.y = yaw + Math.PI;
-    characterRoot.visible = true;
-    characterRoot.updateMatrixWorld(true);
-  }
-  if (characterMixer) characterMixer.update(dt);
-  if (firstPersonArmMixer) firstPersonArmMixer.update(dt);
-  const moving = Math.hypot(sx, sy) > 0.12;
+  const moving = Math.hypot(sx, sy) > 0.12;  const moving = Math.hypot(sx, sy) > 0.12;
   // CS2-style first-person presentation: compact lower-right weapon,
   // restrained movement bob, and subtle counter-sway.
   viewBobTime += dt * (moving ? 8.2 : 2.1);
   const bobAmount = moving ? Math.abs(Math.sin(viewBobTime)) * 0.014 : Math.sin(viewBobTime) * 0.002;
-  viewArms.position.x = Math.sin(viewBobTime * 0.5) * (moving ? 0.009 : 0.002);
-  viewArms.position.y = -0.46 + bobAmount;
-  viewArms.rotation.z = Math.sin(viewBobTime * 0.5) * (moving ? 0.012 : 0.003);
-  viewArms.rotation.x = -pitch * 0.018;
-  const nextAnimation = verticalVelocity > 0.8 && characterActions.jump ? 'jump' : (moving ? (Math.hypot(sx, sy) > 0.78 ? 'run' : 'walk') : 'idle');
-  setCharacterAnimation(characterActions[nextAnimation] ? nextAnimation : (characterActions.idle ? 'idle' : nextAnimation));
+  weaponViewModel.position.x = Math.sin(viewBobTime * 0.5) * (moving ? 0.009 : 0.002);
+  weaponViewModel.position.y = -0.46 + bobAmount;
+  weaponViewModel.rotation.z = Math.sin(viewBobTime * 0.5) * (moving ? 0.012 : 0.003);
+  weaponViewModel.rotation.x = -pitch * 0.018;
   // First-person eye-level camera; yaw and pitch remain driven by touch-look.
   const viewDirection = new THREE.Vector3(
     -Math.sin(yaw) * Math.cos(pitch),
     Math.sin(pitch),
     -Math.cos(yaw) * Math.cos(pitch)
   );
-  const headEye = characterRoot
-    ? characterRoot.localToWorld(cameraHeadLocal.clone().add(new THREE.Vector3(0, cameraEyeHeight - 1.58, 0)))
-    : new THREE.Vector3(player.x, player.y + cameraEyeHeight, player.z);
+  const headEye = new THREE.Vector3(player.x, player.y + cameraEyeHeight, player.z);
   const eye = getWallSafeCameraPosition(headEye.x, headEye.y, headEye.z);
-  // First-person camera stays at the playable soldier's actual head/eye position.
-  // Wall collision adjusts the eye point without switching to a chase camera.
+  // First-person camera follows the independent player controller.
   camera.position.copy(eye);
   camera.rotation.order = 'YXZ';
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
   camera.updateMatrixWorld(true);
-  updateWeaponGrip();
-  // Show only the soldier's first-person arms and hand-following AK.
-  viewArms.visible = true;
+  // Keep the AK visible as a standalone camera-space weapon.
+  weaponViewModel.visible = true;
   document.querySelector('#coords').textContent = Math.round(player.x) + ', ' + Math.round(player.z);
 }
 
-loadPlayableCharacter();
-
 function createDebugMenu(){
 const trigger=document.createElement('button');trigger.id='debug-toggle';trigger.type='button';trigger.textContent='DEBUG';document.body.appendChild(trigger);
-const panel=document.createElement('section');panel.id='debug-panel';panel.className='hidden';panel.innerHTML="<header class='debug-header'><div><b>GAME DEBUG</b><small>LIVE SETTINGS</small></div><button id='debug-close' type='button'>×</button></header><div class='debug-actions'><button id='debug-pause' type='button'>PAUSE GAME</button><button id='debug-resume' type='button'>RESUME</button></div><details open><summary>AK / VIEWMODEL</summary><label>Gun left / right <output data-out='gunX'></output><input data-key='gunX' type='range' min='-.8' max='.8' step='.01'></label><label>Gun up / down <output data-out='gunY'></output><input data-key='gunY' type='range' min='-.6' max='.6' step='.01'></label><label>Gun near / far <output data-out='gunZ'></output><input data-key='gunZ' type='range' min='-1.5' max='-.2' step='.01'></label><label>Gun pitch <output data-out='gunPitch'></output><input data-key='gunPitch' type='range' min='-1.5' max='1.5' step='.01'></label><label>Gun yaw <output data-out='gunYaw'></output><input data-key='gunYaw' type='range' min='-3.14' max='3.14' step='.01'></label><label>Gun roll <output data-out='gunRoll'></output><input data-key='gunRoll' type='range' min='-1.5' max='1.5' step='.01'></label><label>Arm height <output data-out='armsY'></output><input data-key='armsY' type='range' min='-.9' max='-.1' step='.01'></label></details><details><summary>WORLD & GRAPHICS</summary><label>Fog near <output data-out='fogNear'></output><input data-key='fogNear' type='range' min='10' max='250' step='1'></label><label>Fog far <output data-out='fogFar'></output><input data-key='fogFar' type='range' min='50' max='500' step='1'></label><label>Sun intensity <output data-out='sun'></output><input data-key='sun' type='range' min='0' max='5' step='.1'></label><label class='debug-check'>Show player body <input data-key='body' type='checkbox' checked></label><label class='debug-check'>Show first-person arms <input data-key='arms' type='checkbox' checked></label></details><footer><button id='debug-reset' type='button'>RESET DEFAULTS</button></footer>";document.body.appendChild(panel);
-const defaults={crosshair:true,gunX:0,gunY:-.015,gunZ:-.22,gunPitch:0,gunYaw:0,gunRoll:0,armsY:-.46,fogNear:95,fogFar:260,sun:2.2,body:false,arms:true};const controls={};
-const apply=(k,v)=>{switch(k){case'crosshair':document.querySelector('#crosshair').style.display=v?'block':'none';break;case'gunX':rifle.position.x=v;break;case'gunY':rifle.position.y=v;break;case'gunZ':rifle.position.z=v;break;case'gunPitch':rifle.rotation.x=v;break;case'gunYaw':rifle.rotation.y=v;break;case'gunRoll':rifle.rotation.z=v;break;case'armsY':viewArms.position.y=v;break;case'fogNear':scene.fog.near=v;break;case'fogFar':scene.fog.far=Math.max(v,scene.fog.near+1);break;case'sun':sun.intensity=v;break;case'body':if(characterModel)characterModel.visible=false;break;case'arms':debugArmsEnabled=v;viewArms.visible=true;break;}};
+const panel=document.createElement('section');panel.id='debug-panel';panel.className='hidden';panel.innerHTML="<header class='debug-header'><div><b>GAME DEBUG</b><small>LIVE SETTINGS</small></div><button id='debug-close' type='button'>×</button></header><div class='debug-actions'><button id='debug-pause' type='button'>PAUSE GAME</button><button id='debug-resume' type='button'>RESUME</button></div><details open><summary>AK / VIEWMODEL</summary><label>Gun left / right <output data-out='gunX'></output><input data-key='gunX' type='range' min='-.8' max='.8' step='.01'></label><label>Gun up / down <output data-out='gunY'></output><input data-key='gunY' type='range' min='-.6' max='.6' step='.01'></label><label>Gun near / far <output data-out='gunZ'></output><input data-key='gunZ' type='range' min='-1.5' max='-.2' step='.01'></label><label>Gun pitch <output data-out='gunPitch'></output><input data-key='gunPitch' type='range' min='-1.5' max='1.5' step='.01'></label><label>Gun yaw <output data-out='gunYaw'></output><input data-key='gunYaw' type='range' min='-3.14' max='3.14' step='.01'></label><label>Gun roll <output data-out='gunRoll'></output><input data-key='gunRoll' type='range' min='-1.5' max='1.5' step='.01'></label><label>Weapon height <output data-out='weaponY'></output><input data-key='weaponY' type='range' min='-.9' max='-.1' step='.01'></label></details><details><summary>WORLD & GRAPHICS</summary><label>Fog near <output data-out='fogNear'></output><input data-key='fogNear' type='range' min='10' max='250' step='1'></label><label>Fog far <output data-out='fogFar'></output><input data-key='fogFar' type='range' min='50' max='500' step='1'></label><label>Sun intensity <output data-out='sun'></output><input data-key='sun' type='range' min='0' max='5' step='.1'></label></details><footer><button id='debug-reset' type='button'>RESET DEFAULTS</button></footer>";document.body.appendChild(panel);
+const defaults={crosshair:true,gunX:0,gunY:-.015,gunZ:-.22,gunPitch:0,gunYaw:0,gunRoll:0,weaponY:-.46,fogNear:95,fogFar:260,sun:2.2};const controls={};
+const apply=(k,v)=>{switch(k){case'crosshair':document.querySelector('#crosshair').style.display=v?'block':'none';break;case'gunX':rifle.position.x=v;break;case'gunY':rifle.position.y=v;break;case'gunZ':rifle.position.z=v;break;case'gunPitch':rifle.rotation.x=v;break;case'gunYaw':rifle.rotation.y=v;break;case'gunRoll':rifle.rotation.z=v;break;case'weaponY':weaponViewModel.position.y=v;break;case'fogNear':scene.fog.near=v;break;case'fogFar':scene.fog.far=Math.max(v,scene.fog.near+1);break;case'sun':sun.intensity=v;break;}};
 const fmt=v=>typeof v==='number'?(Math.abs(v)<1?v.toFixed(2):v.toFixed(1)):'';
 Object.entries(defaults).forEach(([k,v])=>{const el=panel.querySelector('[data-key="'+k+'"]');if(!el)return;controls[k]=el;if(el.type==='checkbox')el.checked=v;else el.value=v;const out=panel.querySelector('[data-out="'+k+'"]');if(out)out.textContent=fmt(v);el.addEventListener('input',()=>{const n=el.type==='checkbox'?el.checked:Number(el.value);apply(k,n);if(out)out.textContent=fmt(n);});});
 const reset=()=>Object.entries(defaults).forEach(([k,v])=>{const el=controls[k];if(!el)return;if(el.type==='checkbox')el.checked=v;else el.value=v;const out=panel.querySelector('[data-out="'+k+'"]');if(out)out.textContent=fmt(v);apply(k,v);});
