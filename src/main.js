@@ -245,6 +245,15 @@ async function loadPlayableCharacter() {
     for (const [name, clip] of Object.entries(definitions)) {
       if (clip) characterActions[name] = characterMixer.clipAction(clip);
     }
+    if (firstPersonArmMixer) {
+      const armPose = clips.find(clip => /(weapon|rifle|aim|combat|hold)/i.test(clip.name))
+        || definitions.idle;
+      if (armPose) {
+        const armAction = firstPersonArmMixer.clipAction(armPose);
+        armAction.reset();
+        armAction.play();
+      }
+    }
     setCharacterAnimation('idle');
   } catch (error) {
     console.error('Playable desert soldier failed to load:', error);
@@ -640,7 +649,7 @@ function update(dt) {
   );
   const eye = getWallSafeCameraPosition(player.x, player.y + 1.62, player.z);
   camera.position.copy(eye);
-  viewArms.visible = active && !!firstPersonArms;
+  viewArms.visible = active;
   camera.lookAt(
     eye.x + viewDirection.x,
     eye.y + viewDirection.y,
