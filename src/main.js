@@ -177,6 +177,9 @@ async function loadAKViewModel() {
     model.position.x += 0.02;
     model.position.y -= 0.02;
     model.position.z -= 0.02;
+    // Add visible glove hands around the actual repository AK model so both
+    // hands visibly hold the weapon even if the soldier GLB arm extraction fails.
+    createAKGripHands(model);
     akModelReady = true;
     // Keep the AK in the camera-mounted first-person viewmodel; do not move it to the hidden full-body rig.
   } catch (error) {
@@ -431,9 +434,10 @@ async function loadPlayableCharacter() {
       makeLimb([0.43, 0.18, -0.48], [0.24, -0.13, -0.80], 0.105, sleeveMat);
       makeLimb([-0.20, -0.16, -0.83], [-0.15, -0.22, -0.91], 0.075, gloveMat);
       makeLimb([0.24, -0.13, -0.80], [0.19, -0.20, -0.91], 0.075, gloveMat);
-      // If the character asset has no separable arm meshes, keep the fallback
-      // hidden rather than substituting arms that do not match the playable model.
-      fallbackArms.visible = false;
+      // Keep a visible first-person sleeve/hand fallback when the source GLB
+      // has no separable arm triangles; this prevents an empty weapon viewmodel.
+      fallbackArms.visible = true;
+      viewArms.add(fallbackArms);
     }
     // Use the playable character's own sleeves, hands, and gloves in first person.
 
