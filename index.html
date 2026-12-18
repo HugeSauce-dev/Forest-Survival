@@ -473,7 +473,10 @@ function setupPlayerAvatar(){
  playerAvatar.userData.model=model;
  attachPlayerAK(model);
  scene.add(playerAvatar);
- console.info('Animated desert player avatar ready',Object.keys(actions));
+ // Keep the local rig for animation state, but hide its full body in first-person.
+ // The separate camera-mounted weapon remains visible.
+ playerAvatar.visible=false;
+ console.info('Animated first-person player rig ready (body hidden)',Object.keys(actions));
 }
 function attachPlayerAK(model){
  if(!model||!weaponTemplates[0])return;
