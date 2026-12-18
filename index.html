@@ -545,8 +545,10 @@ let shotBloom=0;
 const activeProjectiles=[],bulletHoles=[];
 const projectileGeometry=new THREE.SphereGeometry(.022,8,6);
 const projectileMaterial=new THREE.MeshBasicMaterial({color:0xffd36a,toneMapped:false});
-const holeGeometry=new THREE.CircleGeometry(.075,12);
-const holeMaterial=new THREE.MeshBasicMaterial({color:0x171411,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+const holeGeometry=new THREE.CircleGeometry(.065,14);
+const holeMaterial=new THREE.MeshBasicMaterial({color:0x100e0c,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4});
+const holeRimGeometry=new THREE.RingGeometry(.045,.078,14);
+const holeRimMaterial=new THREE.MeshBasicMaterial({color:0x51483b,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-5});
 function spawnProjectile(start,end){
  const mesh=new THREE.Mesh(projectileGeometry,projectileMaterial);
  mesh.position.copy(start);scene.add(mesh);
@@ -554,12 +556,19 @@ function spawnProjectile(start,end){
  activeProjectiles.push({mesh,start:start.clone(),end:end.clone(),life:0,duration:Math.max(.045,Math.min(.16,distance/420))});
 }
 function placeBulletHole(point,normal,owner=null){
- const hole=new THREE.Mesh(holeGeometry,holeMaterial);
- hole.position.copy(point).addScaledVector(normal,.009);
+ // Layered decal for a readable impact mark; normal offset avoids z-fighting.
+ const hole=new THREE.Group();
+ const rim=new THREE.Mesh(holeRimGeometry,holeRimMaterial);
+ const core=new THREE.Mesh(holeGeometry,holeMaterial);
+ rim.scale.setScalar(.82+Math.random()*.32);
+ core.scale.setScalar(.72+Math.random()*.28);
+ hole.add(rim,core);
+ hole.position.copy(point).addScaledVector(normal,.014);
  hole.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+ hole.rotateZ(Math.random()*Math.PI*2);
  hole.userData.owner=owner;
  scene.add(hole);bulletHoles.push(hole);
- if(bulletHoles.length>120)scene.remove(bulletHoles.shift());
+ if(bulletHoles.length>180){const oldest=bulletHoles.shift();scene.remove(oldest)}
 }
 function clearEnemyBulletHoles(enemy){
  for(let i=bulletHoles.length-1;i>=0;i--){
@@ -608,13 +617,14 @@ function shoot(){
  if(hit){
    playAssetSound('impact',.38);
    const normal=hit.face?hit.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)).normalize():ray.ray.direction.clone().negate();
-   placeBulletHole(hit.point,normal);
    const victim=bots.find(x=>{let found=false;x.userData.model?.traverse(o=>{if(o===hit.object)found=true});return found});
+   placeBulletHole(hit.point,normal,victim||null);
    if(victim){
      const headshot=hit.point.y>victim.position.y+1.58;
      victim.userData.hp-=headshot?(selectedWeapon===6?200:100):(selectedWeapon===5?72:selectedWeapon===6?85:selectedWeapon===2?26:34);showHitMarker();playSound('hit');playAssetSound('impact',.58);
      $('message').textContent=headshot?'HEADSHOT':'';
      if(victim.userData.hp<=0){
+       clearEnemyBulletHoles(victim);
        scene.remove(victim);bots=bots.filter(x=>x!==victim);
        addKillFeed((headshot?'◆ HEADSHOT  ':'')+weaponDefinitions[selectedWeapon].name+'  ▸  ENEMY');
        $('message').textContent=headshot?'HEADSHOT · ENEMY ELIMINATED':'ENEMY ELIMINATED';
