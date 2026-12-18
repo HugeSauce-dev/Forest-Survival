@@ -1260,9 +1260,29 @@ function pad(id,kind){const el=$(id),stick=el.querySelector('.stick');let pid=nu
 pad('move','move');
 let lookPointer=null,lastLookX=0,lastLookY=0;
 renderer.domElement.style.touchAction='none';
-renderer.domElement.addEventListener('pointerdown',e=>{if(!active||e.pointerType!=='touch')return;lookPointer=e.pointerId;lastLookX=e.clientX;lastLookY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
-renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId!==lookPointer)return;const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;lastLookX=e.clientX;lastLookY=e.clientY;const sensitivity=.004;yaw-=dx*sensitivity;pitch=THREE.MathUtils.clamp(pitch-dy*sensitivity,-1.45,1.45);camera.rotation.set(pitch,yaw,0,'YXZ')});
+// Mobile look is active only for a single deliberate drag on the right half
+// of the play surface. Clear it on every release/lifecycle event so a lost
+// touch cannot leave the camera receiving stale pointer movement.
+renderer.domElement.addEventListener('pointerdown',e=>{
+ if(!active||e.pointerType!=='touch'||lookPointer!==null||e.clientX<innerWidth*.38)return;
+ lookPointer=e.pointerId;lastLookX=e.clientX;lastLookY=e.clientY;
+ try{renderer.domElement.setPointerCapture(e.pointerId)}catch{}
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(e.pointerId!==lookPointer)return;
+ if(e.pointerType==='touch'&&e.buttons===0){lookPointer=null;return}
+ const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;
+ lastLookX=e.clientX;lastLookY=e.clientY;
+ const sensitivity=.0032;
+ yaw-=dx*sensitivity;
+ pitch=THREE.MathUtils.clamp(pitch-dy*sensitivity,-1.35,1.35);
+ camera.rotation.set(pitch,yaw,0,'YXZ');
+});
 function stopLook(e){if(e.pointerId===lookPointer)lookPointer=null}
-renderer.domElement.addEventListener('pointerup',stopLook);renderer.domElement.addEventListener('pointercancel',stopLook);
+renderer.domElement.addEventListener('pointerup',stopLook);
+renderer.domElement.addEventListener('pointercancel',stopLook);
+renderer.domElement.addEventListener('lostpointercapture',stopLook);
+addEventListener('blur',()=>{lookPointer=null});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)lookPointer=null});
 $('shop-toggle').addEventListener('click',()=>shopOpen?closeBuyMenu():openBuyMenu());$('buy-close').addEventListener('click',closeBuyMenu);$('buy-grid').addEventListener('click',e=>{const card=e.target.closest('[data-weapon]');if(card)buyWeapon(Number(card.dataset.weapon))});$('fire').addEventListener('pointerdown',e=>{e.preventDefault();if(!shopOpen)touchFire=true});$('fire').addEventListener('pointerup',()=>touchFire=false);$('fire').addEventListener('pointercancel',()=>touchFire=false);$('reload').addEventListener('click',reload);function doJump(){if(!active||shopOpen||jumpHeight>.02)return;jumpVelocity=7.2}$('jump').addEventListener('pointerdown',e=>{e.preventDefault();doJump()});$('plant').addEventListener('pointerdown',e=>{e.preventDefault();keys.KeyE=true});$('plant').addEventListener('pointerup',()=>keys.KeyE=false);$('plant').addEventListener('pointercancel',()=>keys.KeyE=false);
 </script></body></html>
