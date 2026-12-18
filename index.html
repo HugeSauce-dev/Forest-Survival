@@ -800,6 +800,13 @@ function spawnBots(){
   bots[i].position.copy(spawn);
  }
 }
+function faceMapFromSpawn(){
+  if(!playerSpawn||!mapBounds)return;
+  const center=mapBounds.getCenter(new THREE.Vector3());
+  const dx=center.x-playerSpawn.x,dz=center.z-playerSpawn.z;
+  if(Math.hypot(dx,dz)>.5)yaw=Math.atan2(-dx,-dz);
+  pitch=0;
+}
 function resetPlayerToSpawn(){
  if(!playerSpawn||!mapReady)return;
  // Revalidate the saved T-side spawn against the current floor and collision mesh.
@@ -838,8 +845,10 @@ function start(){
   // The spawn was already validated against the GLB during map initialization.
   // Do not repeat expensive full-map raycasts in the tap/click handler.
   jumpHeight=0;jumpVelocity=0;
+  faceMapFromSpawn();
   camera.position.set(playerSpawn.x,playerSpawn.y+playerEyeHeight,playerSpawn.z);
   camera.rotation.set(pitch,yaw,0,'YXZ');
+  camera.updateMatrixWorld(true);
   if(playerAvatar)playerAvatar.position.set(playerSpawn.x,playerSpawn.y,playerSpawn.z);
   // Reveal gameplay immediately; create AI after the browser has painted the scene.
   active=true;
