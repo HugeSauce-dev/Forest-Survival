@@ -60,6 +60,9 @@ soldierLoader.load(soldierModelUrl, gltf=>{
   const existing=new Set(soldierClips.map(c=>c.name));
   groups.flat().forEach(clip=>{if(!existing.has(clip.name)){soldierClips.push(clip);existing.add(clip.name)}});
   bots.forEach(applySoldierModel);
+  // Rebuild the local player after animation assets arrive, even if the map
+  // and desert soldier finished loading first.
+  setupPlayerAvatar();
   console.info('Animation libraries loaded',soldierClips.length,'clips');
  });
  soldierLoader.load(desertSoldierUrl,gltf=>{
