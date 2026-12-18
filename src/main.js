@@ -218,6 +218,77 @@ function attachAKToCharacter() {
 
 loadAKViewModel();
 
+function addArticulatedFingerRig(armModel) {
+  const gloveMaterial = new THREE.MeshStandardMaterial({
+    color: 0x34372f, roughness: 0.86, metalness: 0.02
+  });
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  const worldUp = new THREE.Vector3(0, 1, 0);
+  const created = [];
+  for (const side of ['L', 'R']) {
+    const hand = armModel.getObjectByName(`Hand_${side}`);
+    const forearm = armModel.getObjectByName(`LowerArm_${side}`);
+    if (!hand || !forearm || !hand.isBone || !forearm.isBone) {
+      console.warn('Finger rig skipped: playable soldier hand/forearm bones were not found for', side);
+      continue;
+    }
+    armModel.updateMatrixWorld(true);
+    const handWorld = new THREE.Vector3().setFromMatrixPosition(hand.matrixWorld);
+    const forearmWorld = new THREE.Vector3().setFromMatrixPosition(forearm.matrixWorld);
+    const handWorldQuaternion = hand.getWorldQuaternion(new THREE.Quaternion());
+    const inverseHandQuaternion = handWorldQuaternion.clone().invert();
+    const forward = handWorld.clone().sub(forearmWorld).applyQuaternion(inverseHandQuaternion).normalize();
+    if (forward.lengthSq() < 0.5) forward.set(0, 1, 0);
+    const upLocal = worldUp.clone().applyQuaternion(inverseHandQuaternion);
+    let across = new THREE.Vector3().crossVectors(forward, upLocal).normalize();
+    if (across.lengthSq() < 0.2) across.set(1, 0, 0);
+    const curlAxis = new THREE.Vector3().crossVectors(forward, across).normalize();
+    const forearmLength = handWorld.distanceTo(forearmWorld);
+    const fingerLength = THREE.MathUtils.clamp(forearmLength * 0.62, 0.052, 0.092);
+    const fingerRadius = THREE.MathUtils.clamp(fingerLength * 0.115, 0.006, 0.010);
+    const spacing = fingerLength * 0.19;
+    const fingerNames = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
+    const lengths = [
+      [0.34, 0.28, 0.22],
+      [0.37, 0.29, 0.23],
+      [0.40, 0.31, 0.24],
+      [0.36, 0.29, 0.22],
+      [0.29, 0.25, 0.20]
+    ];
+    for (let finger = 0; finger < fingerNames.length; finger++) {
+      const isThumb = finger === 0;
+      const spread = (finger - 2) * spacing;
+      const root = new THREE.Bone();
+      root.name = `Finger_${fingerNames[finger]}_01_${side}`;
+      root.position.copy(forward).multiplyScalar(fingerLength * (isThumb ? 0.02 : 0.13));
+      root.position.addScaledVector(across, spread + (isThumb ? -spacing * 1.35 : 0));
+      root.quaternion.setFromUnitVectors(yAxis, forward);
+      hand.add(root);
+      let joint = root;
+      for (let segment = 0; segment < 3; segment++) {
+        const segmentLength = fingerLength * lengths[finger][segment];
+        const geometry = new THREE.CapsuleGeometry(fingerRadius * (segment === 0 ? 1.05 : 0.9), segmentLength, 3, 7);
+        const mesh = new THREE.Mesh(geometry, gloveMaterial);
+        mesh.position.y = segmentLength * 0.5;
+        mesh.frustumCulled = false;
+        mesh.renderOrder = 24;
+        joint.add(mesh);
+        if (segment < 2) {
+          const next = new THREE.Bone();
+          next.name = `Finger_${fingerNames[finger]}_0${segment + 2}_${side}`;
+          next.position.y = segmentLength;
+          // Curled knuckles create a closed, weapon-ready grip pose.
+          next.rotation.x = isThumb ? 0.24 : 0.34 + segment * 0.18;
+          joint.add(next);
+          joint = next;
+        }
+      }
+      created.push(root);
+    }
+  }
+  return created.length;
+}
+
 async function loadPlayableCharacter() {
   const loader = new GLTFLoader();
   try {
@@ -328,6 +399,8 @@ async function loadPlayableCharacter() {
       // The clone preserves the source GLB's skinned geometry and bone weights.
       firstPersonArms.visible = true;
       viewArms.add(firstPersonArms);
+      const fingerJointCount = addArticulatedFingerRig(firstPersonArms);
+      console.info('Added articulated first-person finger chains:', fingerJointCount);
       firstPersonArmMixer = new THREE.AnimationMixer(firstPersonArms);
     } else {
       console.error('The playable soldier arm mesh could not be extracted; refusing to draw mismatched placeholder arms.');
