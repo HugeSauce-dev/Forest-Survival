@@ -82,6 +82,8 @@ const impactGlassPool=Object.values(import.meta.glob('./impactGlass_medium_*.ogg
 const impactSoftPool=Object.values(import.meta.glob('./impactSoft_medium_*.ogg',{eager:true,query:'?url',import:'default'}));
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import dust2MapUrl from './de_dust2_-_cs_map.glb?url';
+import concreteBumpUrl from './concrete_1k/textures/concrete_disp_1k.png?url';
+import concreteDiffuseUrl from './concrete_1k/textures/concrete_diff_1k.jpg?url';
 let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null, desertSoldierTemplate=null;
 let playerAvatar=null,playerEyeHeight=1.62;
 const playerTeam={id:'terrorist',name:'Terrorist',model:'desert-soldier.glb'};
@@ -214,22 +216,27 @@ let mapOctreeReady=false;
 const mapRoot=new THREE.Group();
 scene.add(mapRoot);
 const mapLoader=new GLTFLoader();
-// Optional concrete detail texture is not bundled in this build; keep the material pass safely disabled.
-const concreteDetailMap=null;
+// The repository's concrete_1k GLTF material pack supplies the concrete
+// height and albedo maps. Keep the original Dust2 albedo textures intact and
+// layer the concrete height map subtly over architectural surfaces.
+const concreteDetailMap=new THREE.TextureLoader().load(concreteBumpUrl,texture=>{
+ texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+ texture.repeat.set(2.5,2.5);
+ texture.anisotropy=Math.min(isMobile?2:4,renderer.capabilities.getMaxAnisotropy());
+ texture.needsUpdate=true;
+});
+concreteDetailMap.wrapS=concreteDetailMap.wrapT=THREE.RepeatWrapping;
+concreteDetailMap.repeat.set(2.5,2.5);
 function applyDust2MaterialPass(root){
- if(!root||!concreteDetailMap)return;
+ if(!root)return;
  root.traverse(o=>{
   if(!o.isMesh||!o.material)return;
   const materials=Array.isArray(o.material)?o.material:[o.material];
   materials.forEach(m=>{
    const name=(m.name||o.name||'').toLowerCase();
-   if(/concrete|cement|plaster|stone_wall/.test(name)&&!m.map){
-    const detail=concreteDetailMap.clone();
-    detail.needsUpdate=true;
-    m.map=detail;
-    m.roughness=Math.max(m.roughness??.82,.9);
-    m.metalness=Math.min(m.metalness??0,.04);
-    m.needsUpdate=true;
+   if(!m.bumpMap&&!m.transparent){
+    m.bumpMap=concreteDetailMap;
+    m.bumpScale=/floor|ground|road|concrete|wall|stone|brick/.test(name)?.018:.008;
    }
    if(/sand|sandstone|desert|stucco/.test(name)){
     if(m.color)m.color.lerp(new THREE.Color(0xd8bd91),.10);
@@ -242,6 +249,7 @@ function applyDust2MaterialPass(root){
     m.roughness=Math.min(m.roughness??.5,.24);
     m.metalness=Math.min(m.metalness??0,.08);
    }
+   m.needsUpdate=true;
   });
  });
 }
@@ -411,7 +419,7 @@ function findWalkableNear(targetX,targetZ,maxRadius=8,zone=null){
  const floorRay=new THREE.Raycaster();
  const rayTop=mapBounds.max.y+Math.max(10,mapBounds.getSize(new THREE.Vector3()).y*.1);
  const verticalSpan=mapBounds.getSize(new THREE.Vector3()).y;
- const groundLimit=mapBounds.min.y+Math.max(3.5,verticalSpan*.12);
+ const groundLimit=mapBounds.min.y+Math.max(7,verticalSpan*.28);
  const samples=32,normalMatrix=new THREE.Matrix3();
  for(let ring=0;ring<=maxRadius;ring+=.5){
   const count=ring===0?1:samples;
@@ -455,10 +463,10 @@ function findWalkableSpawn(model,bounds){
  const zone=mapLayout.spawnZones.attackers;
  // Search a grid across the whole T pad; each candidate is checked against
  // triangle collision, floor slope, overhead clearance and the player capsule.
- const longSlots=[.12,.28,.44,.60,.76,.92],crossSlots=[.12,.28,.44,.60,.76,.92];
+ const longSlots=[.10,.26,.42,.58,.74,.90],crossSlots=[.10,.26,.42,.58,.74,.90];
  for(const lf of longSlots)for(const cf of crossSlots){
   const target=mapPointAt(THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf));
-  const spawn=findWalkableNear(target.x,target.z,2.5,zone);
+  const spawn=findWalkableNear(target.x,target.z,4.5,zone);
   if(spawn){
    mapLayout.playerSpawnFraction=(spawn[axis]-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);
    mapLayout.playerSpawnCrossFraction=(spawn[crossAxis]-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
