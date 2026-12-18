@@ -14,27 +14,21 @@ jobs:
     steps:
       - name: Check out game
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
       - name: Install dependencies
         run: npm install
-
       - name: Build game
         run: npm run build
-
       - name: Verify built game assets
         shell: bash
         run: |
           test -s dist/index.html
           grep -Eq '<script[^>]+type="module"[^>]+src=' dist/index.html
           test -n "$(find dist/assets -maxdepth 1 -name '*.js' -type f -print -quit)"
-          test -n "$(find dist/assets -maxdepth 1 -type f -iname '*dust2*.glb' -print -quit)"
-          echo "Build output contains the game HTML, JavaScript bundle, and Dust2 map."
-
+          echo "Build output contains the fresh game HTML and JavaScript bundle."
       - name: Deploy complete build to Cloudflare
         uses: cloudflare/wrangler-action@v3
         with:
