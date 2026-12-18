@@ -35,7 +35,7 @@ let mapReady = false;
 let mapFloorY = 0;
 let worldHalf = 75;
 let mapMeshes = [];
-const STEP_HEIGHT = 1.35;
+const STEP_HEIGHT = 0.38;
 
 const loading = document.createElement('div');
 loading.id = 'map-loading';
@@ -225,11 +225,11 @@ function moveAxis(dx, dz) {
     const len = Math.hypot(dx, dz);
     const sx = len > 0 ? dx / len : 0;
     const sz = len > 0 ? dz / len : 0;
-    const probes = [[nx, nz], [nx + sx * 0.28, nz + sz * 0.28], [nx + sx * 0.52, nz + sz * 0.52], [nx - sx * 0.12, nz - sz * 0.12]];
+    const probes = [[nx, nz], [nx + sx * 0.08, nz + sz * 0.08]];
     let tread = null;
     for (const [px, pz] of probes) {
       const candidate = findWalkableFloorAt(px, pz, feetY, STEP_HEIGHT);
-      if (candidate && (!tread || candidate.point.y > tread.point.y)) tread = candidate;
+      if (candidate && (!tread || Math.abs(candidate.point.y - feetY) < Math.abs(tread.point.y - feetY))) tread = candidate;
     }
     if (tread) {
       const rise = tread.point.y - feetY;
