@@ -181,10 +181,6 @@ function setCharacterAnimation(name) {
   }
   currentCharacterAction = name;
 }
-const keys = {};
-addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'Space') jumpRequested = true; });
-addEventListener('keyup', (e) => { keys[e.code] = false; });
-
 const jumpButton = document.querySelector('#jump-button');
 if (jumpButton) {
   jumpButton.addEventListener('pointerdown', (e) => {
@@ -477,8 +473,8 @@ function getWallSafeCameraPosition(x, y, z) {
 
 function update(dt) {
   if (!active || !mapReady) return;
-  let sx = moveX + (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-  let sy = moveY + (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
+  let sx = moveX;
+  let sy = moveY;
   const len = Math.hypot(sx, sy);
   if (len > 1) { sx /= len; sy /= len; }
   const f = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
