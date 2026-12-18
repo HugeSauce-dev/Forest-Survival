@@ -327,42 +327,54 @@ function floorHeightAt(x,z,maxStepUp=Infinity,referenceY=null){
  });
  return floor?floor.point.y:null;
 }
-function findWalkableSpawn(model,bounds){
+// Dust2 uses opposite ends of its long axis for the two team spawns.
+let mapLayout=null;
+function mapLongAxis(bounds){
+ const span=bounds.getSize(new THREE.Vector3());
+ return span.x>=span.z?'x':'z';
+}
+function mapPointAt(longFraction,crossFraction=.5){
+ if(!mapLayout)return new THREE.Vector3();
+ const {axis,minLong,maxLong,minCross,maxCross}=mapLayout;
+ const p=new THREE.Vector3();
+ p[axis]=THREE.MathUtils.lerp(minLong,maxLong,longFraction);
+ p[axis==='x'?'z':'x']=THREE.MathUtils.lerp(minCross,maxCross,crossFraction);
+ return p;
+}
+function findWalkableNear(targetX,targetZ,maxRadius=13){
  const floorRay=new THREE.Raycaster();
- let best=null,bestScore=Infinity;
- const center=bounds.getCenter(new THREE.Vector3());
- const xMin=Math.max(bounds.min.x,center.x-30),xMax=Math.min(bounds.max.x,center.x+30);
- const zMin=Math.max(bounds.min.z,center.z-30),zMax=Math.min(bounds.max.z,center.z+30);
- const rayTop=bounds.max.y+Math.max(10,bounds.getSize(new THREE.Vector3()).y*.1);
- for(let ring=0;ring<=30;ring+=.75){
-  for(let x=-ring;x<=ring;x+=.75){
-   for(const z of [-ring,ring]){
-    const px=x,pz=z;
-    if(px<xMin||px>xMax||pz<zMin||pz>zMax)continue;
-    floorRay.set(new THREE.Vector3(px,rayTop,pz),new THREE.Vector3(0,-1,0));
-    const hits=floorRay.intersectObject(model,true);
-    const floor=hits.find(h=>h.face&&h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).y>.65);
-    if(!floor||!mapWallClear(px,pz,.55,floor.point.y))continue;
-    const score=px*px+pz*pz;
-    if(score>=bestScore)continue;
-    bestScore=score;best=new THREE.Vector3(px,floor.point.y+.02,pz);
-   }
+ const rayTop=mapBounds.max.y+Math.max(10,mapBounds.getSize(new THREE.Vector3()).y*.1);
+ const samples=32;
+ for(let ring=0;ring<=maxRadius;ring+=.75){
+  const count=ring===0?1:samples;
+  for(let i=0;i<count;i++){
+   const angle=i*Math.PI*2/count;
+   const x=targetX+Math.cos(angle)*ring,z=targetZ+Math.sin(angle)*ring;
+   if(x<mapBounds.min.x+.7||x>mapBounds.max.x-.7||z<mapBounds.min.z+.7||z>mapBounds.max.z-.7)continue;
+   floorRay.set(new THREE.Vector3(x,rayTop,z),new THREE.Vector3(0,-1,0));
+   const floor=floorRay.intersectObject(mapRoot,true).find(h=>{
+    if(!h.face)return false;
+    return h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).normalize().y>.68;
+   });
+   if(!floor||!mapWallClear(x,z,.58,floor.point.y))continue;
+   return new THREE.Vector3(x,floor.point.y+.025,z);
   }
-  for(let z=-ring+.75;z<ring;z+=.75){
-   for(const x of [-ring,ring]){
-    const px=x,pz=z;
-    if(px<xMin||px>xMax||pz<zMin||pz>zMax)continue;
-    floorRay.set(new THREE.Vector3(px,rayTop,pz),new THREE.Vector3(0,-1,0));
-    const hits=floorRay.intersectObject(model,true);
-    const floor=hits.find(h=>h.face&&h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).y>.65);
-    if(!floor||!mapWallClear(px,pz,.55,floor.point.y))continue;
-    const score=px*px+pz*pz;
-    if(score<bestScore){bestScore=score;best=new THREE.Vector3(px,floor.point.y+.02,pz)}
-   }
-  }
-  if(best&&ring>Math.sqrt(bestScore)+1.5)break;
  }
- return best;
+ return null;
+}
+function findWalkableSpawn(model,bounds){
+ const span=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+ const axis=mapLongAxis(bounds),crossAxis=axis==='x'?'z':'x';
+ mapLayout={axis,minLong:bounds.min[axis],maxLong:bounds.max[axis],minCross:bounds.min[crossAxis],maxCross:bounds.max[crossAxis],center};
+ // Search the T-side end first, then move inward in case the GLB has an
+ // irregular footprint or a decorative perimeter beyond the playable floor.
+ for(const fraction of [.14,.19,.24,.29,.34,.39,.44,.5]){
+  const target=mapPointAt(fraction,.5);
+  const spawn=findWalkableNear(target.x,target.z,12);
+  if(spawn){mapLayout.playerSpawnFraction=fraction;return spawn}
+ }
+ // Last-resort fallback: search the map center to keep the game deployable.
+ return findWalkableNear(center.x,center.z,30);
 }
 // simple weapon held in view
 const gun=new THREE.Group();const metal=mat(0x242b30,.35,.7),dark=mat(0x111518,.55,.2);let receiver=new THREE.Mesh(new THREE.BoxGeometry(.18,.16,.55),metal);receiver.position.set(.36,-.28,-.65);gun.add(receiver);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.65,10),dark);barrel.rotation.x=-Math.PI/2;barrel.position.set(.36,-.24,-1.1);gun.add(barrel);let grip=new THREE.Mesh(new THREE.BoxGeometry(.12,.28,.16),dark);grip.position.set(.36,-.47,-.48);grip.rotation.x=-.2;gun.add(grip);camera.add(gun);scene.add(camera);
@@ -680,6 +692,15 @@ function makeBot(i){
 }
 function findBotSpawn(index){
  const center=playerSpawn||new THREE.Vector3(0,0,0);
+ if(mapLayout){
+  const fraction=mapLayout.playerSpawnFraction??.2;
+  const enemyFraction=THREE.MathUtils.clamp(1-fraction,.56,.86);
+  const crossOffset=((index%3)-1)*.075+(Math.random()-.5)*.045;
+  const crossFraction=THREE.MathUtils.clamp(.5+crossOffset,.12,.88);
+  const target=mapPointAt(enemyFraction,crossFraction);
+  const found=findWalkableNear(target.x,target.z,14);
+  if(found)return found;
+ }
  for(let attempt=0;attempt<90;attempt++){
   const angle=(index/6)*Math.PI*2+Math.random()*.8;
   const distance=8+Math.random()*11;
@@ -801,9 +822,10 @@ function findObjectiveSite(targetX,targetZ){
 function createObjectiveSites(){
  objectiveSites.forEach(site=>scene.remove(site.marker));objectiveSites.length=0;
  if(!mapBounds)return;
- const center=mapBounds.getCenter(new THREE.Vector3()),span=mapBounds.getSize(new THREE.Vector3());
- const candidates=[{name:'A',x:mapBounds.min.x+span.x*.24,z:center.z-span.z*.12,color:0xe5a64d},
-                  {name:'B',x:mapBounds.max.x-span.x*.24,z:center.z+span.z*.12,color:0x58b8e8}];
+ const span=mapBounds.getSize(new THREE.Vector3());
+ const a=mapPointAt(.31,.34),b=mapPointAt(.69,.66);
+ const candidates=[{name:'A',x:a.x,z:a.z,color:0xe5a64d},
+                  {name:'B',x:b.x,z:b.z,color:0x58b8e8}];
  candidates.forEach(c=>{
   const position=findObjectiveSite(c.x,c.z);
   if(!position)return;
