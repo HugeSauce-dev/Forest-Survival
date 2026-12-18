@@ -188,6 +188,52 @@ function canMove(x, z, dx, dz) {
   return true;
 }
 
+function findWalkableFloorAt(x, z, feetY, maxRise = 0.42) {
+  downRay.set(new THREE.Vector3(x, feetY + maxRise + 0.12, z), down);
+  downRay.far = 2.4;
+  const hits = downRay.intersectObjects(mapMeshes, false);
+  for (const hit of hits) {
+    if (!hit.face) continue;
+    normalMatrix.getNormalMatrix(hit.object.matrixWorld);
+    const n = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
+    const rise = hit.point.y - feetY;
+    if (n.y >= Math.cos(55 * Math.PI / 180) && rise <= maxRise && rise >= -1.9) return hit;
+  }
+  return null;
+}
+
+function hasHeadroom(x, z, floorY) {
+  for (const offset of [-0.28, 0, 0.28]) {
+    ceilingRay.set(new THREE.Vector3(x + offset, floorY + 0.12, z), up);
+    ceilingRay.far = 1.62;
+    const hits = ceilingRay.intersectObjects(mapMeshes, false);
+    if (hits.length && hits[0].distance < 1.62) return false;
+  }
+  return true;
+}
+
+function moveAxis(dx, dz) {
+  const nx = player.x + dx, nz = player.z + dz;
+  if (canMove(nx, nz, dx, dz)) {
+    player.x = nx;
+    player.z = nz;
+    return;
+  }
+  // Treat a low stair riser as climbable only when a real raised tread
+  // exists at the destination and the player's head has clearance.
+  if (!grounded || Math.hypot(dx, dz) < 0.0001) return;
+  const feetY = camera.position.y - 1.7;
+  const tread = findWalkableFloorAt(nx, nz, feetY, 0.42);
+  if (!tread) return;
+  const rise = tread.point.y - feetY;
+  if (rise < 0.06 || rise > 0.42 || !hasHeadroom(nx, nz, tread.point.y)) return;
+  player.x = nx;
+  player.z = nz;
+  camera.position.y = tread.point.y + 1.7;
+  verticalVelocity = 0;
+  grounded = true;
+}
+
 function update(dt) {
   if (!active || !mapReady) return;
   let sx = moveX + (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
@@ -198,15 +244,15 @@ function update(dt) {
   const r = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   const dx = (r.x * sx + f.x * (-sy)) * player.speed * dt;
   const dz = (r.z * sx + f.z * (-sy)) * player.speed * dt;
-  if (canMove(player.x + dx, player.z, dx, 0)) player.x += dx;
-  if (canMove(player.x, player.z + dz, 0, dz)) player.z += dz;
+  moveAxis(dx, 0);
+  moveAxis(0, dz);
 
   // Keep the player's feet on actual upward-facing world surfaces.
   // GLB meshes may be rotated/scaled, so face.normal must be transformed
   // from geometry-local space before deciding whether a triangle is floor.
   const feetY = camera.position.y - 1.7;
-  downRay.set(new THREE.Vector3(player.x, feetY + 0.32, player.z), down);
-  downRay.far = 1.85;
+  downRay.set(new THREE.Vector3(player.x, feetY + 0.55, player.z), down);
+  downRay.far = 2.4;
   const floorHits = downRay.intersectObjects(mapMeshes, false);
   let floor = null;
   for (const hit of floorHits) {
@@ -216,8 +262,8 @@ function update(dt) {
     normalMatrix.getNormalMatrix(hit.object.matrixWorld);
     const worldNormal = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
     const heightDelta = hit.point.y - feetY;
-    const maxWalkableSlopeY = Math.cos(50 * Math.PI / 180);
-    const maxStepUp = 0.24;
+    const maxWalkableSlopeY = Math.cos(55 * Math.PI / 180);
+    const maxStepUp = 0.42;
     const canLandFromAbove = !grounded && verticalVelocity <= 0;
     const withinStepHeight = heightDelta <= maxStepUp;
     const reachableBelow = heightDelta >= -1.85;
