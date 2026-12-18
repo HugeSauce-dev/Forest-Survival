@@ -136,11 +136,31 @@ function canMove(x, z, dx, dz) {
   if (Math.abs(x) > worldHalf || Math.abs(z) > worldHalf) return false;
   const len = Math.hypot(dx, dz);
   if (len < 0.0001) return true;
+
+  // Sweep a small upright player capsule using several horizontal rays.
+  // Multiple heights catch low walls, waist-high cover, and tall walls;
+  // side-offset rays stop the player's shoulders from clipping corners.
   forward.set(dx / len, 0, dz / len);
-  raycaster.set(new THREE.Vector3(player.x, camera.position.y - 0.55, player.z), forward);
-  raycaster.far = Math.max(0.65, len + 0.42);
-  const hits = raycaster.intersectObjects(mapMeshes, false);
-  return !hits.some(hit => Math.abs(hit.point.y - camera.position.y) < 1.35);
+  const side = new THREE.Vector3(-forward.z, 0, forward.x);
+  const feetY = camera.position.y - 1.7;
+  const radius = 0.34;
+  const heights = [0.22, 0.82, 1.48];
+  const offsets = [-radius, 0, radius];
+  raycaster.far = len + radius + 0.08;
+
+  for (const height of heights) {
+    for (const offset of offsets) {
+      const origin = new THREE.Vector3(
+        player.x + side.x * offset,
+        feetY + height,
+        player.z + side.z * offset
+      );
+      raycaster.set(origin, forward);
+      const hits = raycaster.intersectObjects(mapMeshes, false);
+      if (hits.length && hits[0].distance < raycaster.far) return false;
+    }
+  }
+  return true;
 }
 
 function update(dt) {
