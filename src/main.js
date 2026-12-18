@@ -175,15 +175,15 @@ async function loadAKViewModel() {
     model.position.x += 0.02;
     model.position.y -= 0.02;
     model.position.z -= 0.02;
-    createAKGripHands();
+    createAKGripHands(model);
   } catch (error) {
     console.error('Repository AK-47 model failed to load:', error);
   }
 }
 
-function createAKGripHands() {
-  // Character-matched first-person sleeves and tactical gloves. These are
-  // attached to the AK viewmodel so both hands stay locked to their grips.
+function createAKGripHands(weaponModel) {
+  // Derive hand attachment points from the loaded repository AK geometry.
+  // This keeps the gloves aligned if the source model's scale/orientation changes.
   const hands = new THREE.Group();
   hands.name = 'PlayableCharacter_AK_GripHands';
   const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x666348, roughness: 0.94 });
@@ -236,10 +236,18 @@ function createAKGripHands() {
     hands.add(group);
   };
 
-  // Support hand wraps the forward handguard; firing hand closes around the
-  // pistol grip. The forearms extend naturally down from the lower screen.
-  makeHand(-1, [-0.34, -0.29, 0.20], [-0.135, -0.105, -0.19], [-0.105, -0.12, -0.19], -1);
-  makeHand(1, [0.34, -0.30, 0.23], [0.135, -0.105, 0.105], [0.115, -0.13, 0.12], 1);
+  weaponModel.updateMatrixWorld(true);
+  const weaponBounds = new THREE.Box3().setFromObject(weaponModel);
+  const weaponSize = weaponBounds.getSize(new THREE.Vector3());
+  const weaponCenter = weaponBounds.getCenter(new THREE.Vector3());
+  const lowerY = weaponBounds.min.y + weaponSize.y * 0.19;
+  const supportZ = weaponBounds.min.z + weaponSize.z * 0.39;
+  const firingZ = weaponBounds.max.z - weaponSize.z * 0.23;
+  const side = Math.max(weaponSize.x * 0.22, 0.075);
+  // Support hand grips the forward handguard; firing hand grips the rear pistol-grip area.
+  // Both palms are placed against the measured weapon bounds, not guessed camera coordinates.
+  makeHand(-1, [-side * 2.3, lowerY - 0.20, supportZ + 0.31], [-side, lowerY, supportZ], [-side, lowerY, supportZ], -1);
+  makeHand(1, [side * 2.3, lowerY - 0.20, firingZ + 0.28], [side, lowerY, firingZ], [side, lowerY, firingZ], 1);
   hands.traverse(obj => {
     if (obj.isMesh && obj.material) {
       obj.material.depthTest = false;
