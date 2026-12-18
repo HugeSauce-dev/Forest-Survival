@@ -55,7 +55,7 @@ button:active{filter:brightness(.9);transform:translateY(1px)}
 <body>
 <div id="hud"><div id="top"><span class="team">TERRORIST</span><span id="round">ROUND 1</span><span id="score">BLUE 0 : 0 RED</span><span id="clock">02:00</span><span id="deploy-status" role="status" aria-live="polite"><span id="deploy-status-dot"></span><span id="deploy-status-label">LOADING</span></span></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="killfeed"></div><div id="stats">♥ <b id="health">100</b> &nbsp; ▰ <b id="armor">100</b><br><span id="status">Secure a site · Plant the bomb</span><br><span id="objective">OBJECTIVE: FIND SITE A OR B</span></div><div id="weapon">RIFLE <small><span id="ammo">15</span> / <span id="reserve">45</span> &nbsp; • &nbsp; R reload</small></div><div id="message"></div></div>
 <div id="cash">$8000</div><button id="shop-toggle">BUY [B]</button><div id="buy-menu"><div id="buy-panel"><div id="buy-head"><h2>WEAPON BUY MENU</h2><span id="buy-balance">$8000</span></div><div id="buy-grid"></div><div id="buy-foot"><span>Choose a weapon to purchase and equip.</span><button id="buy-close">CLOSE</button></div></div></div><div id="mobile"><div id="move" class="pad"><div class="stick"></div></div><button id="fire">FIRE</button><button id="reload">RELOAD</button><button id="plant">PLANT</button><button id="jump">JUMP</button><button id="smoke">SMOKE</button></div>
-<div id="overlay"><div id="panel"><h1>DUST2 · TERRORIST VS COUNTER-TERRORIST</h1><p>Fight across the imported Dust2 map with Terrorists and Counter-Terrorists spawning on opposite sides.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · B buy weapons · R reload · E plant bomb<br><b>Mobile:</b> Left joystick move · Drag screen to aim · FIRE · JUMP · RELOAD · hold PLANT</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div><div style="margin-top:9px;font-size:10px;color:#9e8d70">Map model: vrchris · Sketchfab · CC BY 4.0</div></div></div>
+<div id="overlay"><div id="panel"><h1>DUST2 · TERRORIST VS COUNTER-TERRORIST</h1><p>Fight across the imported Dust2 map with Terrorists and Counter-Terrorists spawning on opposite sides.</p><p>Mobile controls: Left joystick to move · Drag the right side to aim · FIRE · JUMP · RELOAD · hold PLANT · BUY for weapons.</p><button id="start">DEPLOY</button><div id="hint">Mobile build · Three.js · Touch controls</div><div style="margin-top:9px;font-size:10px;color:#9e8d70">Map model: vrchris · Sketchfab · CC BY 4.0</div></div></div>
 <script type="module">
 // Small DOM lookup helper used by the HUD, map loader and gameplay controls.
 const $ = id => document.getElementById(id);
@@ -228,7 +228,7 @@ const scene=new THREE.Scene();scene.background=new THREE.Color(0xb8b2a2);scene.f
 const skyDome=new Sky();skyDome.scale.setScalar(450);skyDome.material.uniforms.turbidity.value=7.2;skyDome.material.uniforms.rayleigh.value=2.1;skyDome.material.uniforms.mieCoefficient.value=.0045;skyDome.material.uniforms.mieDirectionalG.value=.82;scene.add(skyDome);
 const skySunDirection=new THREE.Vector3(-.43,.78,.46).normalize();
 skyDome.material.uniforms.sunPosition.value.copy(skySunDirection).multiplyScalar(1000);
-const isMobile=matchMedia('(pointer:coarse)').matches||innerWidth<800;
+const isMobile=true; // Mobile-only build; use the mobile rendering and control profile on every device.
 function createDesertCloudTexture(){
  const canvas=document.createElement('canvas');canvas.width=isMobile?768:1024;canvas.height=isMobile?384:512;
  const ctx=canvas.getContext('2d');
@@ -845,9 +845,6 @@ function start(){
    try{spawnBots();$('hint').textContent='Dust2 ready · T vs CT';}
    catch(error){console.error('Bot spawn failed',error);$('message').textContent='BOT SPAWN ERROR';}
   },80);
-  if(matchMedia('(pointer:fine)').matches){
-   try{renderer.domElement.requestPointerLock?.()}catch(error){console.warn('Pointer lock unavailable; click the game view to aim',error)}
-  }
  }catch(error){
   active=false;
   $('overlay').style.display='grid';
@@ -862,10 +859,7 @@ function start(){
 $('start').disabled=false;$('start').textContent='LOADING MAP · TAP TO QUEUE';$('hint').textContent='Loading Dust2 geometry and concrete surface textures…';$('start').onclick=start;
 // Mobile browsers may suppress the synthetic click after pointer capture. Start directly on touch release as well.
 $('start').addEventListener('pointerup',e=>{if(e.pointerType==='touch'){e.preventDefault();start();}});
-document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==renderer.domElement&&active&&matchMedia('(pointer:fine)').matches){/* click to resume aim */}});
-document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.45,Math.min(1.45,pitch));camera.rotation.set(pitch,yaw,0,'YXZ')}});
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyG'){e.preventDefault();throwSmoke()}if(e.code==='Space'){e.preventDefault();if(jumpHeight<=.02)jumpVelocity=7.2}if(e.code==='KeyB'){e.preventDefault();shopOpen?closeBuyMenu():openBuyMenu()}if(e.code==='KeyR')reload()});document.addEventListener('keyup',e=>keys[e.code]=false);
-renderer.domElement.addEventListener('click',()=>{if(active&&matchMedia('(pointer:fine)').matches&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.()});
+
 function ejectShell(){
  const casing=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.075,8),new THREE.MeshStandardMaterial({color:0xc69a42,metalness:.72,roughness:.32}));
  casing.rotation.z=Math.PI/2;
@@ -1079,8 +1073,7 @@ function shoot(){
  }
 }
 function reload(){if(!active||shopOpen||reloading||reserve<=0||ammo>=weaponDefinitions[selectedWeapon].mag)return;initAudio();playSound('reload');playerActionState='reload';playerActionUntil=performance.now()+1250;reloading=true;reloadAnim=1;$('message').textContent='RELOADING';setTimeout(()=>{let cap=weaponDefinitions[selectedWeapon].mag;let n=Math.min(cap-ammo,reserve);ammo+=n;reserve-=n;reloading=false;reloadAnim=0;$('message').textContent='';updateHud()},selectedWeapon===0?1850:1300)}
-document.addEventListener('mousedown',e=>{if(e.button===0&&active&&!shopOpen){mouseFire=true;shoot()}});
-document.addEventListener('mouseup',e=>{if(e.button===0)mouseFire=false});
+
 document.addEventListener('blur',()=>{mouseFire=false;touchFire=false});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 function endRound(win){playSound('round');active=false;if(win){scoreB++;cash+=3250}else{scoreR++;cash+=1400}updateHud();$('message').textContent=win?'ROUND WON':'ROUND LOST';setTimeout(()=>{round++;smokeAvailable=true;activeSmokeGrenades.forEach(g=>{scene.remove(g.mesh);g.mesh.geometry.dispose();g.mesh.material.dispose()});activeSmokeGrenades.length=0;smokeClouds.forEach(c=>c.sprites.forEach(sprite=>{scene.remove(sprite);sprite.material.dispose()}));smokeClouds.length=0;health=100;armor=100;ammo=weaponDefinitions[selectedWeapon].mag;reserve=weaponDefinitions[selectedWeapon].reserve;time=120;updateHud();$('overlay').style.display='grid';$('panel').querySelector('h1').textContent='ROUND '+round;$('panel').querySelector('p').textContent='Next round ready. Deploy when you are ready.';$('start').textContent='DEPLOY';$('message').textContent=''},1600)}
