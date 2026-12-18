@@ -1,0 +1,44 @@
+name: Build and deploy game to Cloudflare Workers
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out game
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build game
+        run: npm run build
+
+      - name: Verify built game assets
+        shell: bash
+        run: |
+          test -s dist/index.html
+          grep -Eq '<script[^>]+type="module"[^>]+src=' dist/index.html
+          test -n "$(find dist/assets -maxdepth 1 -name '*.js' -type f -print -quit)"
+          test -n "$(find dist/assets -maxdepth 1 -name '*dust2*.glb' -o -name '*Dust2*.glb' -type f -print -quit)"
+          echo "Build output contains the game HTML, JavaScript bundle, and Dust2 map."
+
+      - name: Deploy complete build to Cloudflare
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --config wrangler.toml
