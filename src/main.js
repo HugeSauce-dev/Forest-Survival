@@ -213,25 +213,38 @@ function hasHeadroom(x, z, floorY) {
 }
 
 function moveAxis(dx, dz) {
+  const distance = Math.hypot(dx, dz);
+  if (distance < 0.0001) return;
   const nx = player.x + dx, nz = player.z + dz;
+  const feetY = camera.position.y - 1.7;
+
+  // Probe the destination first. Stair risers can trip horizontal wall rays,
+  // even though the tread above them is a valid walkable surface.
+  if (grounded) {
+    const tread = findWalkableFloorAt(nx, nz, feetY, 0.48);
+    if (tread) {
+      const rise = tread.point.y - feetY;
+      const normalMatrixAtTread = new THREE.Matrix3().getNormalMatrix(tread.object.matrixWorld);
+      const treadNormal = tread.face.normal.clone().applyMatrix3(normalMatrixAtTread).normalize();
+      const isWalkable = treadNormal.y >= Math.cos(55 * Math.PI / 180);
+      const isStepOrRamp = rise >= -0.55 && rise <= 0.48;
+      if (isWalkable && isStepOrRamp && hasHeadroom(nx, nz, tread.point.y)) {
+        // Only bypass the riser collision when a real tread/ramp surface
+        // was found directly beneath the destination.
+        player.x = nx;
+        player.z = nz;
+        camera.position.y = tread.point.y + 1.7;
+        verticalVelocity = 0;
+        grounded = true;
+        return;
+      }
+    }
+  }
+
   if (canMove(nx, nz, dx, dz)) {
     player.x = nx;
     player.z = nz;
-    return;
   }
-  // Treat a low stair riser as climbable only when a real raised tread
-  // exists at the destination and the player's head has clearance.
-  if (!grounded || Math.hypot(dx, dz) < 0.0001) return;
-  const feetY = camera.position.y - 1.7;
-  const tread = findWalkableFloorAt(nx, nz, feetY, 0.42);
-  if (!tread) return;
-  const rise = tread.point.y - feetY;
-  if (rise < 0.06 || rise > 0.42 || !hasHeadroom(nx, nz, tread.point.y)) return;
-  player.x = nx;
-  player.z = nz;
-  camera.position.y = tread.point.y + 1.7;
-  verticalVelocity = 0;
-  grounded = true;
 }
 
 function update(dt) {
