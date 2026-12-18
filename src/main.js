@@ -238,8 +238,8 @@ function createAKGripHands() {
 
   // Support hand wraps the forward handguard; firing hand closes around the
   // pistol grip. The forearms extend naturally down from the lower screen.
-  makeHand(-1, [-0.43, -0.35, 0.26], [-0.15, -0.105, -0.20], [-0.10, -0.12, -0.20], -1);
-  makeHand(1, [0.43, -0.36, 0.30], [0.145, -0.105, 0.105], [0.12, -0.13, 0.12], 1);
+  makeHand(-1, [-0.34, -0.29, 0.20], [-0.135, -0.105, -0.19], [-0.105, -0.12, -0.19], -1);
+  makeHand(1, [0.34, -0.30, 0.23], [0.135, -0.105, 0.105], [0.115, -0.13, 0.12], 1);
   hands.traverse(obj => {
     if (obj.isMesh && obj.material) {
       obj.material.depthTest = false;
@@ -303,7 +303,10 @@ async function loadPlayableCharacter() {
         -0.76 - fittedCenter.z
       );
       firstPersonArms.updateMatrixWorld(true);
-      viewArms.add(firstPersonArms);
+      // The soldier's full arm meshes overlap the weapon-mounted grip gloves.
+      // Keep the compatible rig available for animation/debugging, but hide its
+      // duplicate geometry so only the AK-anchored hands are rendered.
+      firstPersonArms.visible = false;
       firstPersonArmMixer = new THREE.AnimationMixer(firstPersonArms);
     } else {
       // Some soldier GLBs combine the entire body into one unnamed mesh.
@@ -331,7 +334,8 @@ async function loadPlayableCharacter() {
       makeLimb([0.43, 0.18, -0.48], [0.24, -0.13, -0.80], 0.105, sleeveMat);
       makeLimb([-0.20, -0.16, -0.83], [-0.15, -0.22, -0.91], 0.075, gloveMat);
       makeLimb([0.24, -0.13, -0.80], [0.19, -0.20, -0.91], 0.075, gloveMat);
-      viewArms.add(fallbackArms);
+      // The AK-mounted sleeves and gloves are the single visible hand set.
+      fallbackArms.visible = false;
     }
     // Use only the AK-mounted grip hands so the hands do not float separately from the weapon.
 
