@@ -177,7 +177,9 @@ async function loadAKViewModel() {
     model.position.x += 0.02;
     model.position.y -= 0.02;
     model.position.z -= 0.02;
-    // First-person hands come from the playable soldier rig, not procedural gloves.
+    akModelReady = true;
+    attachAKToCharacter();
+    // The repository AK model is attached to the animated soldier's right hand.
   } catch (error) {
     console.error('Repository AK-47 model failed to load:', error);
   }
