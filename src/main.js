@@ -423,6 +423,8 @@ function initializeSpawnZones() {
   addSpawnZone(teamBSpawn, 0xffb347);
   player.x = teamASpawn.x;
   player.z = teamASpawn.z;
+  // Face toward the requested Dust2 map position at (-47, -7) on spawn.
+  yaw = Math.atan2(-( -47 - player.x), -( -7 - player.z));
   mapFloorY = teamASpawn.y;
   player.y = mapFloorY;
   camera.position.set(player.x, player.y + 1.7, player.z);
