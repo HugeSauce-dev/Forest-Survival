@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import dust2Url from '../de_dust2_-_cs_map.glb?url';
+import desertSoldierUrl from '../desert-soldier.glb?url';
+import locomotionUrl from '../a1-locomotion.glb?url';
+import idlesUrl from '../a2-idles.glb?url';
+import jumpsUrl from '../a4-jumps-climbing.glb?url';
+import actionsUrl from '../a6-actions.glb?url';
+import combatUrl from '../a8-weapon-combat.glb?url';
 import './style.css';
 
 const root = document.querySelector('#game');
@@ -96,7 +102,81 @@ let pitch = 0;
 let active = false;
 let verticalVelocity = 0;
 let grounded = false;
-const player = { x: 0, z: 0, speed: 5.4 };
+const player = { x: 0, y: 0, z: 0, speed: 5.4 };
+let characterRoot = null;
+let characterMixer = null;
+let characterActions = {};
+let currentCharacterAction = null;
+let characterMoving = false;
+
+async function loadPlayableCharacter() {
+  const loader = new GLTFLoader();
+  try {
+    const soldier = await loader.loadAsync(desertSoldierUrl);
+    characterRoot = soldier.scene;
+    characterRoot.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(characterRoot);
+    const size = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
+    const scale = size.y > 0 ? 1.78 / size.y : 1;
+    characterRoot.scale.setScalar(scale);
+    characterRoot.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+    characterRoot.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.frustumCulled = true;
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+        if (obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => { m.side = THREE.DoubleSide; });
+        }
+      }
+    });
+    scene.add(characterRoot);
+    characterMixer = new THREE.AnimationMixer(characterRoot);
+    const packs = [
+      {url: locomotionUrl, fallback: soldier.animations},
+      {url: idlesUrl}, {url: jumpsUrl}, {url: actionsUrl}, {url: combatUrl}
+    ];
+    const clips = [...(soldier.animations || [])];
+    for (const pack of packs) {
+      if (pack.fallback) continue;
+      try {
+        const gltf = await loader.loadAsync(pack.url);
+        clips.push(...(gltf.animations || []));
+      } catch (error) {
+        console.warn('An animation pack could not be loaded:', error);
+      }
+    }
+    const choose = (patterns) => clips.find((clip) => patterns.some((p) => p.test(clip.name)));
+    const definitions = {
+      idle: choose([/^idle$/i, /idle/i, /standing/i]),
+      walk: choose([/^walk$/i, /walk/i]),
+      run: choose([/^run$/i, /run/i, /jog/i]),
+      jump: choose([/jump/i])
+    };
+    for (const [name, clip] of Object.entries(definitions)) {
+      if (clip) characterActions[name] = characterMixer.clipAction(clip);
+    }
+    setCharacterAnimation('idle');
+  } catch (error) {
+    console.error('Playable desert soldier failed to load:', error);
+  }
+}
+
+function setCharacterAnimation(name) {
+  if (!characterMixer || !characterActions[name] || currentCharacterAction === name) return;
+  const next = characterActions[name];
+  next.reset();
+  next.enabled = true;
+  next.setEffectiveTimeScale(1);
+  next.setEffectiveWeight(1);
+  next.play();
+  if (currentCharacterAction && characterActions[currentCharacterAction]) {
+    characterActions[currentCharacterAction].crossFadeTo(next, 0.18, false);
+  }
+  currentCharacterAction = name;
+}
 const keys = {};
 addEventListener('keydown', (e) => { keys[e.code] = true; });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -147,7 +227,7 @@ function canMove(x, z, dx, dz) {
   // Reject destinations whose player capsule overlaps nearby wall/box faces.
   // This occupancy test also catches the case where movement starts inside a
   // box: a forward-only sweep can otherwise point away from the nearest face.
-  const feetY = camera.position.y - 1.7;
+  const feetY = player.y;
   const radius = 0.38;
   const heights = [0.22, 0.82, 1.48];
   const offsets = [-radius, 0, radius];
@@ -304,7 +384,8 @@ function initializeSpawnZones() {
   player.x = teamASpawn.x;
   player.z = teamASpawn.z;
   mapFloorY = teamASpawn.y;
-  camera.position.set(player.x, mapFloorY + 1.7, player.z);
+  player.y = mapFloorY;
+  camera.position.set(player.x, player.y + 1.7, player.z);
   grounded = true;
 }
 
@@ -312,7 +393,7 @@ function moveAxis(dx, dz) {
   const distance = Math.hypot(dx, dz);
   if (distance < 0.0001) return;
   const nx = player.x + dx, nz = player.z + dz;
-  const feetY = camera.position.y - 1.7;
+  const feetY = player.y;
 
   // Probe the destination first. Stair risers can trip horizontal wall rays,
   // even though the tread above them is a valid walkable surface.
@@ -337,7 +418,7 @@ function moveAxis(dx, dz) {
         // was found directly beneath the destination.
         player.x = nx;
         player.z = nz;
-        camera.position.y = tread.point.y + 1.7;
+        player.y = tread.point.y;
         verticalVelocity = 0;
         grounded = true;
         return;
@@ -399,20 +480,36 @@ function update(dt) {
 
   if (floor && (grounded || verticalVelocity <= 0 || floor.point.y >= feetY - 0.08)) {
     mapFloorY = floor.point.y;
-    camera.position.y = mapFloorY + 1.7;
+    player.y = mapFloorY;
     verticalVelocity = 0;
     grounded = true;
   } else {
     grounded = false;
     verticalVelocity = Math.max(-22, verticalVelocity - 24 * dt);
-    camera.position.y += verticalVelocity * dt;
+    player.y += verticalVelocity * dt;
   }
-  camera.position.x = player.x;
-  camera.position.z = player.z;
-  camera.rotation.order = 'YXZ';
-  camera.rotation.set(pitch, yaw, 0);
+  if (characterRoot) {
+    characterRoot.position.set(player.x, player.y, player.z);
+    characterRoot.rotation.y = yaw + Math.PI;
+  }
+  if (characterMixer) characterMixer.update(dt);
+  const moving = Math.hypot(sx, sy) > 0.12;
+  const nextAnimation = moving ? (Math.hypot(sx, sy) > 0.78 ? 'run' : 'walk') : 'idle';
+  setCharacterAnimation(characterActions[nextAnimation] ? nextAnimation : (characterActions.idle ? 'idle' : nextAnimation));
+  // Third-person follow camera keeps the animated soldier visible while
+  // retaining the same touch joystick and drag-to-look controls.
+  const target = new THREE.Vector3(player.x, player.y + 1.18, player.z);
+  const followDistance = 4.2;
+  camera.position.set(
+    player.x + Math.sin(yaw) * followDistance,
+    player.y + 2.15 + pitch * 1.1,
+    player.z + Math.cos(yaw) * followDistance
+  );
+  camera.lookAt(target);
   document.querySelector('#coords').textContent = Math.round(player.x) + ', ' + Math.round(player.z);
 }
+
+loadPlayableCharacter();
 
 let last = performance.now();
 function frame(now) {
