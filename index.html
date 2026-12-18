@@ -1194,8 +1194,22 @@ function drawTacticalMap(dt){
   const v=(cross-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
   return [pad+u*mapW,pad+v*mapH];
  };
- // Tactical footprint and lane guides.
+ // Tactical footprint and lane guides, mapped from the imported Dust2 GLB bounds.
  ctx.strokeStyle='#a9b6c455';ctx.lineWidth=2;ctx.strokeRect(pad,pad,mapW,mapH);
+ // Clearly mark the opposing T and CT deployment areas at opposite ends.
+ const zones=mapLayout.spawnZones;
+ if(zones){
+  const drawZone=(zone,fill,stroke,label)=>{
+   const x=pad+zone.longMin*mapW,y=pad+zone.crossMin*mapH;
+   const zw=(zone.longMax-zone.longMin)*mapW,zh=(zone.crossMax-zone.crossMin)*mapH;
+   ctx.fillStyle=fill;ctx.fillRect(x,y,zw,zh);
+   ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.strokeRect(x,y,zw,zh);
+   ctx.fillStyle=stroke;ctx.font='bold 10px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.fillText(label,x+zw/2,y+zh/2);
+  };
+  drawZone(zones.attackers,'#d99b4230','#e6b96d','T SPAWN');
+  drawZone(zones.defenders,'#58b8e830','#75c9ee','CT SPAWN');
+ }
  ctx.strokeStyle='#a9b6c422';ctx.setLineDash([5,7]);
  for(let i=1;i<4;i++){const x=pad+mapW*i/4;ctx.beginPath();ctx.moveTo(x,pad);ctx.lineTo(x,pad+mapH);ctx.stroke()}
  ctx.setLineDash([]);
@@ -1214,7 +1228,7 @@ function drawTacticalMap(dt){
  ctx.fillStyle='#f7f5e9';ctx.strokeStyle='#101820';ctx.lineWidth=3;
  ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(8,9);ctx.lineTo(0,5);ctx.lineTo(-8,9);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
  ctx.fillStyle='#dce4eb';ctx.font='bold 13px Arial';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText('DUST2',pad,5);
- ctx.fillStyle='#f15d56';ctx.beginPath();ctx.arc(w-23,12,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#dce4eb';ctx.textAlign='right';ctx.fillText('ENEMY',w-34,5);
+ ctx.fillStyle='#f15d56';ctx.beginPath();ctx.arc(w-23,12,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#dce4eb';ctx.textAlign='right';ctx.fillText('COUNTER-TERRORIST',w-34,5);
 }
 function update(dt){drawTacticalMap(dt);updateDustAtmosphere(dt);updateWeaponEffects(dt);if(shopOpen){updateHud();return}updateProjectiles(dt);updateBombObjective(dt);const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;if(!plantedBomb)time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=6*dt;if(keys.ControlLeft)speed*=.55;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;if(jumpHeight>0||jumpVelocity>0){jumpVelocity-=19*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);if(jumpHeight===0)jumpVelocity=0}movePlayer(dx,dz);if(jumpHeight>0&&mapOctreeReady){mapCollisionCapsule.start.set(camera.position.x,camera.position.y-playerEyeHeight+.5,camera.position.z);mapCollisionCapsule.end.set(camera.position.x,camera.position.y-playerEyeHeight+1.72,camera.position.z);if(jumpVelocity>0&&mapOctree.capsuleIntersect(mapCollisionCapsule)){jumpVelocity=0;jumpHeight=Math.max(0,jumpHeight-.08);camera.position.y-=.08}}updatePlayerAvatar(dt,Math.hypot(dx,dz)>.012);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
 
