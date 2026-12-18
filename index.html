@@ -600,56 +600,46 @@ function findWalkableSpawn(model,bounds){
  const center=bounds.getCenter(new THREE.Vector3());
  const axis=mapLongAxis(bounds),crossAxis=axis==='x'?'z':'x';
  mapLayout={axis,minLong:bounds.min[axis],maxLong:bounds.max[axis],minCross:bounds.min[crossAxis],maxCross:bounds.max[crossAxis],center};
- // Search wider end compounds because GLB exports may include decorative
- // geometry outside the playable footprint. Both teams remain at opposite ends.
+ // Keep the two teams at opposite ends of the imported map. Spawn discovery
+ // must stay bounded: exhaustive raycasts over every GLB mesh were blocking
+ // the main thread and leaving the DEPLOY control apparently unresponsive.
  mapLayout.spawnZones={
   attackers:{name:'T SPAWN',longMin:.015,longMax:.34,crossMin:.06,crossMax:.94},
   defenders:{name:'CT SPAWN',longMin:.66,longMax:.985,crossMin:.06,crossMax:.94}
  };
- const collectZone=(zone,count,minSpacing)=>{
+ const collectZone=(zone,maxPoints,minSpacing)=>{
   const points=[];
-  for(let lf=.08;lf<=.92;lf+=.14)for(let cf=.08;cf<=.92;cf+=.14){
-   const target=mapPointAt(
-    THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),
-    THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf)
-   );
-   const found=findWalkableNear(target.x,target.z,2.5,zone);
-   if(!found||points.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<minSpacing))continue;
-   points.push(found);
-   if(points.length>=count)return points;
+  // A compact 4x4 search grid is sufficient for initial spawn candidates.
+  // Each target uses only a 0.5 m local floor search, not a broad raster scan.
+  for(let lf=.12;lf<=.89;lf+=.255){
+   for(let cf=.12;cf<=.89;cf+=.255){
+    const target=mapPointAt(
+     THREE.MathUtils.lerp(zone.longMin,zone.longMax,lf),
+     THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,cf)
+    );
+    const found=findWalkableNear(target.x,target.z,.5,zone);
+    if(!found||points.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<minSpacing))continue;
+    points.push(found);
+    if(points.length>=maxPoints)return points;
+   }
   }
   return points;
  };
- const attackers=collectZone(mapLayout.spawnZones.attackers,8,2.2);
- let defenders=collectZone(mapLayout.spawnZones.defenders,8,2.2);
- // If the coarse grid misses the CT compound's narrow walkable lanes,
- // perform a denser one-time scan over the full defender-side footprint.
- if(defenders.length<6){
-  for(let lf=.025;lf<=.975&&defenders.length<8;lf+=.045){
-   for(let cf=.035;cf<=.965&&defenders.length<8;cf+=.055){
-    const target=mapPointAt(
-     THREE.MathUtils.lerp(mapLayout.spawnZones.defenders.longMin,mapLayout.spawnZones.defenders.longMax,lf),
-     THREE.MathUtils.lerp(mapLayout.spawnZones.defenders.crossMin,mapLayout.spawnZones.defenders.crossMax,cf)
-    );
-    const found=findWalkableNear(target.x,target.z,1.5,mapLayout.spawnZones.defenders);
-    if(found&&!defenders.some(p=>Math.hypot(p.x-found.x,p.z-found.z)<2.2))defenders.push(found);
-   }
-  }
- }
+ const attackers=collectZone(mapLayout.spawnZones.attackers,6,2.2);
+ const defenders=collectZone(mapLayout.spawnZones.defenders,6,2.2);
  mapLayout.teamSpawnPoints={attackers,defenders};
  if(attackers.length){
   const spawn=attackers[0].clone();
   mapLayout.playerSpawnFraction=(spawn[axis]-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);
   mapLayout.playerSpawnCrossFraction=(spawn[crossAxis]-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
   mapLayout.playerSpawnZone='attackers';
-  if(defenders.length<6)console.warn('Dust2 CT spawn candidates:',defenders.length);
+  if(defenders.length<6)console.warn('Dust2 has limited verified CT spawn positions:',defenders.length);
   console.info('Dust2 verified spawn candidates:',attackers.length,'T,',defenders.length,'CT');
   return spawn;
  }
- // Last-resort deterministic raster scan of the attacker-side third. This
- // does not depend on guessed spawn-point coordinates or tiny local search rings.
- for(let lf=.025;lf<=.38;lf+=.035){
-  for(let cf=.06;cf<=.94;cf+=.055){
+ // One bounded fallback pass over the outer attacker-side lanes.
+ for(let lf=.08;lf<=.30;lf+=.11){
+  for(let cf=.12;cf<=.88;cf+=.19){
    const target=mapPointAt(lf,cf);
    const found=findWalkableNear(target.x,target.z,.75,mapLayout.spawnZones.attackers);
    if(found){
