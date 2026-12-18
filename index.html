@@ -46,7 +46,7 @@ button:active{filter:brightness(.9);transform:translateY(1px)}
 </style>
 </head>
 <body>
-<div id="hud"><canvas id="tactical-map" width="336" height="336" aria-label="Tactical map showing player, enemies, and bomb sites"></canvas><div id="top"><span class="team">COUNTER-STRIKE 3D</span><span id="round">ROUND 1</span><span id="score">BLUE 0 : 0 RED</span><span id="clock">02:00</span></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="killfeed"></div><div id="stats">♥ <b id="health">100</b> &nbsp; ▰ <b id="armor">100</b><br><span id="status">Secure a site · Plant the bomb</span><br><span id="objective">OBJECTIVE: FIND SITE A OR B</span></div><div id="weapon">RIFLE <small><span id="ammo">15</span> / <span id="reserve">45</span> &nbsp; • &nbsp; R reload</small></div><div id="message"></div></div>
+<div id="hud"><canvas id="tactical-map" width="336" height="336" aria-label="Tactical map showing player, enemies, and bomb sites"></canvas><div id="top"><span class="team">TERRORIST</span><span id="round">ROUND 1</span><span id="score">BLUE 0 : 0 RED</span><span id="clock">02:00</span></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="killfeed"></div><div id="stats">♥ <b id="health">100</b> &nbsp; ▰ <b id="armor">100</b><br><span id="status">Secure a site · Plant the bomb</span><br><span id="objective">OBJECTIVE: FIND SITE A OR B</span></div><div id="weapon">RIFLE <small><span id="ammo">15</span> / <span id="reserve">45</span> &nbsp; • &nbsp; R reload</small></div><div id="message"></div></div>
 <div id="cash">$8000</div><button id="shop-toggle">BUY [B]</button><div id="buy-menu"><div id="buy-panel"><div id="buy-head"><h2>WEAPON BUY MENU</h2><span id="buy-balance">$8000</span></div><div id="buy-grid"></div><div id="buy-foot"><span>Choose a weapon to purchase and equip.</span><button id="buy-close">CLOSE</button></div></div></div><div id="mobile"><div id="move" class="pad"><div class="stick"></div></div><button id="fire">FIRE</button><button id="reload">RELOAD</button><button id="plant">PLANT</button><button id="jump">JUMP</button></div>
 <div id="overlay"><div id="panel"><h1>COUNTER-STRIKE 3D</h1><p>A tactical first-person team shooter prototype. Fight through a sandstone desert tactical arena inspired by classic three-lane bomb maps.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · B buy weapons · R reload · E plant bomb<br><b>Mobile:</b> Left joystick move · Drag screen to aim · FIRE · JUMP · RELOAD · hold PLANT</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div></div></div>
 <script type="module">
@@ -84,7 +84,7 @@ const impactGlassPool=Object.values(import.meta.glob('./impactGlass_medium_*.ogg
 const impactSoftPool=Object.values(import.meta.glob('./impactSoft_medium_*.ogg',{eager:true,query:'?url',import:'default'}));
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null, desertSoldierTemplate=null;
-let playerAvatar=null,playerEyeHeight=1.62;
+let playerAvatar=null,playerEyeHeight=1.62;\nconst playerTeam={id:'terrorist',name:'Terrorist',model:'desert-soldier.glb'};\nconst botTeam={id:'counter-terrorist',name:'Counter-Terrorist',model:'american_soldier_rigged.glb'};
 const animationPackUrls=[locomotionUrl,idlePackUrl,jumpPackUrl,actionPackUrl,combatPackUrl];
 const soldierLoader=new GLTFLoader();
 const idleQueue=(task,timeout=1800)=>{
@@ -98,11 +98,11 @@ function loadCharacterAssets(){
  soldierLoader.load(soldierModelUrl,gltf=>{
   soldierTemplate=gltf.scene;soldierClips=gltf.animations||[];
   bots.forEach(applySoldierModel);
-  console.info('American Soldier GLB loaded',soldierClips.length,'animation clips');
+  console.info('American Soldier GLB loaded for Counter-Terrorist bot team',soldierClips.length,'animation clips');
  },undefined,err=>console.error('Could not load american_soldier_rigged.glb',err));
  soldierLoader.load(desertSoldierUrl,gltf=>{
   desertSoldierTemplate=gltf.scene;bots.forEach(applySoldierModel);setupPlayerAvatar();
-  console.info('Desert soldier GLB loaded for player and desert team');
+  console.info('Desert soldier GLB loaded for Terrorist player team');
  },undefined,err=>console.warn('Desert soldier variant unavailable',err));
  // Animation libraries are cosmetic; load them after the map and first playable weapon.
  idleQueue(()=>Promise.all(animationPackUrls.map(url=>new Promise(resolve=>{
@@ -692,7 +692,7 @@ function setupPlayerAvatar(){
  playerAvatar.userData.mixer=mixer;
  playerAvatar.userData.actions=actions;
  playerAvatar.userData.activeAction=initial||null;
- playerAvatar.userData.model=model;
+ playerAvatar.userData.model=model;\n playerAvatar.userData.team=playerTeam;
  // Keep the head hidden to avoid first-person camera clipping, while the
  // complete animated body remains visible below the camera.
  scene.add(playerAvatar);
@@ -834,7 +834,7 @@ function makeBot(i){
  const legs=new THREE.Mesh(new THREE.BoxGeometry(.62,.75,.34),vest);legs.position.y=.42;g.add(legs);
  const gunMesh=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.7),metal);gunMesh.position.set(.42,1.25,-.3);g.add(gunMesh);
  g.position.set((i%2?1:-1)*(7+Math.random()*5)*.78,0,-(17+Math.random()*8)*.78);
- g.userData={hp:100,shoot:1+Math.random()*2,side:Math.random()*6.28,variant:i%2?'desert':'american',sightCheck:0,hasSight:false};
+ g.userData={hp:100,shoot:1+Math.random()*2,side:Math.random()*6.28,variant:'american',team:botTeam,sightCheck:0,hasSight:false};
  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
  scene.add(g);bots.push(g);
  applySoldierModel(g);
