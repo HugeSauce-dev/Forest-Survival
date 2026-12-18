@@ -15,6 +15,7 @@
 <script type="module">
 import * as THREE from 'three';
 import soldierModelUrl from './american_soldier_rigged.glb?url';
+import ak47ModelUrl from './rifle__ak-47_ver.2_weapon_model_cs2.glb?url';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 let soldierTemplate=null, soldierClips=[];
@@ -44,6 +45,28 @@ for(const p of [[-10,0,-4],[10,0,2],[0,0,-20],[19,0,-8],[-19,0,15]]){box(p[0],.9
 for(const p of [[-15,0,1],[15,0,-14],[5,0,16]]){cylinder(p[0],.8,p[2],.55,.55,1.6,0x65757a);cylinder(p[0],1.62,p[2],.56,.56,.08,0x9a9d98)}
 // simple weapon held in view
 const gun=new THREE.Group();const metal=mat(0x242b30,.35,.7),dark=mat(0x111518,.55,.2);let receiver=new THREE.Mesh(new THREE.BoxGeometry(.18,.16,.55),metal);receiver.position.set(.36,-.28,-.65);gun.add(receiver);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.65,10),dark);barrel.rotation.x=Math.PI/2;barrel.position.set(.36,-.24,-1.1);gun.add(barrel);let grip=new THREE.Mesh(new THREE.BoxGeometry(.12,.28,.16),dark);grip.position.set(.36,-.47,-.48);grip.rotation.x=-.2;gun.add(grip);camera.add(gun);scene.add(camera);
+// Load the CS2 AK-47 from the repository and replace the primitive placeholder.
+const akLoader=new GLTFLoader();
+akLoader.load(ak47ModelUrl,gltf=>{
+  const ak=gltf.scene;
+  ak.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(ak);
+  const size=bounds.getSize(new THREE.Vector3());
+  const center=bounds.getCenter(new THREE.Vector3());
+  const longest=Math.max(size.x,size.y,size.z)||1;
+  ak.scale.setScalar(1.18/longest);
+  // Most exported rifle assets are laid out along X or Z; rotate X-aligned
+  // assets so the barrel points forward into the scene.
+  if(size.x>size.z)ak.rotation.y=Math.PI/2;
+  ak.position.set(-center.x*ak.scale.x,-center.y*ak.scale.y,-center.z*ak.scale.z);
+  ak.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+  gun.clear();
+  gun.add(ak);
+  // Right-side first-person weapon placement; recoil continues to animate gun.
+  gun.position.set(0,0,0);
+  ak.position.add(new THREE.Vector3(.36,-.31,-.72));
+  console.info('CS2 AK-47 model loaded');
+},undefined,err=>console.error('Could not load CS2 AK-47 model',err));
 let yaw=0,pitch=0,health=100,armor=100,ammo=30,reserve=90,scoreB=0,scoreR=0,round=1,time=120,active=false,reloading=false,lastShot=0,playerVel=new THREE.Vector3(),keys={},bots=[],last=performance.now(),moveTouch={x:0,y:0},touchFire=false;
 const $=id=>document.getElementById(id);function updateHud(){$('health').textContent=health;$('armor').textContent=armor;$('ammo').textContent=ammo;$('score').textContent='BLUE '+scoreB+' : '+scoreR+' RED';$('round').textContent='ROUND '+round;$('clock').textContent=String(Math.floor(time/60)).padStart(2,'0')+':'+String(Math.max(0,Math.floor(time%60))).padStart(2,'0')}
 function applySoldierModel(g){
