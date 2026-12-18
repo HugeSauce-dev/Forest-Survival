@@ -322,7 +322,8 @@ const concreteDetailMap=concreteTextureLoader.load(concreteBumpUrl,texture=>{
  texture.needsUpdate=true;
 });
 const concreteAlbedoMap=concreteTextureLoader.load(concreteDiffuseUrl,texture=>{
- texture.colorSpace=THREE.NoColorSpace;
+ // Diffuse/albedo images are color data and must be decoded from sRGB.
+ texture.colorSpace=THREE.SRGBColorSpace;
  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
  texture.repeat.set(2.5,2.5);
  texture.anisotropy=Math.min(isMobile?2:4,renderer.capabilities.getMaxAnisotropy());
@@ -550,7 +551,8 @@ function floorHeightAt(x,z,maxStepUp=Infinity,referenceY=null){
   const normal=h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).normalize();
   // Only walk on upward-facing surfaces, and never snap the player up onto
   // a roof or the top of the entire map when another floor is below.
-  return normal.y>.65&&(referenceY===null||h.point.y<=referenceY+maxStepUp);
+  // Accept either triangle winding: some GLB exports reverse floor normals.
+  return Math.abs(normal.y)>.65&&(referenceY===null||h.point.y<=referenceY+maxStepUp);
  });
  return floor?floor.point.y:null;
 }
