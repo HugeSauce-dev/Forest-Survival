@@ -380,16 +380,22 @@ function findWalkableSpawn(model,bounds){
  const center=bounds.getCenter(new THREE.Vector3());
  const axis=mapLongAxis(bounds),crossAxis=axis==='x'?'z':'x';
  mapLayout={axis,minLong:bounds.min[axis],maxLong:bounds.max[axis],minCross:bounds.min[crossAxis],maxCross:bounds.max[crossAxis],center};
- // Search the T-side ground entrance across several lanes, rather than
- // dropping the character at an arbitrary point on the map's bounding box.
- const crossFractions=[.42,.5,.58];
- for(const fraction of [.16,.20,.24,.28,.32]){
+ // Two team spawn zones occupy opposite ends of the imported Dust2 map.
+ // Keep a buffer from the map edge and spread teammates across the width.
+ mapLayout.spawnZones={
+  attackers:{name:'T SPAWN',longMin:.12,longMax:.25,crossMin:.34,crossMax:.66},
+  defenders:{name:'CT SPAWN',longMin:.75,longMax:.88,crossMin:.34,crossMax:.66}
+ };
+ const playerZone=mapLayout.spawnZones.attackers;
+ const crossFractions=[.38,.5,.62,.44,.56];
+ for(const fraction of [.15,.19,.23, .25]){
   for(const crossFraction of crossFractions){
    const target=mapPointAt(fraction,crossFraction);
-   const spawn=findWalkableNear(target.x,target.z,7);
+   const spawn=findWalkableNear(target.x,target.z,8);
    if(spawn){
     mapLayout.playerSpawnFraction=fraction;
     mapLayout.playerSpawnCrossFraction=crossFraction;
+    mapLayout.playerSpawnZone='attackers';
     return spawn;
    }
   }
@@ -722,14 +728,24 @@ function makeBot(i){
 }
 function findBotSpawn(index){
  const center=playerSpawn||new THREE.Vector3(0,0,0);
- if(mapLayout){
-  const fraction=mapLayout.playerSpawnFraction??.2;
-  const enemyFraction=THREE.MathUtils.clamp(1-fraction,.56,.86);
-  const crossOffset=((index%3)-1)*.075+(Math.random()-.5)*.045;
-  const crossFraction=THREE.MathUtils.clamp(.5+crossOffset,.12,.88);
-  const target=mapPointAt(enemyFraction,crossFraction);
-  const found=findWalkableNear(target.x,target.z,14);
+ if(mapLayout?.spawnZones){
+  const zone=mapLayout.spawnZones.defenders;
+  // Deterministic spread plus small variation prevents the CT team stacking
+  // on one point while keeping every spawn inside its designated zone.
+  const longSlots=[.18,.38,.58,.78,.88,.48];
+  const crossSlots=[.38,.62,.5,.44,.56,.34];
+  const offset=(Math.random()-.5)*.025;
+  const longFraction=THREE.MathUtils.lerp(zone.longMin,zone.longMax,longSlots[index%longSlots.length])+offset;
+  const crossFraction=THREE.MathUtils.lerp(zone.crossMin,zone.crossMax,crossSlots[index%crossSlots.length]);
+  const target=mapPointAt(longFraction,crossFraction);
+  const found=findWalkableNear(target.x,target.z,10);
   if(found)return found;
+  // Try alternate points within the same CT zone before falling back.
+  for(let n=0;n<12;n++){
+   const alt=mapPointAt(zone.longMin+Math.random()*(zone.longMax-zone.longMin),zone.crossMin+Math.random()*(zone.crossMax-zone.crossMin));
+   const safe=findWalkableNear(alt.x,alt.z,5);
+   if(safe)return safe;
+  }
  }
  for(let attempt=0;attempt<90;attempt++){
   const angle=(index/6)*Math.PI*2+Math.random()*.8;
