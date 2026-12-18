@@ -93,6 +93,9 @@ let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null, desertSoldierTe
 let playerAvatar=null,playerEyeHeight=1.62;
 // Camera orientation is shared by mouse, touch look, spawn setup and the first-person avatar.
 let yaw=0,pitch=0;
+// Shared input state used by keyboard movement, objectives and HUD updates.
+const keys=Object.create(null);
+let moveTouch={x:0,y:0},lookTouch={x:0,y:0};
 let bots=[];
 let playerActionState='idle',playerActionUntil=0;
 const animationNames={idle:/idle|stand|breath/i,move:/walk|run|locomotion|move/i,jump:/jump|climb|vault/i,attack:/aim|fire|shoot|combat|rifle/i,reload:/reload|weapon.?handling/i};
