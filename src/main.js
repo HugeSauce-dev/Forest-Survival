@@ -201,9 +201,24 @@ async function loadPlayableCharacter() {
       }
     });
     if (visibleArmParts > 0) {
-      viewArms.add(firstPersonArms);
-      firstPersonArms.position.set(0, 0, 0);
+      // Fit the extracted soldier arms into camera-local space so their
+      // hands sit around the independently loaded AK instead of at body scale.
       firstPersonArms.rotation.y = Math.PI;
+      firstPersonArms.updateMatrixWorld(true);
+      const armBounds = new THREE.Box3().setFromObject(firstPersonArms);
+      const armSize = armBounds.getSize(new THREE.Vector3());
+      const fitScale = armSize.x > 0.001 ? 0.88 / armSize.x : 1;
+      firstPersonArms.scale.multiplyScalar(fitScale);
+      firstPersonArms.updateMatrixWorld(true);
+      const fittedBounds = new THREE.Box3().setFromObject(firstPersonArms);
+      const fittedCenter = fittedBounds.getCenter(new THREE.Vector3());
+      firstPersonArms.position.set(
+        -fittedCenter.x,
+        -0.28 - fittedBounds.max.y,
+        -0.76 - fittedCenter.z
+      );
+      firstPersonArms.updateMatrixWorld(true);
+      viewArms.add(firstPersonArms);
       firstPersonArmMixer = new THREE.AnimationMixer(firstPersonArms);
     } else {
       // Some soldier GLBs combine the entire body into one unnamed mesh.
