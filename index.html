@@ -27,7 +27,7 @@ soldierLoader.load(soldierModelUrl, gltf=>{
   console.info('American Soldier GLB loaded', soldierClips.length, 'animation clips');
 }, undefined, err=>console.error('Could not load american_soldier_rigged.glb',err));
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9eb4c1);scene.fog=new THREE.Fog(0x9eb4c1,35,105);
-const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,180);camera.position.set(0,1.7,25);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,180);camera.position.set(0,1.7,19.5);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xdcecff,0x4a5146,2));const sun=new THREE.DirectionalLight(0xffe2b8,2.5);sun.position.set(-18,28,14);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-38;sun.shadow.camera.right=38;sun.shadow.camera.top=38;sun.shadow.camera.bottom=-38;scene.add(sun);
 const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
@@ -122,6 +122,14 @@ trim(22.5,.3,-13,13,.12,.12,0x806c51);trim(-22,.3,-25,13,.12,.12,0x806c51);
 for(const p of [[-8,5],[8,5],[-5,-17],[5,-17],[18,3],[27,3],[-18,-12],[-26,-12]])makeBarrel(p[0],p[1]);
 for(const x of [-22,22])for(const z of [-27,-18,20,28]){box(x,6.9,z,8,.22,.22,0x756047);for(let j=-1;j<=1;j++)box(x+j*2.4,7.25,z,1.1,.5,.8,0x8e795d)}
 for(let i=0;i<48;i++){const x=(Math.sin(i*12.37)*.5+.5)*60-30,z=(Math.cos(i*7.13)*.5+.5)*56-28;const pebble=new THREE.Mesh(new THREE.DodecahedronGeometry(.11+(i%3)*.045,0),mat(i%2?0x8b806e:0x9a8b73));pebble.position.set(x,.07,z);pebble.scale.y=.42;scene.add(pebble)}
+// Scale the complete arena as one unit so every lane, building and prop stays aligned.
+const mapRoot=new THREE.Group();
+for(const obj of [...scene.children]){
+  if(obj.isLight)continue;
+  scene.remove(obj);mapRoot.add(obj);
+}
+mapRoot.scale.setScalar(.78);scene.add(mapRoot);
+for(const c of colliders){c.minX*=.78;c.maxX*=.78;c.minZ*=.78;c.maxZ*=.78;}
 // simple weapon held in view
 const gun=new THREE.Group();const metal=mat(0x242b30,.35,.7),dark=mat(0x111518,.55,.2);let receiver=new THREE.Mesh(new THREE.BoxGeometry(.18,.16,.55),metal);receiver.position.set(.36,-.28,-.65);gun.add(receiver);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.65,10),dark);barrel.rotation.x=-Math.PI/2;barrel.position.set(.36,-.24,-1.1);gun.add(barrel);let grip=new THREE.Mesh(new THREE.BoxGeometry(.12,.28,.16),dark);grip.position.set(.36,-.47,-.48);grip.rotation.x=-.2;gun.add(grip);camera.add(gun);scene.add(camera);
 // Load the CS2 AK-47 from the repository and replace the primitive placeholder.
@@ -281,7 +289,7 @@ function makeBot(i){
  const head=new THREE.Mesh(new THREE.SphereGeometry(.23,12,10),skin);head.position.y=1.92;g.add(head);
  const legs=new THREE.Mesh(new THREE.BoxGeometry(.62,.75,.34),vest);legs.position.y=.42;g.add(legs);
  const gunMesh=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.7),metal);gunMesh.position.set(.42,1.25,-.3);g.add(gunMesh);
- g.position.set((i%2?1:-1)*(7+Math.random()*5),0,-(17+Math.random()*8));
+ g.position.set((i%2?1:-1)*(7+Math.random()*5)*.78,0,-(17+Math.random()*8)*.78);
  g.userData={hp:100,shoot:1+Math.random()*2,side:Math.random()*6.28};
  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
  scene.add(g);bots.push(g);
