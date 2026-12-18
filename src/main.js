@@ -235,7 +235,7 @@ async function loadPlayableCharacter() {
         const bones = obj.skeleton?.bones || [];
         const armBoneIndices = new Set();
         bones.forEach((bone, index) => {
-          if (/(upperarm|lowerarm|forearm|hand|wrist)/i.test(bone.name || '')) armBoneIndices.add(index);
+          if (/(arm|forearm|hand|wrist|clavicle|shoulder)/i.test(bone.name || '')) armBoneIndices.add(index);
         });
         const skinIndex = obj.geometry.attributes.skinIndex;
         const skinWeight = obj.geometry.attributes.skinWeight;
@@ -314,7 +314,9 @@ async function loadPlayableCharacter() {
       firstPersonArms.visible = true;
       firstPersonArms.traverse((obj) => {
         if (!obj.isMesh && !obj.isSkinnedMesh) return;
-        obj.visible = true;
+        // Keep the mesh-selection result from the extraction pass: never turn
+        // the soldier's torso/head back on in the first-person camera clone.
+        if (!obj.visible) return;
         obj.frustumCulled = false;
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         mats.forEach((mat) => {
