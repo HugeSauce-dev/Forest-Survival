@@ -434,6 +434,37 @@ function moveAxis(dx, dz) {
   }
 }
 
+function getWallSafeCameraPosition(x, y, z) {
+  const position = new THREE.Vector3(x, y, z);
+  const radius = 0.22;
+  const directions = [
+    new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0),
+    new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1),
+    new THREE.Vector3(0.707, 0, 0.707), new THREE.Vector3(-0.707, 0, 0.707),
+    new THREE.Vector3(0.707, 0, -0.707), new THREE.Vector3(-0.707, 0, -0.707),
+    new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0)
+  ];
+  // A small camera collision sphere prevents the eye point entering walls,
+  // ceilings, or floors even if a narrow map seam bypasses player collision.
+  for (let pass = 0; pass < 3; pass++) {
+    let corrected = false;
+    for (const direction of directions) {
+      raycaster.set(position, direction);
+      raycaster.far = radius;
+      const hits = raycaster.intersectObjects(mapMeshes, false);
+      if (!hits.length || hits[0].distance >= radius) continue;
+      const hit = hits[0];
+      const away = position.clone().sub(hit.point);
+      if (away.lengthSq() < 0.000001) away.copy(direction).negate();
+      else away.normalize();
+      position.addScaledVector(away, radius - hit.distance + 0.012);
+      corrected = true;
+    }
+    if (!corrected) break;
+  }
+  return position;
+}
+
 function update(dt) {
   if (!active || !mapReady) return;
   let sx = moveX + (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
@@ -506,11 +537,12 @@ function update(dt) {
     Math.sin(pitch),
     -Math.cos(yaw) * Math.cos(pitch)
   );
-  camera.position.set(player.x, player.y + 1.62, player.z);
+  const eye = getWallSafeCameraPosition(player.x, player.y + 1.62, player.z);
+  camera.position.copy(eye);
   camera.lookAt(
-    player.x + viewDirection.x,
-    player.y + 1.62 + viewDirection.y,
-    player.z + viewDirection.z
+    eye.x + viewDirection.x,
+    eye.y + viewDirection.y,
+    eye.z + viewDirection.z
   );
   document.querySelector('#coords').textContent = Math.round(player.x) + ', ' + Math.round(player.z);
 }
