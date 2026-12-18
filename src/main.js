@@ -186,6 +186,7 @@ let characterActions = {};
 let activeCharacterAction = null;
 let rightHandBone = null;
 let leftHandBone = null;
+let headBone = null;
 let worldAK = null;
 let characterReady = false;
 let characterLoadFailed = false;
@@ -276,6 +277,7 @@ async function loadPlayableCharacter() {
         const n = normalizedBoneName(node.name);
         if (!rightHandBone && (n === 'righthand' || n === 'handr' || n === 'rhand' || /right.*hand/.test(n))) rightHandBone = node;
         if (!leftHandBone && (n === 'lefthand' || n === 'handl' || n === 'lhand' || /left.*hand/.test(n))) leftHandBone = node;
+        if (!headBone && (n === 'head' || n.endsWith('head'))) headBone = node;
       }
     });
     scene.add(playerCharacter);
@@ -702,9 +704,17 @@ function update(dt) {
     Math.sin(pitch),
     -Math.cos(yaw) * Math.cos(pitch)
   );
-  const headEye = new THREE.Vector3(player.x, player.y + cameraEyeHeight, player.z);
+  // Anchor the view at the animated soldier's actual head bone. This keeps
+  // the camera aligned with the model while its body moves and animates.
+  let headEye;
+  if (characterReady && playerCharacter && headBone) {
+    playerCharacter.updateMatrixWorld(true);
+    headEye = headBone.getWorldPosition(new THREE.Vector3());
+    headEye.y += 0.075; // eye level, just above the head-bone pivot
+  } else {
+    headEye = new THREE.Vector3(player.x, player.y + cameraEyeHeight, player.z);
+  }
   const eye = getWallSafeCameraPosition(headEye.x, headEye.y, headEye.z);
-  // First-person camera follows the independent player controller.
   camera.position.copy(eye);
   camera.rotation.order = 'YXZ';
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
