@@ -260,9 +260,14 @@ async function loadPlayableCharacter() {
       }
     });
     scene.add(characterRoot);
-    // Hide only the third-person body mesh. Hiding characterRoot would also
-    // hide its child camera and the camera-mounted arms/weapon viewmodel.
-    characterModel.visible = false;
+    // Keep the soldier body visible in first person. Hide only head geometry
+    // so the camera does not sit inside the face/helmet and block the view.
+    characterModel.traverse((obj) => {
+      if (!obj.isMesh && !obj.isSkinnedMesh) return;
+      const partName = [obj.name, obj.parent?.name].join(' ');
+      if (/(head|helmet|face|hair|eyes)/i.test(partName)) obj.visible = false;
+    });
+    characterModel.visible = true;
     characterRoot.visible = true;
     // Make the first-person camera a true child of the playable character.
     // Its world position is still wall-collision corrected each frame below.
