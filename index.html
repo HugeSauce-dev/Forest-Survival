@@ -206,9 +206,11 @@ mapLoader.load(dust2MapUrl,gltf=>{
   // Include larger architectural wall segments too; the old 18-unit cap
   // silently skipped many long walls and building shells in the GLB.
   // Include narrow pillars, door frames and thin wall meshes in broad phase.
-  if(v.y>1.35&&v.y<32&&v.x>.08&&v.z>.08&&v.x<48&&v.z<48){
+  // Keep a broad-phase bound for every substantial vertical surface. Thin
+  // pillars, door frames and rotated wall meshes must not disappear from collision.
+  if(v.y>.55&&v.y<48&&Math.max(v.x,v.z)>.025&&Math.min(v.x,v.z)<48){
    const c=b.getCenter(new THREE.Vector3());
-   colliders.push({minX:c.x-v.x*.5,maxX:c.x+v.x*.5,minZ:c.z-v.z*.5,maxZ:c.z+v.z*.5});
+   colliders.push({mesh:o,minX:b.min.x,maxX:b.max.x,minY:b.min.y,maxY:b.max.y,minZ:b.min.z,maxZ:b.max.z});
   }
  });
  mapBounds=new THREE.Box3().setFromObject(model);
@@ -234,16 +236,30 @@ mapLoader.load(dust2MapUrl,gltf=>{
  }
 },undefined,err=>{console.error('Could not load Dust2 map GLB',err);$('message').textContent='MAP LOAD ERROR';$('hint').textContent='Could not load the Dust2 map file.';});
 function mapWallClear(x,z,radius=.42,baseY=0){
-  if(!mapReady&&!mapRoot.children.length)return false;
-  // Capsule samples at ankle, torso and shoulder height, with 12 radial rays.
-  const heights=[baseY+.22,baseY+.78,baseY+1.38];
+  if(!mapRoot.children.length)return false;
+  // Broad phase: only test nearby mesh bounds, not the entire Dust2 scene.
+  // This is both more accurate around rotated/thin geometry and cheaper on mobile.
+  const candidates=[];
+  const reach=radius+.055,bodyTop=baseY+1.72;
+  for(let i=0;i<colliders.length;i++){
+   const c=colliders[i];
+   if(c.maxX<x-reach||c.minX>x+reach||c.maxZ<z-reach||c.minZ>z+reach)continue;
+   if(c.maxY<baseY+.12||c.minY>bodyTop)continue;
+   candidates.push(c.mesh);
+  }
+  if(!candidates.length)return true;
+  // Approximate the player's body as a vertical capsule. Sixteen radial
+  // directions and four heights catch narrow pillars, door jambs and corners.
+  const heights=[baseY+.2,baseY+.62,baseY+1.08,baseY+1.52];
+  const origin=new THREE.Vector3();
   for(const y of heights){
-   for(let i=0;i<12;i++){
-    const a=i*Math.PI*2/12,dir=new THREE.Vector3(Math.cos(a),0,Math.sin(a));
-    mapRaycaster.set(new THREE.Vector3(x,y,z),dir);
-    mapRaycaster.near=.015;mapRaycaster.far=radius+.035;
-    const hit=mapRaycaster.intersectObject(mapRoot,true)[0];
-    if(hit&&hit.distance<radius-.025)return false;
+   for(let i=0;i<16;i++){
+    const a=i*Math.PI*2/16;
+    mapRaycaster.set(origin.set(x,y,z),new THREE.Vector3(Math.cos(a),0,Math.sin(a)));
+    mapRaycaster.near=.005;
+    mapRaycaster.far=reach;
+    const hit=mapRaycaster.intersectObjects(candidates,false)[0];
+    if(hit&&hit.distance<radius-.018)return false;
    }
   }
   return true;
