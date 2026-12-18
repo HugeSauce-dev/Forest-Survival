@@ -46,7 +46,10 @@ button:active{filter:brightness(.9);transform:translateY(1px)}
 #plant{background:#8b9360ee;color:#17190e;border-color:#d7d6a2}
 #jump{background:#c6a36beE;color:#20170c;border-color:#f0d8ad}
 /* Keep the live 3D map visible behind the deploy panel on mobile. */
-#panel{background:rgba(25,21,16,.38)!important;border-color:rgba(201,168,117,.48)!important;box-shadow:0 8px 32px rgba(0,0,0,.22)!important}
+#overlay{background:rgba(12,10,7,.035)!important;z-index:5!important}
+#panel{background:rgba(25,21,16,.24)!important;border-color:rgba(201,168,117,.48)!important;box-shadow:0 8px 32px rgba(0,0,0,.18)!important}
+body.map-preview #game-canvas{visibility:visible!important;opacity:1!important}
+body.map-preview #overlay{background:rgba(12,10,7,.035)!important}
 #panel p,#panel h1,#hint{ text-shadow:0 2px 5px #000; }
 #overlay{background:rgba(12,10,7,.08)!important}
 
@@ -475,10 +478,22 @@ mapLoader.load(dust2MapUrl,gltf=>{
  // leaving the camera at ground level inside a wall or facing a nearby surface.
  // start() restores the validated first-person spawn when the player deploys.
  const previewCenter=mapBounds.getCenter(new THREE.Vector3());
- const previewDistance=Math.max(mapSpan.x,mapSpan.z)*1.7;
- camera.position.set(previewCenter.x,previewCenter.y+previewDistance*.78,previewCenter.z+previewDistance*.92);
+ // Frame the complete imported arena in the DEPLOY view, including portrait
+ // mobile screens. Use the map's bounding sphere so the camera never starts
+ // inside geometry or crops the level to a tiny off-screen sliver.
+ const previewSphere=mapBounds.getBoundingSphere(new THREE.Sphere());
+ const halfFov=THREE.MathUtils.degToRad(camera.fov*.5);
+ const previewDistance=Math.max(previewSphere.radius/Math.sin(halfFov)*1.16,Math.max(mapSpan.x,mapSpan.z)*.9);
+ const previewDirection=new THREE.Vector3(.18,.48,.86).normalize();
+ camera.position.copy(previewCenter).addScaledVector(previewDirection,previewDistance);
  camera.lookAt(previewCenter);
+ camera.updateProjectionMatrix();
  camera.updateMatrixWorld(true);
+ mapRoot.updateMatrixWorld(true);
+ // Draw the loaded arena immediately; the translucent deploy UI is layered
+ // above this canvas and remains visible until the player presses DEPLOY.
+ renderer.render(scene,camera);
+ document.body.classList.add('map-preview');
  scene.fog.near=Math.max(48,mapSpan.length()*.55);
  scene.fog.far=Math.max(135,mapSpan.length()*1.55);
  playerSpawn=findWalkableSpawn(model,mapBounds);
