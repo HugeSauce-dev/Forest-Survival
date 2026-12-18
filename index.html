@@ -69,7 +69,16 @@ function applySoldierModel(g){
  const aimClip=findClip(/aim|rifle|shoot|combat|fire/i);
  const actions={};
  if(idleClip)actions.idle=mixer.clipAction(idleClip);
- if(walkClip)actions.move=mixer.clipAction(walkClip);
+ // Keep locomotion on the lower body: many soldier walk clips swing the
+ // rifle arms aggressively. Remove upper-body tracks from the walk action.
+ if(walkClip){
+   const lowerBodyTracks=walkClip.tracks.filter(track=>{
+     const path=track.name.toLowerCase();
+     return !/(left|right)?(arm|shoulder|elbow|wrist|hand|clavicle|weapon|rifle)/i.test(path);
+   });
+   const lowerBodyClip=new THREE.AnimationClip(walkClip.name+'_lower_body',walkClip.duration,lowerBodyTracks);
+   actions.move=mixer.clipAction(lowerBodyClip);
+ }
  if(aimClip)actions.aim=mixer.clipAction(aimClip);
  const initial=actions.idle||actions.aim||actions.move;
  if(initial)initial.reset().setEffectiveWeight(1).play();
@@ -106,6 +115,8 @@ function setEnemyAnimation(g,state,dt){
    data.activeAction=desired;
  }
  if(data.mixer)data.mixer.update(dt);
+ // Procedural fallback only when the model has no locomotion clip.
+ // Arms are deliberately held steady; never apply a running swing to them.
  if(!actions.move){
    const swing=state==='move'?Math.sin(data.animTime*7)*.42:Math.sin(data.animTime*1.7)*.025;
    for(const item of data.proceduralBones||[]){
@@ -113,9 +124,9 @@ function setEnemyAnimation(g,state,dt){
      let angle=0;
      if(kind==='leftLeg')angle=swing;
      if(kind==='rightLeg')angle=-swing;
-     if(kind==='leftArm')angle=-swing*.65-(state==='attack'?.35:0);
-     if(kind==='rightArm')angle=swing*.65-(state==='attack'?.45:0);
-     if(kind==='spine')angle=state==='move'?Math.sin(data.animTime*7)*.035:0;
+     if(kind==='leftArm')angle=state==='attack'?.30:0;
+     if(kind==='rightArm')angle=state==='attack'?.38:0;
+     if(kind==='spine')angle=state==='move'?Math.sin(data.animTime*7)*.025:0;
      bone.quaternion.copy(base).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),angle));
    }
  }
