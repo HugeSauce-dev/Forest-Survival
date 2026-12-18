@@ -186,37 +186,18 @@ async function loadAKViewModel() {
 
 function attachAKToCharacter() {
   if (!akModelReady || !firstPersonArms || akAttachedToCharacter) return;
-  // Attach to the same cloned desert-soldier skeleton that renders in first
-  // person. This keeps the AK locked to the animated right hand instead of
-  // floating independently on the camera.
-  firstPersonArms.updateMatrixWorld(true);
-  const rightHand = firstPersonArms.getObjectByName('Hand_R')
-    || firstPersonArms.getObjectByName('hand_R')
-    || firstPersonArms.getObjectByName('RightHand');
-  if (!rightHand?.isBone) {
-    console.warn('AK attachment skipped: no compatible right-hand bone in the desert soldier rig.');
-    return;
+  // Keep the AK in camera space. Parenting a world-scale GLB beneath the
+  // extracted/scaled soldier skeleton made it inherit extreme bone transforms
+  // and disappear. The soldier's weapon-ready animation drives the arms while
+  // the rifle stays beside them in the same first-person viewmodel group.
+  if (rifle.parent !== viewArms) {
+    rifle.removeFromParent();
+    viewArms.add(rifle);
   }
-  viewArms.remove(rifle);
-  rightHand.add(rifle);
-  const handWorldScale = rightHand.getWorldScale(new THREE.Vector3());
-  const parentScale = Math.max(0.0001, (handWorldScale.x + handWorldScale.y + handWorldScale.z) / 3);
-  rifle.position.set(0.015, 0.015, 0.025);
-  rifle.rotation.set(0, Math.PI / 2, 0);
-  // The AK asset is normalized to its viewmodel size; compensate for the
-  // soldier-arm extraction scale so it remains a readable weapon in-hand.
-  rifle.scale.setScalar(1 / parentScale);
-  rifle.traverse((obj) => {
-    if (!obj.isMesh) return;
-    obj.frustumCulled = false;
-    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-    mats.forEach((mat) => {
-      if (!mat) return;
-      mat.depthTest = true;
-      mat.depthWrite = true;
-      mat.needsUpdate = true;
-    });
-  });
+  rifle.position.set(0.20, -0.035, -0.72);
+  rifle.rotation.set(-0.02, -0.08, -0.02);
+  rifle.scale.setScalar(1);
+  rifle.visible = true;
   akAttachedToCharacter = true;
 }
 
@@ -331,10 +312,25 @@ async function loadPlayableCharacter() {
       // Render the actual playable-character arm and hand meshes in the first-person view.
       // The clone preserves the source GLB's skinned geometry and bone weights.
       firstPersonArms.visible = true;
+      firstPersonArms.traverse((obj) => {
+        if (!obj.isMesh && !obj.isSkinnedMesh) return;
+        obj.visible = true;
+        obj.frustumCulled = false;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((mat) => {
+          if (!mat) return;
+          mat.transparent = false;
+          mat.opacity = 1;
+          mat.depthTest = false;
+          mat.depthWrite = false;
+          mat.needsUpdate = true;
+        });
+      });
       viewArms.add(firstPersonArms);
-      // Keep only the original playable soldier's skinned arms and hands; no generated glove or finger geometry.
+      // Preserve the original soldier's skinned arms and hands; no generated geometry.
       firstPersonArmMixer = new THREE.AnimationMixer(firstPersonArms);
       attachAKToCharacter();
+      viewArms.visible = active;
     } else {
       console.error('The playable soldier arm mesh could not be extracted; refusing to draw mismatched placeholder arms.');
     }
@@ -840,7 +836,7 @@ function update(dt) {
   camera.rotation.order = 'YXZ';
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
   // Show only the soldier's camera-mounted arms and AK during active gameplay.
-  viewArms.visible = active && debugArmsEnabled;
+  viewArms.visible = active;
   document.querySelector('#coords').textContent = Math.round(player.x) + ', ' + Math.round(player.z);
 }
 
