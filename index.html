@@ -4,11 +4,11 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Counter-Strike 3D</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b10;color:#fff;font-family:Arial,Helvetica,sans-serif}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 4px #000}#top{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:18px;align-items:center;background:#101820d9;padding:9px 18px;border:1px solid #ffffff22;border-radius:8px;font-weight:700;font-size:13px;white-space:nowrap}.team{color:#e8b35b}#stats{position:absolute;bottom:18px;left:18px;background:#101820dc;padding:12px 16px;border-radius:8px;border:1px solid #ffffff22;font-size:14px;line-height:1.7}#weapon{position:absolute;right:20px;bottom:20px;text-align:right;font-weight:700;font-size:20px}#weapon small{display:block;font-size:12px;color:#bbb;margin-top:5px}#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:var(--gap,5px);width:auto;height:auto}#cross i{display:block;background:#eaf5e9;box-shadow:0 0 3px #000;border-radius:1px}#cross i:nth-child(odd){width:2px;height:7px}#cross i:nth-child(even){width:7px;height:2px}#cross.hit i{background:#f4c45e}#killfeed{position:absolute;right:18px;top:68px;display:flex;flex-direction:column;gap:5px;align-items:flex-end;font-size:12px;font-weight:700}#killfeed span{background:#101820d9;border-right:3px solid #d99b42;padding:7px 10px;border-radius:3px}#message{position:absolute;top:25%;left:50%;transform:translateX(-50%);font-size:22px;font-weight:bold;color:#f5d28b;text-align:center}#overlay{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#07111bd9,#07111bf2);z-index:5;text-align:center;padding:22px}#panel{max-width:520px;background:#111a23;border:1px solid #ffffff24;border-radius:14px;padding:28px;box-shadow:0 20px 70px #000}h1{margin:0 0 8px;font-size:36px;letter-spacing:2px}#panel p{color:#c1cbd2;line-height:1.5}button{background:#d99b42;color:#17120b;border:0;border-radius:7px;padding:14px 25px;font-weight:800;font-size:16px}#hint{font-size:12px;color:#9eabb5;margin-top:15px}#mobile{position:fixed;inset:0;display:none;pointer-events:none;z-index:3}.pad{position:absolute;bottom:24px;width:140px;height:140px;border-radius:50%;background:#ffffff18;border:1px solid #ffffff44;pointer-events:auto;touch-action:none}.stick{position:absolute;width:54px;height:54px;left:43px;top:43px;border-radius:50%;background:#ffffff55;border:1px solid #ffffff88}#move{left:20px}#fire,#reload{position:absolute;right:30px;pointer-events:auto;touch-action:none;border-radius:50%;width:64px;height:64px;background:#d99b42dd;color:#111;font-weight:bold;border:2px solid #fff6}#fire{bottom:185px}#reload{bottom:110px;width:48px;height:48px;font-size:11px}#plant{position:absolute;right:90px;bottom:110px;width:48px;height:48px;padding:0;font-size:11px;border-radius:50%;pointer-events:auto;touch-action:none;background:#58b8e8dd;color:#07111b;border:2px solid #fff6}#mobile.on{display:block}@media(pointer:coarse){#weapon{bottom:18px;right:15px;font-size:16px}#stats{bottom:18px;left:12px;padding:8px 10px}}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b10;color:#fff;font-family:Arial,Helvetica,sans-serif}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 4px #000}#top{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:18px;align-items:center;background:#101820d9;padding:9px 18px;border:1px solid #ffffff22;border-radius:8px;font-weight:700;font-size:13px;white-space:nowrap}.team{color:#e8b35b}#stats{position:absolute;bottom:18px;left:18px;background:#101820dc;padding:12px 16px;border-radius:8px;border:1px solid #ffffff22;font-size:14px;line-height:1.7}#weapon{position:absolute;right:20px;bottom:20px;text-align:right;font-weight:700;font-size:20px}#weapon small{display:block;font-size:12px;color:#bbb;margin-top:5px}#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:var(--gap,5px);width:auto;height:auto}#cross i{display:block;background:#eaf5e9;box-shadow:0 0 3px #000;border-radius:1px}#cross i:nth-child(odd){width:2px;height:7px}#cross i:nth-child(even){width:7px;height:2px}#cross.hit i{background:#f4c45e}#killfeed{position:absolute;right:18px;top:244px;display:flex;flex-direction:column;gap:5px;align-items:flex-end;font-size:12px;font-weight:700}#killfeed span{background:#101820d9;border-right:3px solid #d99b42;padding:7px 10px;border-radius:3px}#message{position:absolute;top:25%;left:50%;transform:translateX(-50%);font-size:22px;font-weight:bold;color:#f5d28b;text-align:center}#overlay{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#07111bd9,#07111bf2);z-index:5;text-align:center;padding:22px}#panel{max-width:520px;background:#111a23;border:1px solid #ffffff24;border-radius:14px;padding:28px;box-shadow:0 20px 70px #000}h1{margin:0 0 8px;font-size:36px;letter-spacing:2px}#panel p{color:#c1cbd2;line-height:1.5}button{background:#d99b42;color:#17120b;border:0;border-radius:7px;padding:14px 25px;font-weight:800;font-size:16px}#hint{font-size:12px;color:#9eabb5;margin-top:15px}#mobile{position:fixed;inset:0;display:none;pointer-events:none;z-index:3}.pad{position:absolute;bottom:24px;width:140px;height:140px;border-radius:50%;background:#ffffff18;border:1px solid #ffffff44;pointer-events:auto;touch-action:none}.stick{position:absolute;width:54px;height:54px;left:43px;top:43px;border-radius:50%;background:#ffffff55;border:1px solid #ffffff88}#move{left:20px}#fire,#reload{position:absolute;right:30px;pointer-events:auto;touch-action:none;border-radius:50%;width:64px;height:64px;background:#d99b42dd;color:#111;font-weight:bold;border:2px solid #fff6}#fire{bottom:185px}#reload{bottom:110px;width:48px;height:48px;font-size:11px}#plant{position:absolute;right:90px;bottom:110px;width:48px;height:48px;padding:0;font-size:11px;border-radius:50%;pointer-events:auto;touch-action:none;background:#58b8e8dd;color:#07111b;border:2px solid #fff6}#tactical-map{position:absolute;top:60px;right:12px;width:168px;height:168px;border:1px solid #ffffff55;border-radius:10px;background:#0b121bcc;box-shadow:0 5px 22px #0009;pointer-events:none}#mobile.on{display:block}@media(pointer:coarse){#tactical-map{top:58px;right:8px;width:116px;height:116px}#killfeed{top:182px;right:8px}#weapon{bottom:18px;right:15px;font-size:16px}#stats{bottom:18px;left:12px;padding:8px 10px}}
 </style>
 </head>
 <body>
-<div id="hud"><div id="top"><span class="team">COUNTER-STRIKE 3D</span><span id="round">ROUND 1</span><span id="score">BLUE 0 : 0 RED</span><span id="clock">02:00</span></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="killfeed"></div><div id="stats">♥ <b id="health">100</b> &nbsp; ▰ <b id="armor">100</b><br><span id="status">Secure a site · Plant the bomb</span><br><span id="objective">OBJECTIVE: FIND SITE A OR B</span></div><div id="weapon">RIFLE <small><span id="ammo">30</span> / 90 &nbsp; • &nbsp; R reload</small></div><div id="message"></div></div>
+<div id="hud"><canvas id="tactical-map" width="336" height="336" aria-label="Tactical map showing player, enemies, and bomb sites"></canvas><div id="top"><span class="team">COUNTER-STRIKE 3D</span><span id="round">ROUND 1</span><span id="score">BLUE 0 : 0 RED</span><span id="clock">02:00</span></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="killfeed"></div><div id="stats">♥ <b id="health">100</b> &nbsp; ▰ <b id="armor">100</b><br><span id="status">Secure a site · Plant the bomb</span><br><span id="objective">OBJECTIVE: FIND SITE A OR B</span></div><div id="weapon">RIFLE <small><span id="ammo">30</span> / 90 &nbsp; • &nbsp; R reload</small></div><div id="message"></div></div>
 <div id="mobile"><div id="move" class="pad"><div class="stick"></div></div><button id="fire">FIRE</button><button id="reload">RELOAD</button><button id="plant">PLANT</button></div>
 <div id="overlay"><div id="panel"><h1>COUNTER-STRIKE 3D</h1><p>A tactical first-person team shooter prototype. Fight through a sandstone desert tactical arena inspired by classic three-lane bomb maps.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · 1–7 switch guns · R reload · E plant bomb · Shift sprint<br><b>Mobile:</b> Left pad move · Swipe screen to look · FIRE / PLANT buttons</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div></div></div>
 <script type="module">
@@ -863,6 +863,17 @@ function createObjectiveSites(){
   const ring=new THREE.Mesh(new THREE.TorusGeometry(2.15,.075,6,40),new THREE.MeshBasicMaterial({color:c.color,transparent:true,opacity:.78}));
   ring.rotation.x=Math.PI/2;ring.position.y=.08;marker.add(ring);
   const disc=new THREE.Mesh(new THREE.CircleGeometry(1.9,32),new THREE.MeshBasicMaterial({color:c.color,transparent:true,opacity:.09,depthWrite:false,side:THREE.DoubleSide}));
+  // Floating site beacon and readable A/B label make the GLB bomb zones easy to find.
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.055,.19,2.8,8),new THREE.MeshBasicMaterial({color:c.color,transparent:true,opacity:.22,depthWrite:false}));
+  beam.position.y=1.42;marker.add(beam);
+  const labelCanvas=document.createElement('canvas');labelCanvas.width=128;labelCanvas.height=128;
+  const labelCtx=labelCanvas.getContext('2d');
+  labelCtx.fillStyle='#101820dd';labelCtx.beginPath();labelCtx.arc(64,64,51,0,Math.PI*2);labelCtx.fill();
+  labelCtx.strokeStyle='#ffffffcc';labelCtx.lineWidth=5;labelCtx.stroke();
+  labelCtx.fillStyle='#ffffff';labelCtx.font='bold 76px Arial';labelCtx.textAlign='center';labelCtx.textBaseline='middle';labelCtx.fillText(c.name,64,67);
+  const labelTexture=new THREE.CanvasTexture(labelCanvas);
+  const label=new THREE.Sprite(new THREE.SpriteMaterial({map:labelTexture,transparent:true,depthTest:false}));
+  label.position.y=3.35;label.scale.set(1.35,1.35,1);marker.add(label);
   disc.rotation.x=-Math.PI/2;disc.position.y=.025;marker.add(disc);
   marker.position.copy(position);scene.add(marker);
   objectiveSites.push({name:c.name,position,marker,color:c.color});
@@ -873,9 +884,11 @@ function createObjectiveSites(){
 function updateObjectiveHud(){
  const el=$('objective');if(!el)return;
  if(plantedBomb){el.textContent='BOMB PLANTED · '+Math.ceil(bombTime)+'s';el.style.color='#ff766b';return}
- const near=objectiveSites.find(site=>Math.hypot(camera.position.x-site.position.x,camera.position.z-site.position.z)<3.2);
- if(near){el.textContent=keys.KeyE?'PLANTING '+Math.floor(bombPlantProgress/2.6*100)+'%':'HOLD E TO PLANT AT '+near.name;el.style.color='#f4c46a'}
- else{el.textContent='OBJECTIVE: FIND SITE A OR B';el.style.color='#d5dce2'}
+ const distances=objectiveSites.map(site=>({site,d:Math.hypot(camera.position.x-site.position.x,camera.position.z-site.position.z)})).sort((a,b)=>a.d-b.d);
+ const closest=distances[0],near=closest?.d<3.2?closest.site:null;
+ if(near){el.textContent=keys.KeyE?'PLANTING '+Math.floor(bombPlantProgress/2.6*100)+'%':'HOLD E TO PLANT AT '+near.name+' · '+(isMobile?'PLANT':'E');el.style.color='#f4c46a'}
+ else if(closest){el.textContent='SITE '+closest.site.name+' · '+Math.round(closest.d)+'m AWAY';el.style.color='#d5dce2'}
+ else{el.textContent='BOMB SITES UNAVAILABLE';el.style.color='#ff8d78'}
 }
 function plantBomb(site){
  const mesh=new THREE.Group();
@@ -1017,7 +1030,42 @@ function updateWeaponEffects(dt){
    if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();s.mesh.material.dispose();shellCasings.splice(i,1)}
  }
 }
-function update(dt){updateDustAtmosphere(dt);updateWeaponEffects(dt);updateProjectiles(dt);updateBombObjective(dt);const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;if(!plantedBomb)time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,dz);updatePlayerAvatar(dt,Math.hypot(dx,dz)>.012);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=keys.ShiftLeft?.29:.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
+let tacticalMapClock=0;
+function drawTacticalMap(dt){
+ tacticalMapClock-=dt;if(tacticalMapClock>0)return;tacticalMapClock=.12;
+ const canvas=$('tactical-map');if(!canvas||!mapLayout||!mapBounds)return;
+ const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,pad=22;
+ ctx.clearRect(0,0,w,h);ctx.fillStyle='#0a111bdc';ctx.fillRect(0,0,w,h);
+ const mapW=w-pad*2,mapH=h-pad*2;
+ const coord=(x,z)=>{
+  const long=mapLayout.axis==='x'?x:z,cross=mapLayout.axis==='x'?z:x;
+  const u=(long-mapLayout.minLong)/(mapLayout.maxLong-mapLayout.minLong||1);
+  const v=(cross-mapLayout.minCross)/(mapLayout.maxCross-mapLayout.minCross||1);
+  return [pad+u*mapW,pad+v*mapH];
+ };
+ // Tactical footprint and lane guides.
+ ctx.strokeStyle='#a9b6c455';ctx.lineWidth=2;ctx.strokeRect(pad,pad,mapW,mapH);
+ ctx.strokeStyle='#a9b6c422';ctx.setLineDash([5,7]);
+ for(let i=1;i<4;i++){const x=pad+mapW*i/4;ctx.beginPath();ctx.moveTo(x,pad);ctx.lineTo(x,pad+mapH);ctx.stroke()}
+ ctx.setLineDash([]);
+ objectiveSites.forEach(site=>{
+  const [x,y]=coord(site.position.x,site.position.z);
+  ctx.fillStyle=site.name==='A'?'#e5a64d':'#58b8e8';ctx.beginPath();ctx.arc(x,y,13,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle='#111820';ctx.font='bold 16px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(site.name,x,y);
+ });
+ bots.forEach(bot=>{
+  const [x,y]=coord(bot.position.x,bot.position.z);
+  ctx.fillStyle='#f15d56';ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fill();
+ });
+ const [px,py]=coord(camera.position.x,camera.position.z);
+ ctx.save();ctx.translate(px,py);ctx.rotate(-yaw);
+ ctx.fillStyle='#f7f5e9';ctx.strokeStyle='#101820';ctx.lineWidth=3;
+ ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(8,9);ctx.lineTo(0,5);ctx.lineTo(-8,9);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+ ctx.fillStyle='#dce4eb';ctx.font='bold 13px Arial';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText('DUST2',pad,5);
+ ctx.fillStyle='#f15d56';ctx.beginPath();ctx.arc(w-23,12,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#dce4eb';ctx.textAlign='right';ctx.fillText('ENEMY',w-34,5);
+}
+function update(dt){drawTacticalMap(dt);updateDustAtmosphere(dt);updateWeaponEffects(dt);updateProjectiles(dt);updateBombObjective(dt);const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;if(!plantedBomb)time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,dz);updatePlayerAvatar(dt,Math.hypot(dx,dz)>.012);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=keys.ShiftLeft?.29:.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
 
 if(touchFire)shoot();
 for(const b of bots){const targetPos=plantedBomb?plantedBomb.position:camera.position;let dx=targetPos.x-b.position.x,dz=targetPos.z-b.position.z,dist=Math.hypot(dx,dz);const moving=dist>(plantedBomb?1.8:7);let attacking=false;if(moving){const step=Math.min(1.1*dt,Math.max(0,dist-6.2));moveArenaEntity(b,dx/(dist||1)*step,dz/(dist||1)*step,.42)}else{b.userData.shoot-=dt;if(b.userData.shoot<=0){b.userData.shoot=1.3+Math.random()*1.2;attacking=true;if(Math.random()<.48)hurt(7+Math.random()*7)}}setEnemyAnimation(b,moving?'move':'attack',dt);const targetYaw=Math.atan2(dx,dz);const target=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),targetYaw);b.quaternion.slerp(target,1-Math.exp(-dt*9));}
