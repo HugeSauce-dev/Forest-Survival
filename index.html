@@ -157,6 +157,7 @@ const mapRaycaster=new THREE.Raycaster();
 const mapRoot=new THREE.Group();
 scene.add(mapRoot);
 const mapLoader=new GLTFLoader();
+function mapSpanY(object){const b=new THREE.Box3().setFromObject(object);return b.max.y-b.min.y;}
 mapLoader.load(dust2MapUrl,gltf=>{
  const model=gltf.scene;
  model.updateMatrixWorld(true);
@@ -170,8 +171,13 @@ mapLoader.load(dust2MapUrl,gltf=>{
  model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
  model.traverse(o=>{
   if(o.isMesh){
-   o.castShadow=false;
+   // Keep the imported Dust2 GLB as real depth-bearing geometry. Enable
+   // directional shading and desktop cast shadows so walls, arches, stairs,
+   // rooftops and props read as solid 3D structures rather than a flat scene.
+   o.castShadow=!isMobile;
    o.receiveShadow=!isMobile;
+   o.frustumCulled=true;
+   if(o.geometry && !o.geometry.attributes.normal) o.geometry.computeVertexNormals();
    if(o.material){
     const materials=Array.isArray(o.material)?o.material:[o.material];
     materials.forEach(m=>{const surfaceName=(m.name||'').toLowerCase();if(/sand|stone|concrete|wall|ground|floor|brick/.test(surfaceName)){m.roughness=Math.max(m.roughness??.8,.82);m.metalness=Math.min(m.metalness??0,.08)}m.envMapIntensity=.35;for(const key of ['map','emissiveMap']){const tex=m[key];if(tex){tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true}}for(const key of ['normalMap','roughnessMap','metalnessMap','aoMap','alphaMap','bumpMap']){const tex=m[key];if(tex){tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true}}m.side=THREE.DoubleSide;m.needsUpdate=true});if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();
@@ -180,6 +186,11 @@ mapLoader.load(dust2MapUrl,gltf=>{
  });
  mapRoot.add(model);
  mapRoot.updateMatrixWorld(true);
+ // Confirm the imported map contains actual 3D geometry and retain its full
+ // vertical range for camera clipping, fog and floor/collision queries.
+ let mapMeshCount=0, mapTriangleCount=0;
+ model.traverse(o=>{if(o.isMesh&&o.geometry){mapMeshCount++;const index=o.geometry.index;mapTriangleCount+=index?index.count/3:(o.geometry.attributes.position?.count||0)/3;}});
+ console.info('Dust2 3D geometry:',mapMeshCount,'meshes,',Math.round(mapTriangleCount),'triangles; vertical span:',mapSpanY(model).toFixed(2));
  // Build lightweight walk-blocking boxes from the imported map's solid architectural meshes.
  model.traverse(o=>{
   if(!o.isMesh||!o.geometry)return;
