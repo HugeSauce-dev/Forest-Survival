@@ -873,9 +873,12 @@ function start(){
   startInProgress=false;
  }
 }
-$('start').disabled=false;$('start').textContent='LOADING MAP · TAP TO QUEUE';$('hint').textContent='Loading Dust2 geometry and concrete surface textures…';$('start').onclick=start;
-// Mobile browsers may suppress the synthetic click after pointer capture. Start directly on touch release as well.
-$('start').addEventListener('pointerup',e=>{if(e.pointerType==='touch'){e.preventDefault();start();}});
+$('start').disabled=false;$('start').textContent='LOADING MAP · TAP TO QUEUE';$('hint').textContent='Loading Dust2 geometry and concrete surface textures…';
+// Start immediately on touch-down: some mobile browsers lose the synthetic click
+// when the overlay is hidden during the same pointer sequence. Keep click as the
+// keyboard/mouse fallback; start() is guarded against duplicate activation.
+$('start').addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){e.preventDefault();start();}},{passive:false});
+$('start').addEventListener('click',start);
 
 function ejectShell(){
  const casing=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.075,8),new THREE.MeshStandardMaterial({color:0xc69a42,metalness:.72,roughness:.32}));
