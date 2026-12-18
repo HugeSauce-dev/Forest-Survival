@@ -5,12 +5,12 @@
 <title>Counter-Strike 3D</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b10;color:#fff;font-family:Arial,Helvetica,sans-serif}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 4px #000}#top{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:18px;align-items:center;background:#101820d9;padding:9px 18px;border:1px solid #ffffff22;border-radius:8px;font-weight:700;font-size:13px;white-space:nowrap}.team{color:#e8b35b}#stats{position:absolute;bottom:18px;left:18px;background:#101820dc;padding:12px 16px;border-radius:8px;border:1px solid #ffffff22;font-size:14px;line-height:1.7}#weapon{position:absolute;right:20px;bottom:20px;text-align:right;font-weight:700;font-size:20px}#weapon small{display:block;font-size:12px;color:#bbb;margin-top:5px}#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:var(--gap,5px);width:auto;height:auto}#cross i{display:block;background:#eaf5e9;box-shadow:0 0 3px #000;border-radius:1px}#cross i:nth-child(odd){width:2px;height:7px}#cross i:nth-child(even){width:7px;height:2px}#cross.hit i{background:#f4c45e}#killfeed{position:absolute;right:18px;top:244px;display:flex;flex-direction:column;gap:5px;align-items:flex-end;font-size:12px;font-weight:700}#killfeed span{background:#101820d9;border-right:3px solid #d99b42;padding:7px 10px;border-radius:3px}#message{position:absolute;top:25%;left:50%;transform:translateX(-50%);font-size:22px;font-weight:bold;color:#f5d28b;text-align:center}#overlay{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#07111bd9,#07111bf2);z-index:5;text-align:center;padding:22px}#panel{max-width:520px;background:#111a23;border:1px solid #ffffff24;border-radius:14px;padding:28px;box-shadow:0 20px 70px #000}h1{margin:0 0 8px;font-size:36px;letter-spacing:2px}#panel p{color:#c1cbd2;line-height:1.5}button{background:#d99b42;color:#17120b;border:0;border-radius:7px;padding:14px 25px;font-weight:800;font-size:16px}#hint{font-size:12px;color:#9eabb5;margin-top:15px}#mobile{position:fixed;inset:0;display:none;pointer-events:none;z-index:3}.pad{position:absolute;bottom:24px;width:140px;height:140px;border-radius:50%;background:#ffffff18;border:1px solid #ffffff44;pointer-events:auto;touch-action:none}.stick{position:absolute;width:54px;height:54px;left:43px;top:43px;border-radius:50%;background:#ffffff55;border:1px solid #ffffff88}#move{left:20px}#fire,#reload{position:absolute;right:30px;pointer-events:auto;touch-action:none;border-radius:50%;width:64px;height:64px;background:#d99b42dd;color:#111;font-weight:bold;border:2px solid #fff6}#fire{bottom:185px}#reload{bottom:110px;width:48px;height:48px;font-size:11px}#plant{position:absolute;right:90px;bottom:110px;width:48px;height:48px;padding:0;font-size:11px;border-radius:50%;pointer-events:auto;touch-action:none;background:#58b8e8dd;color:#07111b;border:2px solid #fff6}#tactical-map{position:absolute;top:60px;right:12px;width:168px;height:168px;border:1px solid #ffffff55;border-radius:10px;background:#0b121bcc;box-shadow:0 5px 22px #0009;pointer-events:none}#mobile.on{display:block}@media(pointer:coarse){#tactical-map{top:58px;right:8px;width:116px;height:116px}#killfeed{top:182px;right:8px}#weapon{bottom:18px;right:15px;font-size:16px}#stats{bottom:18px;left:12px;padding:8px 10px}}
-</style>
+#cash{position:fixed;top:54px;left:14px;z-index:4;color:#ffd37a;font-weight:900;pointer-events:none}#shop-toggle{position:fixed;top:12px;left:14px;z-index:6;padding:9px 13px;font-size:12px;pointer-events:auto}#buy-menu{position:fixed;inset:0;z-index:10;display:none;place-items:center;background:#050a10ef;padding:14px;color:#fff}#buy-menu.open{display:grid}#buy-panel{width:min(760px,96vw);max-height:92vh;overflow:auto;background:#111a23;border:1px solid #ffffff35;border-radius:14px;padding:18px}#buy-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}#buy-head h2{margin:0;font-size:22px}#buy-balance{color:#ffd37a;font-weight:900}#buy-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.buy-card{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#1c2935;border:1px solid #ffffff20;border-radius:9px;padding:12px;text-align:left;color:#fff}.buy-card strong,.buy-card small{display:block}.buy-card small{color:#b8c4cd;margin-top:4px;font-size:11px}.buy-card em{font-style:normal;color:#ffd37a;font-weight:900}.buy-card:disabled{opacity:.45}#buy-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;color:#aebbc5;font-size:12px}@media(max-width:520px){.buy-card{padding:9px;display:block}.buy-card em{display:block;margin-top:7px}#buy-panel{padding:12px}#shop-toggle{top:auto;bottom:24px;left:50%;transform:translateX(-50%)}}</style>
 </head>
 <body>
 <div id="hud"><canvas id="tactical-map" width="336" height="336" aria-label="Tactical map showing player, enemies, and bomb sites"></canvas><div id="top"><span class="team">COUNTER-STRIKE 3D</span><span id="round">ROUND 1</span><span id="score">BLUE 0 : 0 RED</span><span id="clock">02:00</span></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="killfeed"></div><div id="stats">♥ <b id="health">100</b> &nbsp; ▰ <b id="armor">100</b><br><span id="status">Secure a site · Plant the bomb</span><br><span id="objective">OBJECTIVE: FIND SITE A OR B</span></div><div id="weapon">RIFLE <small><span id="ammo">30</span> / 90 &nbsp; • &nbsp; R reload</small></div><div id="message"></div></div>
-<div id="mobile"><div id="move" class="pad"><div class="stick"></div></div><button id="fire">FIRE</button><button id="reload">RELOAD</button><button id="plant">PLANT</button></div>
-<div id="overlay"><div id="panel"><h1>COUNTER-STRIKE 3D</h1><p>A tactical first-person team shooter prototype. Fight through a sandstone desert tactical arena inspired by classic three-lane bomb maps.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · 1–7 switch guns · R reload · E plant bomb · Shift sprint<br><b>Mobile:</b> Left pad move · Swipe screen to look · FIRE / PLANT buttons</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div></div></div>
+<div id="cash">$8000</div><button id="shop-toggle">BUY [B]</button><div id="buy-menu"><div id="buy-panel"><div id="buy-head"><h2>WEAPON BUY MENU</h2><span id="buy-balance">$8000</span></div><div id="buy-grid"></div><div id="buy-foot"><span>Choose a weapon to purchase and equip.</span><button id="buy-close">CLOSE</button></div></div></div><div id="mobile"><div id="move" class="pad"><div class="stick"></div></div><button id="fire">FIRE</button><button id="reload">RELOAD</button><button id="plant">PLANT</button></div>
+<div id="overlay"><div id="panel"><h1>COUNTER-STRIKE 3D</h1><p>A tactical first-person team shooter prototype. Fight through a sandstone desert tactical arena inspired by classic three-lane bomb maps.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · B buy weapons · R reload · E plant bomb · Shift sprint<br><b>Mobile:</b> Left pad move · Swipe screen to look · FIRE / PLANT buttons</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div></div></div>
 <script type="module">
 import * as THREE from 'three';
 import { Octree } from 'three/addons/math/Octree.js';
@@ -474,16 +474,17 @@ function attachEnemyAK(enemy){
 }
 function attachAKToAllEnemies(){bots.forEach(attachEnemyAK)}
 const weaponDefinitions=[
- {name:'AK-47',url:ak47ModelUrl,format:'gltf',length:1.18},
- {name:'P90',url:p90Url,format:'fbx',length:.92},
- {name:'PISTOL',url:pistolUrl,format:'fbx',length:.72},
- {name:'REVOLVER',url:revolverUrl,format:'fbx',length:.78},
- {name:'RIFLE',url:rifleUrl,format:'fbx',length:1.02},
- {name:'SHOTGUN',url:shotgunUrl,format:'fbx',length:1.08},
- {name:'SNIPER',url:sniperUrl,format:'fbx',length:1.18}
+ {name:'AK-47',url:ak47ModelUrl,format:'gltf',length:1.18,price:2700,mag:30,reserve:90,detail:'Automatic assault rifle'},
+ {name:'P90',url:p90Url,format:'fbx',length:.92,price:2350,mag:50,reserve:150,detail:'High-capacity automatic'},
+ {name:'PISTOL',url:pistolUrl,format:'fbx',length:.72,price:500,mag:15,reserve:45,detail:'Semi-automatic sidearm'},
+ {name:'REVOLVER',url:revolverUrl,format:'fbx',length:.78,price:900,mag:6,reserve:24,detail:'Heavy high-damage sidearm'},
+ {name:'RIFLE',url:rifleUrl,format:'fbx',length:1.02,price:2100,mag:30,reserve:90,detail:'Assault rifle'},
+ {name:'SHOTGUN',url:shotgunUrl,format:'fbx',length:1.08,price:1800,mag:8,reserve:32,detail:'Close-range weapon'},
+ {name:'SNIPER',url:sniperUrl,format:'fbx',length:1.18,price:4750,mag:10,reserve:30,detail:'Long-range precision rifle'}
 ];
 const weaponTemplates=new Array(weaponDefinitions.length).fill(null);
-let selectedWeapon=0;
+let selectedWeapon=2;
+let cash=8000,shopOpen=false;
 function mountWeapon(index){
  const template=weaponTemplates[index];if(!template)return;
  if(gun.userData.weaponModel)gun.remove(gun.userData.weaponModel);
@@ -514,12 +515,12 @@ function mountWeapon(index){
  gun.add(root);gun.userData.weaponModel=root;
  $('weapon').firstChild.textContent=weaponDefinitions[index].name+' ';
 }
-function selectWeapon(index){
- if(index<0||index>=weaponDefinitions.length||index===selectedWeapon)return;
- selectedWeapon=index;mountWeapon(index);ammo=index===0?30:index===1?50:index===2?15:index===3?6:index===4?30:index===5?8:10;
- reserve=index===0?90:index===1?150:index===2?45:index===3?24:index===4?90:index===5?32:30;
- updateHud();
-}
+function updateCash(){const value='$'+cash.toLocaleString('en-US');$('cash').textContent=value;$('buy-balance').textContent=value}
+function renderBuyMenu(){$('buy-grid').innerHTML=weaponDefinitions.map((w,i)=>'<button class="buy-card" data-weapon="'+i+'" '+(!weaponTemplates[i]||cash<w.price?'disabled':'')+'><span><strong>'+w.name+'</strong><small>'+w.detail+' · '+w.mag+' rounds</small></span><em>$'+w.price.toLocaleString('en-US')+'</em></button>').join('');updateCash()}
+function openBuyMenu(){if(shopOpen)return;shopOpen=true;mouseFire=false;touchFire=false;$('buy-menu').classList.add('open');renderBuyMenu()}
+function closeBuyMenu(){shopOpen=false;$('buy-menu').classList.remove('open');if(active&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.()}
+function buyWeapon(index){const w=weaponDefinitions[index];if(!w||!weaponTemplates[index]){$('buy-foot').firstElementChild.textContent='Weapon model is still loading.';return}if(cash<w.price){$('buy-foot').firstElementChild.textContent='Not enough cash for '+w.name+'.';return}cash-=w.price;selectedWeapon=index;mountWeapon(index);ammo=w.mag;reserve=w.reserve;reloading=false;reloadAnim=0;updateHud();renderBuyMenu();$('buy-foot').firstElementChild.textContent=w.name+' purchased and equipped.'}
+
 const gltfWeaponLoader=new GLTFLoader(),fbxWeaponLoader=new FBXLoader();
 weaponDefinitions.forEach((def,index)=>{
  const loader=def.format==='gltf'?gltfWeaponLoader:fbxWeaponLoader;
@@ -571,10 +572,10 @@ flashGlow.rotation.z=.7;muzzleFlash.add(flashCore,flashGlow);
 muzzleFlash.position.set(.36,-.31,-1.55);muzzleFlash.visible=false;gun.add(muzzleFlash);
 const muzzleLight=new THREE.PointLight(0xff9b32,0,3,2);muzzleLight.position.copy(muzzleFlash.position);gun.add(muzzleLight);
 gun.userData.muzzleFlash=muzzleFlash;gun.userData.muzzleLight=muzzleLight;
-let yaw=0,pitch=0,health=100,armor=100,ammo=30,reserve=90,scoreB=0,scoreR=0,round=1,time=120,active=false,reloading=false,lastShot=0,playerVel=new THREE.Vector3(),keys={},bots=[],last=performance.now(),moveTouch={x:0,y:0},touchFire=false,mouseFire=false;
+let yaw=0,pitch=0,health=100,armor=100,ammo=15,reserve=45,scoreB=0,scoreR=0,round=1,time=120,active=false,reloading=false,lastShot=0,playerVel=new THREE.Vector3(),keys={},bots=[],last=performance.now(),moveTouch={x:0,y:0},touchFire=false,mouseFire=false;
 let weaponKick=0,cameraRecoil=0,reloadAnim=0,muzzleTimer=0;
 const shellCasings=[];
-const $=id=>document.getElementById(id);function updateHud(){$('health').textContent=health;$('armor').textContent=armor;$('ammo').textContent=ammo;$('score').textContent='BLUE '+scoreB+' : '+scoreR+' RED';$('round').textContent='ROUND '+round;$('clock').textContent=String(Math.floor(time/60)).padStart(2,'0')+':'+String(Math.max(0,Math.floor(time%60))).padStart(2,'0')}
+const $=id=>document.getElementById(id);function updateHud(){$('health').textContent=health;$('armor').textContent=armor;$('ammo').textContent=ammo;$('score').textContent='BLUE '+scoreB+' : '+scoreR+' RED';$('round').textContent='ROUND '+round;$('clock').textContent=String(Math.floor(time/60)).padStart(2,'0')+':'+String(Math.max(0,Math.floor(time%60))).padStart(2,'0');updateCash()}
 // Lightweight synthesized game audio: no external sound files or extra downloads.
 let audioContext=null,masterGain=null,footstepClock=0,lastFootstep=0;
 function initAudio(){
@@ -869,7 +870,7 @@ function start(){
 $('start').disabled=true;$('start').textContent='LOADING MAP…';$('start').onclick=start;
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==renderer.domElement&&active&&matchMedia('(pointer:fine)').matches){/* click to resume aim */}});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.45,Math.min(1.45,pitch));camera.rotation.set(pitch,yaw,0,'YXZ')}});
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(/^Digit[1-7]$/.test(e.code)){selectWeapon(Number(e.code.slice(5))-1);}if(e.code==='KeyR')reload()});document.addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyB'){e.preventDefault();shopOpen?closeBuyMenu():openBuyMenu()}if(e.code==='KeyR')reload()});document.addEventListener('keyup',e=>keys[e.code]=false);
 renderer.domElement.addEventListener('click',()=>{if(active&&matchMedia('(pointer:fine)').matches&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.()});
 function ejectShell(){
  const casing=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.075,8),new THREE.MeshStandardMaterial({color:0xc69a42,metalness:.72,roughness:.32}));
@@ -1043,7 +1044,7 @@ function showHitMarker(){
  const cross=$('cross');cross.classList.add('hit');setTimeout(()=>cross.classList.remove('hit'),105);
 }
 function shoot(){
- if(!active||reloading)return;
+ if(!active||shopOpen||reloading)return;
  const fireRates=[100,75,210,420,145,650,850];
  const now=performance.now();if(now-lastShot<fireRates[selectedWeapon])return;lastShot=now;
  if(ammo<=0){playSound('empty');$('message').textContent='PRESS R TO RELOAD';return}
@@ -1082,9 +1083,9 @@ function shoot(){
    }
  }
 }
-function reload(){if(reloading||reserve<=0||ammo>=(selectedWeapon===0?30:selectedWeapon===1?50:selectedWeapon===2?15:selectedWeapon===3?6:selectedWeapon===4?30:selectedWeapon===5?8:10))return;initAudio();playSound('reload');reloading=true;reloadAnim=1;$('message').textContent='RELOADING';setTimeout(()=>{let cap=selectedWeapon===0?30:selectedWeapon===1?50:selectedWeapon===2?15:selectedWeapon===3?6:selectedWeapon===4?30:selectedWeapon===5?8:10;let n=Math.min(cap-ammo,reserve);ammo+=n;reserve-=n;reloading=false;reloadAnim=0;$('message').textContent='';updateHud()},selectedWeapon===0?1850:1300)}
-document.addEventListener('mousedown',e=>{if(e.button===0&&active){mouseFire=true;shoot()}});\ndocument.addEventListener('mouseup',e=>{if(e.button===0)mouseFire=false});\ndocument.addEventListener('blur',()=>{mouseFire=false;touchFire=false});\ndocument.addEventListener('contextmenu',e=>e.preventDefault());
-function endRound(win){playSound('round');active=false;if(win)scoreB++;else scoreR++;updateHud();$('message').textContent=win?'ROUND WON':'ROUND LOST';setTimeout(()=>{round++;health=100;armor=100;ammo=30;reserve=90;time=120;updateHud();$('overlay').style.display='grid';$('panel').querySelector('h1').textContent='ROUND '+round;$('panel').querySelector('p').textContent='Next round ready. Deploy when you are ready.';$('start').textContent='DEPLOY';$('message').textContent=''},1600)}
+function reload(){if(!active||shopOpen||reloading||reserve<=0||ammo>=weaponDefinitions[selectedWeapon].mag)return;initAudio();playSound('reload');reloading=true;reloadAnim=1;$('message').textContent='RELOADING';setTimeout(()=>{let cap=weaponDefinitions[selectedWeapon].mag;let n=Math.min(cap-ammo,reserve);ammo+=n;reserve-=n;reloading=false;reloadAnim=0;$('message').textContent='';updateHud()},selectedWeapon===0?1850:1300)}
+document.addEventListener('mousedown',e=>{if(e.button===0&&active&&!shopOpen){mouseFire=true;shoot()}});\ndocument.addEventListener('mouseup',e=>{if(e.button===0)mouseFire=false});\ndocument.addEventListener('blur',()=>{mouseFire=false;touchFire=false});\ndocument.addEventListener('contextmenu',e=>e.preventDefault());
+function endRound(win){playSound('round');active=false;if(win){scoreB++;cash+=3250}else{scoreR++;cash+=1400}updateHud();$('message').textContent=win?'ROUND WON':'ROUND LOST';setTimeout(()=>{round++;health=100;armor=100;ammo=weaponDefinitions[selectedWeapon].mag;reserve=weaponDefinitions[selectedWeapon].reserve;time=120;updateHud();$('overlay').style.display='grid';$('panel').querySelector('h1').textContent='ROUND '+round;$('panel').querySelector('p').textContent='Next round ready. Deploy when you are ready.';$('start').textContent='DEPLOY';$('message').textContent=''},1600)}
 function hurt(n){playSound('hurt');if(armor>0){let a=Math.min(armor,n*.6);armor-=a;n-=a}health=Math.max(0,health-n);updateHud();if(health<=0)endRound(false)}
 function moveArenaEntity(entity,dx,dz,radius=.38){
   const distance=Math.hypot(dx,dz);
@@ -1184,7 +1185,7 @@ function drawTacticalMap(dt){
  ctx.fillStyle='#dce4eb';ctx.font='bold 13px Arial';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText('DUST2',pad,5);
  ctx.fillStyle='#f15d56';ctx.beginPath();ctx.arc(w-23,12,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#dce4eb';ctx.textAlign='right';ctx.fillText('ENEMY',w-34,5);
 }
-function update(dt){drawTacticalMap(dt);updateDustAtmosphere(dt);updateWeaponEffects(dt);updateProjectiles(dt);updateBombObjective(dt);const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;if(!plantedBomb)time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,dz);updatePlayerAvatar(dt,Math.hypot(dx,dz)>.012);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=keys.ShiftLeft?.29:.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
+function update(dt){drawTacticalMap(dt);updateDustAtmosphere(dt);updateWeaponEffects(dt);if(shopOpen){updateHud();return}updateProjectiles(dt);updateBombObjective(dt);const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;if(!plantedBomb)time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,dz);updatePlayerAvatar(dt,Math.hypot(dx,dz)>.012);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=keys.ShiftLeft?.29:.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
 
 if(touchFire||mouseFire)shoot();
 for(const b of bots){const targetPos=plantedBomb?plantedBomb.position:camera.position;let dx=targetPos.x-b.position.x,dz=targetPos.z-b.position.z,dist=Math.hypot(dx,dz);const moving=dist>(plantedBomb?1.8:7);let attacking=false;if(moving){const step=Math.min(1.1*dt,Math.max(0,dist-6.2));moveArenaEntity(b,dx/(dist||1)*step,dz/(dist||1)*step,.42)}else{b.userData.shoot-=dt;if(b.userData.shoot<=0){b.userData.shoot=1.3+Math.random()*1.2;attacking=true;if(Math.random()<.48)hurt(7+Math.random()*7)}}setEnemyAnimation(b,moving?'move':'attack',dt);const targetYaw=Math.atan2(dx,dz);const target=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),targetYaw);b.quaternion.slerp(target,1-Math.exp(-dt*9));}
@@ -1201,5 +1202,5 @@ renderer.domElement.addEventListener('pointerdown',e=>{if(!active||e.pointerType
 renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId!==lookPointer)return;const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;lastLookX=e.clientX;lastLookY=e.clientY;const sensitivity=.004;yaw-=dx*sensitivity;pitch=THREE.MathUtils.clamp(pitch-dy*sensitivity,-1.45,1.45);camera.rotation.set(pitch,yaw,0,'YXZ')});
 function stopLook(e){if(e.pointerId===lookPointer)lookPointer=null}
 renderer.domElement.addEventListener('pointerup',stopLook);renderer.domElement.addEventListener('pointercancel',stopLook);
-$('fire').addEventListener('pointerdown',e=>{e.preventDefault();touchFire=true});$('fire').addEventListener('pointerup',()=>touchFire=false);$('fire').addEventListener('pointercancel',()=>touchFire=false);$('reload').addEventListener('click',reload);$('plant').addEventListener('pointerdown',e=>{e.preventDefault();keys.KeyE=true});$('plant').addEventListener('pointerup',()=>keys.KeyE=false);$('plant').addEventListener('pointercancel',()=>keys.KeyE=false);
+$('shop-toggle').addEventListener('click',()=>shopOpen?closeBuyMenu():openBuyMenu());$('buy-close').addEventListener('click',closeBuyMenu);$('buy-grid').addEventListener('click',e=>{const card=e.target.closest('[data-weapon]');if(card)buyWeapon(Number(card.dataset.weapon))});$('fire').addEventListener('pointerdown',e=>{e.preventDefault();if(!shopOpen)touchFire=true});$('fire').addEventListener('pointerup',()=>touchFire=false);$('fire').addEventListener('pointercancel',()=>touchFire=false);$('reload').addEventListener('click',reload);$('plant').addEventListener('pointerdown',e=>{e.preventDefault();keys.KeyE=true});$('plant').addEventListener('pointerup',()=>keys.KeyE=false);$('plant').addEventListener('pointercancel',()=>keys.KeyE=false);
 </script></body></html>
