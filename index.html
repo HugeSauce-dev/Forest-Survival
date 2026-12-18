@@ -17,9 +17,16 @@ import * as THREE from 'three';
 import soldierModelUrl from './american_soldier_rigged.glb?url';
 import ak47ModelUrl from './rifle__ak-47_ver.2_weapon_model_cs2.glb?url';
 import dust2MapUrl from './de_dust2_-_cs_map.glb?url';
+import locomotionUrl from './a1-locomotion.glb?url';
+import idlePackUrl from './a2-idles.glb?url';
+import jumpPackUrl from './a4-jumps-climbing.glb?url';
+import actionPackUrl from './a6-actions.glb?url';
+import combatPackUrl from './a8-weapon-combat.glb?url';
+import desertSoldierUrl from './desert-soldier.glb?url';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
-let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null;
+let soldierTemplate=null, soldierClips=[], enemyAKTemplate=null, desertSoldierTemplate=null;
+const animationPackUrls=[locomotionUrl,idlePackUrl,jumpPackUrl,actionPackUrl,combatPackUrl];
 const soldierLoader=new GLTFLoader();
 soldierLoader.load(soldierModelUrl, gltf=>{
   soldierTemplate=gltf.scene;
@@ -27,6 +34,20 @@ soldierLoader.load(soldierModelUrl, gltf=>{
   bots.forEach(applySoldierModel);
   console.info('American Soldier GLB loaded', soldierClips.length, 'animation clips');
 }, undefined, err=>console.error('Could not load american_soldier_rigged.glb',err));
+ // Load the repository's animation libraries. Clips are filtered against the
+ // active soldier skeleton before playback, so mismatched tracks are ignored.
+ Promise.all(animationPackUrls.map(url=>new Promise(resolve=>{
+  soldierLoader.load(url,gltf=>resolve(gltf.animations||[]),undefined,err=>{console.warn('Animation pack unavailable',url,err);resolve([])});
+ }))).then(groups=>{
+  const existing=new Set(soldierClips.map(c=>c.name));
+  groups.flat().forEach(clip=>{if(!existing.has(clip.name)){soldierClips.push(clip);existing.add(clip.name)}});
+  bots.forEach(applySoldierModel);
+  console.info('Animation libraries loaded',soldierClips.length,'clips');
+ });
+ soldierLoader.load(desertSoldierUrl,gltf=>{
+  desertSoldierTemplate=gltf.scene;
+  console.info('Desert soldier variant loaded');
+ },undefined,err=>console.warn('Desert soldier variant unavailable',err));
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9eb4c1);scene.fog=new THREE.Fog(0x9eb4c1,35,105);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,180);camera.position.set(0,1.7,19.5);
 const isMobile=matchMedia('(pointer:coarse)').matches||innerWidth<800;const renderer=new THREE.WebGLRenderer({antialias:!isMobile,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.2:1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
@@ -134,7 +155,7 @@ function findWalkableSpawn(model,bounds){
     floorRay.set(new THREE.Vector3(px,35,pz),new THREE.Vector3(0,-1,0));
     const hits=floorRay.intersectObject(model,true);
     const floor=hits.find(h=>h.face&&h.point.y<2.5&&h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).y>.65);
-    if(!floor||!mapWallClear(px,pz,.55))continue;
+    if(!floor||!mapWallClear(px,pz,.55,floor.point.y))continue;
     const score=px*px+pz*pz;
     if(score<bestScore){bestScore=score;best=new THREE.Vector3(px,floor.point.y+.02,pz)}
    }
@@ -215,7 +236,8 @@ const $=id=>document.getElementById(id);function updateHud(){$('health').textCon
 function applySoldierModel(g){
  if(!soldierTemplate||!g)return;
  while(g.children.length)g.remove(g.children[0]);
- const model=cloneSkinned(soldierTemplate);
+ const source=(g.userData.variant==='desert'&&desertSoldierTemplate)?desertSoldierTemplate:soldierTemplate;
+ const model=cloneSkinned(source);
  model.updateMatrixWorld(true);
  let bounds=new THREE.Box3().setFromObject(model), size=bounds.getSize(new THREE.Vector3());
  if(size.y>0){
@@ -305,12 +327,31 @@ function makeBot(i){
  const legs=new THREE.Mesh(new THREE.BoxGeometry(.62,.75,.34),vest);legs.position.y=.42;g.add(legs);
  const gunMesh=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.7),metal);gunMesh.position.set(.42,1.25,-.3);g.add(gunMesh);
  g.position.set((i%2?1:-1)*(7+Math.random()*5)*.78,0,-(17+Math.random()*8)*.78);
- g.userData={hp:100,shoot:1+Math.random()*2,side:Math.random()*6.28};
+ g.userData={hp:100,shoot:1+Math.random()*2,side:Math.random()*6.28,variant:i%2?'desert':'american'};
  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
  scene.add(g);bots.push(g);
  applySoldierModel(g);
 }
-function spawnBots(){bots.forEach(b=>scene.remove(b));bots=[];for(let i=0;i<6;i++)makeBot(i)}
+function findBotSpawn(index){
+ const center=playerSpawn||new THREE.Vector3(0,0,0);
+ for(let attempt=0;attempt<90;attempt++){
+  const angle=(index/6)*Math.PI*2+Math.random()*.8;
+  const distance=8+Math.random()*11;
+  const x=THREE.MathUtils.clamp(center.x+Math.cos(angle)*distance,mapBounds.min.x+1,mapBounds.max.x-1);
+  const z=THREE.MathUtils.clamp(center.z+Math.sin(angle)*distance,mapBounds.min.z+1,mapBounds.max.z-1);
+  const y=floorHeightAt(x,z);
+  if(y!==null&&mapWallClear(x,z,.55,y))return new THREE.Vector3(x,y,z);
+ }
+ return center.clone().add(new THREE.Vector3((index%2?1:-1)*4,0,-8));
+}
+function spawnBots(){
+ bots.forEach(b=>scene.remove(b));bots=[];
+ for(let i=0;i<6;i++){
+  makeBot(i);
+  const spawn=findBotSpawn(i);
+  bots[i].position.copy(spawn);
+ }
+}
 function start(){if(!mapReady){$('hint').textContent='Loading Dust2 map… please wait.';return}active=true;$('overlay').style.display='none';$('mobile').classList.add('on');spawnBots();if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();last=performance.now()}
 $('start').disabled=true;$('start').textContent='LOADING MAP…';$('start').onclick=start;
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==renderer.domElement&&active&&matchMedia('(pointer:fine)').matches){/* click to resume aim */}});
