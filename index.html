@@ -324,7 +324,7 @@ mapLoader.load(dust2MapUrl,gltf=>{
   mapReady=true;
   setupPlayerAvatar();
   createObjectiveSites();
-  addDesertSurfaceDetail(mapBounds);
+  // Keep the imported Dust2 GLB unobstructed; skip procedural surface meshes.
   addDustAtmosphere(mapBounds);
   $('start').disabled=false;
   $('start').textContent='DEPLOY';
