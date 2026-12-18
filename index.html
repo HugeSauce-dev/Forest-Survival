@@ -266,7 +266,7 @@ cloudLayer.renderOrder=1;scene.add(cloudLayer);
 const sunGlow=new THREE.Mesh(new THREE.SphereGeometry(2.1,20,16),new THREE.MeshBasicMaterial({color:0xffe6b5,toneMapped:false}));
 sunGlow.position.copy(skySunDirection).multiplyScalar(360);scene.add(sunGlow);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,1200);camera.position.set(0,1.7,19.5);
-const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?.62:1.15));renderer.shadowMap.enabled=!isMobile;renderer.shadowMap.type=THREE.BasicShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;renderer.domElement.id='game-canvas';renderer.domElement.setAttribute('aria-label','Dust2 3D game view');document.body.prepend(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false,stencil:false});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?.82:1.15));renderer.shadowMap.enabled=!isMobile;renderer.shadowMap.type=THREE.BasicShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;renderer.domElement.id='game-canvas';renderer.domElement.setAttribute('aria-label','Dust2 3D game view');document.body.prepend(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xdcecff,0x66513a,2.15));const sun=new THREE.DirectionalLight(0xffdfb0,2.8);sun.position.copy(skySunDirection).multiplyScalar(55);sun.castShadow=!isMobile;sun.shadow.mapSize.set(512,512);sun.shadow.camera.left=-44;sun.shadow.camera.right=44;sun.shadow.camera.top=44;sun.shadow.camera.bottom=-44;sun.shadow.camera.near=.5;sun.shadow.camera.far=110;sun.shadow.bias=-.00018;sun.shadow.normalBias=.025;scene.add(sun);const desertFill=new THREE.DirectionalLight(0xa9c5dc,.62);desertFill.position.set(22,13,-24);scene.add(desertFill);
 const materialCache=new Map(),boxGeometryCache=new Map(),cylinderGeometryCache=new Map();
 let dustParticles=null,dustParticlePositions=null;
@@ -416,8 +416,10 @@ mapLoader.load(dust2MapUrl,gltf=>{
    // Keep the imported Dust2 GLB as real depth-bearing geometry. Enable
    // directional shading and desktop cast shadows so walls, arches, stairs,
    // rooftops and props read as solid 3D structures rather than a flat scene.
-   o.castShadow=!isMobile;
-   o.receiveShadow=!isMobile;
+   o.castShadow=false;
+   o.receiveShadow=false;
+   // Preserve the imported mesh depth and surface shading on mobile; do not
+   // flatten or replace GLB geometry with a 2D preview or procedural plane.
    // Community GLB exports sometimes contain stale or oversized local
    // bounding spheres after nested node transforms. Keep map meshes drawable
    // until the player is safely inside the level; this avoids entire walls
@@ -425,6 +427,8 @@ mapLoader.load(dust2MapUrl,gltf=>{
    o.visible=true;
    o.frustumCulled=false;
    if(o.geometry){
+    // Normalize missing or invalid bounds so every imported wall, stair,
+    // arch and floor section participates in perspective rendering/raycasting.
     if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();
     o.geometry.computeBoundingSphere();
     o.geometry.computeBoundingBox();
@@ -1019,6 +1023,9 @@ function start(){
   // This prevents the transition from entering an active round with a stale,
   // blocked, or missing spawn position.
   if(!resetPlayerToSpawn())throw new Error('The selected spawn is no longer safe');
+  // Keep the camera's clipping range wide enough for the full imported 3D arena.
+  camera.near=.05;
+  camera.far=Math.max(1200,mapBounds?mapBounds.getSize(new THREE.Vector3()).length()*3:1200);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld(true);
   if(playerAvatar){playerAvatar.visible=true;playerAvatar.position.set(playerSpawn.x,playerSpawn.y,playerSpawn.z);playerAvatar.rotation.y=yaw+Math.PI;}
@@ -1473,7 +1480,7 @@ function loop(now){
  requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?.72:1.15))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?.82:1.15))});
 // Touch joysticks
 function pad(id,kind){const el=$(id),stick=el.querySelector('.stick');let pid=null;el.addEventListener('pointerdown',e=>{pid=e.pointerId;el.setPointerCapture(pid);move(e)});el.addEventListener('pointermove',e=>{if(e.pointerId===pid)move(e)});function move(e){let r=el.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),k=Math.min(1,48/(len||1));stick.style.transform='translate('+dx*k+'px,'+dy*k+'px)';if(kind==='move')moveTouch={x:dx*k/48,y:dy*k/48};else lookTouch={x:dx*k/48,y:dy*k/48}}function end(){pid=null;stick.style.transform='';if(kind==='move')moveTouch={x:0,y:0};else lookTouch={x:0,y:0}}el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end)}
 pad('move','move');
