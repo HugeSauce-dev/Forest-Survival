@@ -471,7 +471,15 @@ function mountWeapon(index){
  // Normalize every imported weapon to a consistent first-person length and
  // point its long axis down the camera's -Z viewing direction.
  root.scale.setScalar(weaponDefinitions[index].length/longest);
- root.rotation.y=size.x>size.z?Math.PI/2:Math.PI;
+ // Imported weapon packs do not share a forward axis. Rotate the model's
+ // longest dimension onto the camera's -Z aim axis, including Y-up FBX guns.
+ if(size.y>=size.x&&size.y>=size.z){
+  root.rotation.x=-Math.PI/2;
+ }else if(size.x>=size.z){
+  root.rotation.y=Math.PI/2;
+ }else{
+  root.rotation.y=Math.PI;
+ }
  root.updateMatrixWorld(true);
  const fitted=new THREE.Box3().setFromObject(root),center=fitted.getCenter(new THREE.Vector3());
  root.position.set(.34-center.x,-.32-center.y,-.78-center.z);
