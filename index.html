@@ -80,7 +80,7 @@ const skyDome=new Sky();skyDome.scale.setScalar(450);skyDome.material.uniforms.t
 const skySunDirection=new THREE.Vector3(-.43,.78,.46).normalize();
 skyDome.material.uniforms.sunPosition.value.copy(skySunDirection).multiplyScalar(1000);
 function createDesertCloudTexture(){
- const canvas=document.createElement('canvas');canvas.width=1536;canvas.height=768;
+ const canvas=document.createElement('canvas');canvas.width=isMobile?768:1024;canvas.height=isMobile?384:512;
  const ctx=canvas.getContext('2d');
  const cloud=(x,y,rx,ry,alpha)=>{
   const g=ctx.createRadialGradient(x,y,Math.min(rx,ry)*.08,x,y,Math.max(rx,ry));
@@ -101,13 +101,13 @@ cloudLayer.renderOrder=1;scene.add(cloudLayer);
 const sunGlow=new THREE.Mesh(new THREE.SphereGeometry(2.1,20,16),new THREE.MeshBasicMaterial({color:0xffe6b5,toneMapped:false}));
 sunGlow.position.copy(skySunDirection).multiplyScalar(360);scene.add(sunGlow);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,180);camera.position.set(0,1.7,19.5);
-const isMobile=matchMedia('(pointer:coarse)').matches||innerWidth<800;const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?.85:1.25));renderer.shadowMap.enabled=!isMobile;renderer.shadowMap.type=THREE.BasicShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
+const isMobile=matchMedia('(pointer:coarse)').matches||innerWidth<800;const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?.72:1.15));renderer.shadowMap.enabled=!isMobile;renderer.shadowMap.type=THREE.BasicShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xdcecff,0x66513a,2.15));const sun=new THREE.DirectionalLight(0xffdfb0,2.8);sun.position.copy(skySunDirection).multiplyScalar(55);sun.castShadow=!isMobile;sun.shadow.mapSize.set(512,512);sun.shadow.camera.left=-44;sun.shadow.camera.right=44;sun.shadow.camera.top=44;sun.shadow.camera.bottom=-44;sun.shadow.camera.near=.5;sun.shadow.camera.far=110;sun.shadow.bias=-.00018;sun.shadow.normalBias=.025;scene.add(sun);const desertFill=new THREE.DirectionalLight(0xa9c5dc,.62);desertFill.position.set(22,13,-24);scene.add(desertFill);
 const materialCache=new Map(),boxGeometryCache=new Map(),cylinderGeometryCache=new Map();
 let dustParticles=null,dustParticlePositions=null;
 function addDustAtmosphere(bounds){
  if(dustParticles){scene.remove(dustParticles);dustParticles.geometry.dispose();dustParticles.material.dispose()}
- const count=isMobile?18:55,positions=new Float32Array(count*3);
+ const count=isMobile?12:40,positions=new Float32Array(count*3);
  const span=bounds.getSize(new THREE.Vector3());
  for(let i=0;i<count;i++){
   positions[i*3]=bounds.min.x+Math.random()*span.x;
@@ -206,7 +206,7 @@ new THREE.TextureLoader().load(concreteDetailUrl,texture=>{
  texture.colorSpace=THREE.SRGBColorSpace;
  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
  texture.repeat.set(2,2);
- texture.anisotropy=Math.min(isMobile?2:8,renderer.capabilities.getMaxAnisotropy());
+ texture.anisotropy=Math.min(isMobile?2:4,renderer.capabilities.getMaxAnisotropy());
  texture.minFilter=THREE.LinearMipmapLinearFilter;
  texture.magFilter=THREE.LinearFilter;
  texture.generateMipmaps=true;
@@ -235,7 +235,7 @@ mapLoader.load(dust2MapUrl,gltf=>{
    if(o.geometry && !o.geometry.attributes.normal) o.geometry.computeVertexNormals();
    if(o.material){
     const materials=Array.isArray(o.material)?o.material:[o.material];
-    materials.forEach(m=>{const surfaceName=(m.name||'').toLowerCase();if(/sand|stone|concrete|wall|ground|floor|brick/.test(surfaceName)){m.roughness=Math.max(m.roughness??.8,.82);m.metalness=Math.min(m.metalness??0,.08)}m.envMapIntensity=.35;for(const key of ['map','emissiveMap']){const tex=m[key];if(tex){tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true}}for(const key of ['normalMap','roughnessMap','metalnessMap','aoMap','alphaMap','bumpMap']){const tex=m[key];if(tex){tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true}}m.side=THREE.DoubleSide;m.needsUpdate=true});if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();
+    materials.forEach(m=>{const surfaceName=(m.name||'').toLowerCase();if(/sand|stone|concrete|wall|ground|floor|brick/.test(surfaceName)){m.roughness=Math.max(m.roughness??.8,.82);m.metalness=Math.min(m.metalness??0,.08)}m.envMapIntensity=.35;for(const key of ['map','emissiveMap']){const tex=m[key];if(tex){tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(isMobile?2:4,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true}}for(const key of ['normalMap','roughnessMap','metalnessMap','aoMap','alphaMap','bumpMap']){const tex=m[key];if(tex){tex.anisotropy=Math.min(isMobile?2:4,renderer.capabilities.getMaxAnisotropy());tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true}}m.side=THREE.DoubleSide;m.needsUpdate=true});if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();
    }
   }
  });
@@ -1138,9 +1138,9 @@ function update(dt){drawTacticalMap(dt);updateDustAtmosphere(dt);updateWeaponEff
 if(touchFire)shoot();
 for(const b of bots){const targetPos=plantedBomb?plantedBomb.position:camera.position;let dx=targetPos.x-b.position.x,dz=targetPos.z-b.position.z,dist=Math.hypot(dx,dz);const moving=dist>(plantedBomb?1.8:7);let attacking=false;if(moving){const step=Math.min(1.1*dt,Math.max(0,dist-6.2));moveArenaEntity(b,dx/(dist||1)*step,dz/(dist||1)*step,.42)}else{b.userData.shoot-=dt;if(b.userData.shoot<=0){b.userData.shoot=1.3+Math.random()*1.2;attacking=true;if(Math.random()<.48)hurt(7+Math.random()*7)}}setEnemyAnimation(b,moving?'move':'attack',dt);const targetYaw=Math.atan2(dx,dz);const target=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),targetYaw);b.quaternion.slerp(target,1-Math.exp(-dt*9));}
 updateHud();updateObjectiveHud()}
-let lastRender=0;const renderInterval=isMobile?1000/45:0;
+let lastRender=0;const renderInterval=isMobile?1000/40:0;
 function loop(now){let dt=Math.min((now-last)/1000,.04);last=now;update(dt);if(!renderInterval||now-lastRender>=renderInterval){renderer.render(scene,camera);lastRender=now}requestAnimationFrame(loop)}requestAnimationFrame(loop);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?.85:1.25))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?.72:1.15))});
 // Touch joysticks
 function pad(id,kind){const el=$(id),stick=el.querySelector('.stick');let pid=null;el.addEventListener('pointerdown',e=>{pid=e.pointerId;el.setPointerCapture(pid);move(e)});el.addEventListener('pointermove',e=>{if(e.pointerId===pid)move(e)});function move(e){let r=el.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),k=Math.min(1,48/(len||1));stick.style.transform='translate('+dx*k+'px,'+dy*k+'px)';if(kind==='move')moveTouch={x:dx*k/48,y:dy*k/48};else lookTouch={x:dx*k/48,y:dy*k/48}}function end(){pid=null;stick.style.transform='';if(kind==='move')moveTouch={x:0,y:0};else lookTouch={x:0,y:0}}el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end)}
 pad('move','move');
