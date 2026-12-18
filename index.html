@@ -776,31 +776,33 @@ function applySoldierModel(g){
  }
  model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
  g.add(model);
- const mixer=new THREE.AnimationMixer(model);
- const clips=soldierClips;
- const findClip=pattern=>clips.find(a=>pattern.test(a.name));
- const idleClip=findClip(/idle|stand|breath/i);
- const walkClip=findClip(/walk|walking|jog|run|running|move|locomotion/i);
- const aimClip=findClip(/aim|rifle|shoot|combat|fire/i);
+ const mixer=new THREE.AnimationMixer(model), clips=soldierClips;
+ const pick=patterns=>{
+   for(const pattern of patterns){
+     const found=clips.find(clip=>pattern.test(clip.name));
+     if(found)return found;
+   }
+   return null;
+ };
+ // Use the complete animation-pack clips on enemies: locomotion animates the
+ // whole soldier, while combat clips drive the upper body and weapon posture.
+ const idleClip=pick([/idle.*(rifle|weapon|combat)/i,/idle|stand|breath/i]);
+ const walkClip=pick([/walk.*(rifle|weapon|combat)/i,/walk|walking|jog|run|running|move|locomotion/i]);
+ const attackClip=pick([/shoot|fire|attack|combat|rifle.*(aim|fire)/i,/aim/i]);
  const actions={};
  if(idleClip)actions.idle=mixer.clipAction(idleClip);
- // Keep locomotion on the lower body: many soldier walk clips swing the
- // rifle arms aggressively. Remove upper-body tracks from the walk action.
  if(walkClip){
-   const lowerBodyTracks=walkClip.tracks.filter(track=>{
-     const path=track.name.toLowerCase(),bone=path.split('.')[0];
-     const upperBody=/(left|right)?(arm|shoulder|elbow|wrist|hand|clavicle|weapon|rifle)/i.test(bone);
-     const rootDrift=/(hips|root|armature)/i.test(bone)&&/\.position$/i.test(path);
-     return !upperBody&&!rootDrift;
+   const tracks=walkClip.tracks.filter(track=>{
+     const path=track.name.toLowerCase();
+     // Keep all body/arm/hand animation but remove root translation so the
+     // AI movement system, not the animation, controls world position.
+     return !(/(hips|root|armature)/i.test(path)&&/\.position$/i.test(path));
    });
-   // Only accept a real leg cycle; otherwise use the procedural fallback below.
-   if(lowerBodyTracks.some(track=>/(upleg|thigh|leg|calf|knee|foot|ankle)/i.test(track.name))){
-     const lowerBodyClip=new THREE.AnimationClip(walkClip.name+'_lower_body',walkClip.duration,lowerBodyTracks);
-     actions.move=mixer.clipAction(lowerBodyClip);
-   }
+   if(tracks.length)actions.move=mixer.clipAction(new THREE.AnimationClip(walkClip.name+'_enemy_full_body',walkClip.duration,tracks));
  }
- if(aimClip)actions.aim=mixer.clipAction(aimClip);
- const initial=actions.idle||actions.aim||actions.move;
+ if(attackClip)actions.attack=mixer.clipAction(attackClip);
+ if(!actions.attack&&actions.move)actions.attack=actions.move;
+ const initial=actions.idle||actions.move||actions.attack;
  if(initial)initial.reset().setEffectiveWeight(1).play();
  for(const action of Object.values(actions))if(action!==initial)action.enabled=true;
  const bones=[];
@@ -826,18 +828,16 @@ function applySoldierModel(g){
  attachEnemyAK(g);
 }
 function setEnemyAnimation(g,state,dt){
- const data=g.userData;
+ const data=g.userData,actions=data.actions||{};
  data.animTime=(data.animTime||0)+dt;
- const actions=data.actions||{};
- const desired=state==='move'?(actions.move||actions.aim||actions.idle):(state==='attack'?(actions.aim||actions.idle||actions.move):(actions.idle||actions.aim||actions.move));
+ const desired=state==='move'?(actions.move||actions.idle||actions.attack):(state==='attack'?(actions.attack||actions.idle||actions.move):(actions.idle||actions.move||actions.attack));
  if(desired&&desired!==data.activeAction){
-   desired.reset().setEffectiveTimeScale(state==='move'?.78:1).setEffectiveWeight(1).fadeIn(.24).play();
-   if(data.activeAction)data.activeAction.fadeOut(.24);
+   desired.reset().setEffectiveTimeScale(state==='move'?.88:1).setEffectiveWeight(1).fadeIn(.22).play();
+   if(data.activeAction)data.activeAction.fadeOut(.22);
    data.activeAction=desired;
  }
  if(data.mixer)data.mixer.update(dt);
- // Procedural fallback only when the model has no locomotion clip.
- // Arms are deliberately held steady; never apply a running swing to them.
+ // Procedural movement is only a fallback when the animation library has no walk cycle.
  if(!actions.move){
    const swing=state==='move'?Math.sin(data.animTime*7)*.42:Math.sin(data.animTime*1.7)*.025;
    for(const item of data.proceduralBones||[]){
