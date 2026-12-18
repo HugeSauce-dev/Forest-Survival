@@ -1274,13 +1274,23 @@ function moveArenaEntity(entity,dx,dz,radius=.38){
   }
   function canOccupy(nx,nz){
    if(!insideMap(nx,nz))return false;
+   // Characters are solid to one another as well as to the level. This keeps
+   // bots from walking through the player, each other, or the visible rig.
+   const actorGap=radius+.42;
+   if(isPlayer){
+    for(const bot of bots)if(Math.hypot(nx-bot.position.x,nz-bot.position.z)<actorGap)return false;
+   }else{
+    if(Math.hypot(nx-camera.position.x,nz-camera.position.z)<actorGap)return false;
+    for(const bot of bots)if(bot!==entity&&Math.hypot(nx-bot.position.x,nz-bot.position.z)<radius+.42)return false;
+   }
    if(mapOctreeReady){
-    // Full-height capsule collision against the transformed Dust2 triangle
-    // octree. The radius includes shoulders/gear so the camera cannot pass
-    // through a wall while the visible soldier body is still beside it.
+    // Use the actual entity's base height. Only the local player receives the
+    // jump offset; previously the global jump height could lift bot capsules
+    // off the ground and let their models clip through low map geometry.
+    const jumpOffset=isPlayer?jumpHeight:0;
     mapCollisionCapsule.radius=radius;
-    mapCollisionCapsule.start.set(nx,baseY+jumpHeight+radius+.025,nz);
-    mapCollisionCapsule.end.set(nx,baseY+jumpHeight+1.72-radius,nz);
+    mapCollisionCapsule.start.set(nx,baseY+jumpOffset+radius+.025,nz);
+    mapCollisionCapsule.end.set(nx,baseY+jumpOffset+1.72-radius,nz);
     const collision=mapOctree.capsuleIntersect(mapCollisionCapsule);
     return collision===false||collision===null;
    }
@@ -1292,14 +1302,15 @@ function moveArenaEntity(entity,dx,dz,radius=.38){
    const nextX=x+sx;if(canOccupy(nextX,z))x=nextX;
    const nextZ=z+sz;if(canOccupy(x,nextZ))z=nextZ;
    const ground=floorHeightAt(x,z,.42,baseY);
-   // Require a walkable surface; restore the last safe position at pits/edges.
-   if(ground===null||ground<baseY-.72){x=previousX;z=previousZ;baseY=previousY;break}
+   // Follow the actual walkable triangle under each actor. Reject sudden drops
+   // and steep/unsupported edges instead of letting feet sink through floors.
+   if(ground===null||ground<baseY-.24||ground>baseY+.42){x=previousX;z=previousZ;baseY=previousY;break}
    baseY=ground;
   }
   // Final guard: never commit a position whose full player capsule overlaps
   // imported map triangles. Restore the last accepted position if a numerical
   // edge case or unusually large frame delta bypassed a substep.
-  if(mapOctreeReady&&!canOccupy(x,z)){
+  if(!canOccupy(x,z)){
    x=entity.position.x;z=entity.position.z;
    baseY=isPlayer?entity.position.y-playerEyeHeight-jumpHeight:entity.position.y;
   }
