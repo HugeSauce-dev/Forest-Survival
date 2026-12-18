@@ -463,15 +463,22 @@ mapLoader.load(dust2MapUrl,gltf=>{
  camera.near=.05;
  camera.far=Math.max(1200,mapSpan.length()*3);
  camera.updateProjectionMatrix();
+ // Show the entire imported Dust2 arena on the DEPLOY screen instead of
+ // leaving the camera at ground level inside a wall or facing a nearby surface.
+ // start() restores the validated first-person spawn when the player deploys.
+ const previewCenter=mapBounds.getCenter(new THREE.Vector3());
+ const previewDistance=Math.max(mapSpan.x,mapSpan.z)*1.7;
+ camera.position.set(previewCenter.x,previewCenter.y+previewDistance*.78,previewCenter.z+previewDistance*.92);
+ camera.lookAt(previewCenter);
+ camera.updateMatrixWorld(true);
  scene.fog.near=Math.max(48,mapSpan.length()*.55);
  scene.fog.far=Math.max(135,mapSpan.length()*1.55);
  playerSpawn=findWalkableSpawn(model,mapBounds);
  if(playerSpawn){
-  camera.position.copy(playerSpawn);
-  camera.position.y+=playerEyeHeight;
+  // Preserve the elevated map preview until DEPLOY; start() switches to
+  // the validated player spawn and first-person camera.
   // Face from the T-side spawn down the map's long axis toward the opposite team.
   yaw=mapLayout?.axis==='x'?-Math.PI/2:Math.PI;
-  camera.rotation.set(pitch,yaw,0,'YXZ');
   mapReady=true;
   $('deploy-status').classList.add('ready');
   $('deploy-status-label').textContent='READY TO DEPLOY';
