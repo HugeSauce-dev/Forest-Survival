@@ -54,9 +54,9 @@ button:active{filter:brightness(.9);transform:translateY(1px)}
 
 #smoke{position:absolute;right:30px;bottom:32px;pointer-events:auto;touch-action:none;border-radius:50%;width:58px;height:58px;padding:0;background:#aeb7b4e8;color:#18201f;font-size:10px;font-weight:900;border:2px solid #fff8}
 @media(max-width:520px){#smoke{right:104px;bottom:28px;width:52px;height:52px}}
-</style>
+body.deploying #hud{z-index:6}body.deploying #hud>:not(#top){visibility:hidden}</style>
 </head>
-<body>
+<body class="deploying">
 <div id="hud"><div id="top"><span class="team">TERRORIST</span><span id="round">ROUND 1</span><span id="score">BLUE 0 : 0 RED</span><span id="clock">02:00</span><span id="deploy-status" role="status" aria-live="polite"><span id="deploy-status-dot"></span><span id="deploy-status-label">LOADING</span></span></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="killfeed"></div><div id="stats">♥ <b id="health">100</b> &nbsp; ▰ <b id="armor">100</b><br><span id="status">Secure a site · Plant the bomb</span><br><span id="objective">OBJECTIVE: FIND SITE A OR B</span></div><div id="weapon">RIFLE <small><span id="ammo">15</span> / <span id="reserve">45</span> &nbsp; • &nbsp; R reload</small></div><div id="message"></div></div>
 <div id="cash">$8000</div><button id="shop-toggle">BUY [B]</button><div id="buy-menu"><div id="buy-panel"><div id="buy-head"><h2>WEAPON BUY MENU</h2><span id="buy-balance">$8000</span></div><div id="buy-grid"></div><div id="buy-foot"><span>Choose a weapon to purchase and equip.</span><button id="buy-close">CLOSE</button></div></div></div><div id="mobile"><div id="move" class="pad"><div class="stick"></div></div><button id="fire">FIRE</button><button id="reload">RELOAD</button><button id="plant">PLANT</button><button id="jump">JUMP</button><button id="smoke">SMOKE</button></div>
 <div id="overlay"><div id="panel"><h1>DUST2 · TERRORIST VS COUNTER-TERRORIST</h1><p>Fight across the imported Dust2 map with Terrorists and Counter-Terrorists spawning on opposite sides.</p><p>Mobile controls: Left joystick to move · Drag the right side to aim · FIRE · JUMP · RELOAD · hold PLANT · BUY for weapons.</p><button id="start">DEPLOY</button><div id="hint">Mobile build · Three.js · Touch controls</div><div style="margin-top:9px;font-size:10px;color:#9e8d70">Map model: vrchris · Sketchfab · CC BY 4.0</div></div></div>
@@ -852,6 +852,7 @@ function start(){
   if(playerAvatar)playerAvatar.position.set(playerSpawn.x,playerSpawn.y,playerSpawn.z);
   // Reveal gameplay immediately; create AI after the browser has painted the scene.
   active=true;
+  document.body.classList.remove('deploying');
   $('overlay').style.display='none';
   $('mobile').classList.add('on');
   $('message').textContent='';
@@ -864,6 +865,7 @@ function start(){
   },80);
  }catch(error){
   active=false;
+  document.body.classList.add('deploying');
   $('overlay').style.display='grid';
   $('mobile').classList.remove('on');
   $('message').textContent='STARTUP ERROR';
