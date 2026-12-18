@@ -164,7 +164,8 @@ mapLoader.load(dust2MapUrl,gltf=>{
  const size=bounds.getSize(new THREE.Vector3());
  const center=bounds.getCenter(new THREE.Vector3());
  const horizontal=Math.max(size.x,size.z)||1;
- const scale=78/horizontal;
+ // Dust2's full playable footprint should read as a large tactical map, not a tiny arena.
+  const scale=100/horizontal;
  model.scale.setScalar(scale);
  model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
  model.traverse(o=>{
@@ -183,7 +184,9 @@ mapLoader.load(dust2MapUrl,gltf=>{
  model.traverse(o=>{
   if(!o.isMesh||!o.geometry)return;
   const b=new THREE.Box3().setFromObject(o),v=b.getSize(new THREE.Vector3());
-  if(v.y>1.45&&v.y<18&&v.x>.25&&v.z>.25&&v.x<18&&v.z<18){
+  // Include larger architectural wall segments too; the old 18-unit cap
+  // silently skipped many long walls and building shells in the GLB.
+  if(v.y>1.45&&v.y<30&&v.x>.25&&v.z>.25&&v.x<46&&v.z<46){
    const c=b.getCenter(new THREE.Vector3());
    colliders.push({minX:c.x-v.x*.48,maxX:c.x+v.x*.48,minZ:c.z-v.z*.48,maxZ:c.z+v.z*.48});
   }
