@@ -282,7 +282,47 @@ async function loadPlayableCharacter() {
     firstPersonArms.traverse((obj) => {
       if (!obj.isMesh && !obj.isSkinnedMesh) return;
       const label = [obj.name, obj.parent?.name, ...(Array.isArray(obj.material) ? obj.material : [obj.material]).map(m => m?.name || '')].join(' ');
-      const isArmPart = armPartPattern.test(label);
+      let isArmPart = armPartPattern.test(label);
+
+      // The repository's desert-soldier GLB stores the whole body in one
+      // skinned mesh. In that case, extract only triangles weighted to the
+      // character's actual upper-arm, forearm, and hand bones.
+      if (!isArmPart && obj.isSkinnedMesh && obj.geometry?.attributes?.skinIndex && obj.geometry?.attributes?.skinWeight) {
+        const bones = obj.skeleton?.bones || [];
+        const armBoneIndices = new Set();
+        bones.forEach((bone, index) => {
+          if (/(upperarm|lowerarm|forearm|hand|wrist)/i.test(bone.name || '')) armBoneIndices.add(index);
+        });
+        const skinIndex = obj.geometry.attributes.skinIndex;
+        const skinWeight = obj.geometry.attributes.skinWeight;
+        const sourceIndex = obj.geometry.index;
+        const vertexCount = obj.geometry.attributes.position?.count || 0;
+        const indexCount = sourceIndex ? sourceIndex.count : vertexCount;
+        const kept = [];
+        const armWeightAt = (vertex) => {
+          let weight = 0;
+          for (let slot = 0; slot < 4; slot++) {
+            if (armBoneIndices.has(skinIndex.getComponent(vertex, slot))) {
+              weight += skinWeight.getComponent(vertex, slot);
+            }
+          }
+          return weight;
+        };
+        for (let i = 0; i + 2 < indexCount; i += 3) {
+          const ia = sourceIndex ? sourceIndex.getX(i) : i;
+          const ib = sourceIndex ? sourceIndex.getX(i + 1) : i + 1;
+          const ic = sourceIndex ? sourceIndex.getX(i + 2) : i + 2;
+          const averageArmWeight = (armWeightAt(ia) + armWeightAt(ib) + armWeightAt(ic)) / 3;
+          if (averageArmWeight >= 0.30) kept.push(ia, ib, ic);
+        }
+        if (kept.length) {
+          const armGeometry = obj.geometry.clone();
+          armGeometry.setIndex(new THREE.BufferAttribute(new Uint32Array(kept), 1));
+          obj.geometry = armGeometry;
+          isArmPart = true;
+        }
+      }
+
       obj.visible = isArmPart;
       if (isArmPart) {
         visibleArmParts++;
