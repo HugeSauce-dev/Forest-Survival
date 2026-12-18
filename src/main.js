@@ -118,7 +118,7 @@ let currentCharacterAction = null;
 // First-person viewmodel: reuse the playable soldier's actual rigged arm meshes.
 const viewArms = new THREE.Group();
 camera.add(viewArms);
-viewArms.position.set(0, -1.42, -0.12);
+viewArms.position.set(0, -0.72, -0.12);
 viewArms.visible = false;
 let firstPersonArms = null;
 let firstPersonArmMixer = null;
@@ -206,7 +206,32 @@ async function loadPlayableCharacter() {
       firstPersonArms.rotation.y = Math.PI;
       firstPersonArmMixer = new THREE.AnimationMixer(firstPersonArms);
     } else {
-      console.warn('No separately named arm meshes found in the playable character model.');
+      // Some soldier GLBs combine the entire body into one unnamed mesh.
+      // Use a guaranteed camera-mounted first-person arm model in that case.
+      console.warn('Soldier GLB has no separately named arm meshes; using fallback first-person arms.');
+      const fallbackArms = new THREE.Group();
+      const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x596044, roughness: 0.92 });
+      const gloveMat = new THREE.MeshStandardMaterial({ color: 0x252a25, roughness: 0.88 });
+      const makeLimb = (start, end, radius, material, radialSegments = 8) => {
+        const from = new THREE.Vector3(...start);
+        const to = new THREE.Vector3(...end);
+        const direction = new THREE.Vector3().subVectors(to, from);
+        const mesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(radius * 0.82, radius, direction.length(), radialSegments),
+          material
+        );
+        mesh.position.copy(from).add(to).multiplyScalar(0.5);
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+        mesh.frustumCulled = false;
+        mesh.renderOrder = 25;
+        fallbackArms.add(mesh);
+      };
+      // Camera-local coordinates: two sleeves extend inward toward the rifle grip.
+      makeLimb([-0.43, 0.18, -0.48], [-0.20, -0.16, -0.83], 0.105, sleeveMat);
+      makeLimb([0.43, 0.18, -0.48], [0.24, -0.13, -0.80], 0.105, sleeveMat);
+      makeLimb([-0.20, -0.16, -0.83], [-0.15, -0.22, -0.91], 0.075, gloveMat);
+      makeLimb([0.24, -0.13, -0.80], [0.19, -0.20, -0.91], 0.075, gloveMat);
+      viewArms.add(fallbackArms);
     }
     characterModel.traverse((obj) => {
       if (obj.isMesh) {
