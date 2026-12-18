@@ -362,7 +362,7 @@ weaponDefinitions.forEach((def,index)=>{
  const loader=def.format==='gltf'?gltfWeaponLoader:fbxWeaponLoader;
  loader.load(def.url,result=>{
   weaponTemplates[index]=def.format==='gltf'?result.scene:result;
-  if(index===0){enemyAKTemplate=result.scene;attachAKToAllEnemies()}
+  if(index===0){enemyAKTemplate=result.scene;attachAKToAllEnemies();if(playerAvatar)attachPlayerAK(playerAvatar.userData.model)}
   if(index===selectedWeapon)mountWeapon(index);
   console.info(def.name+' model loaded');
  },undefined,err=>console.error('Could not load '+def.name+' model',err));
@@ -444,13 +444,65 @@ function setupPlayerAvatar(){
  playerAvatar.add(model);
  playerAvatar.position.set(camera.position.x,camera.position.y-playerEyeHeight,camera.position.z);
  playerAvatar.rotation.y=Math.PI;
+ // Drive the playable desert soldier with the repository animation packs.
+ // Keep rifle/arm tracks out of locomotion so the weapon stays in the hands.
+ const mixer=new THREE.AnimationMixer(model),clips=soldierClips||[];
+ const findPlayerClip=pattern=>clips.find(c=>pattern.test(c.name));
+ const idleClip=findPlayerClip(/idle|stand|breath/i);
+ const walkClip=findPlayerClip(/walk|walking|jog|run|running|move|locomotion/i);
+ const aimClip=findPlayerClip(/aim|rifle|shoot|combat|fire/i);
+ const actions={};
+ if(idleClip)actions.idle=mixer.clipAction(idleClip);
+ if(walkClip){
+  const tracks=walkClip.tracks.filter(t=>!/(left|right)?(arm|shoulder|elbow|wrist|hand|clavicle|weapon|rifle)/i.test(t.name));
+  actions.move=mixer.clipAction(new THREE.AnimationClip(walkClip.name+'_player_lower',walkClip.duration,tracks));
+ }
+ if(aimClip)actions.aim=mixer.clipAction(aimClip);
+ const initial=actions.idle||actions.aim||actions.move;
+ if(initial)initial.reset().setEffectiveWeight(1).play();
+ playerAvatar.userData.mixer=mixer;
+ playerAvatar.userData.actions=actions;
+ playerAvatar.userData.activeAction=initial||null;
+ playerAvatar.userData.model=model;
+ attachPlayerAK(model);
  scene.add(playerAvatar);
- console.info('First-person desert player avatar ready');
+ console.info('Animated desert player avatar ready',Object.keys(actions));
 }
-function updatePlayerAvatar(){
+function attachPlayerAK(model){
+ if(!model||!weaponTemplates[0])return;
+ let hand=null;
+ model.traverse(o=>{
+  if(!hand&&o.isBone&&/(right|_r|r_).*(hand|wrist)|(hand|wrist).*(right|_r|r_)/i.test(o.name))hand=o;
+ });
+ if(!hand){console.warn('Desert soldier right-hand bone not found; AK not attached');return}
+ const holder=new THREE.Group(),rifle=weaponTemplates[0].clone(true);
+ rifle.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
+ holder.add(rifle);
+ rifle.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(rifle),size=bounds.getSize(new THREE.Vector3());
+ const longest=Math.max(size.x,size.y,size.z)||1;
+ holder.scale.setScalar(.92/longest);
+ holder.rotation.y=size.x>size.z?Math.PI/2:0;
+ holder.updateMatrixWorld(true);
+ const fitted=new THREE.Box3().setFromObject(holder),center=fitted.getCenter(new THREE.Vector3());
+ holder.position.set(-center.x+.025,-center.y-.025,-center.z-.08);
+ // Slightly roll the receiver into a natural two-handed low-ready grip.
+ holder.rotation.x=-.08;
+ hand.add(holder);
+ playerAvatar.userData.playerWeapon=holder;
+}
+function updatePlayerAvatar(dt=0,moving=false){
  if(!playerAvatar)return;
  playerAvatar.position.set(camera.position.x,camera.position.y-playerEyeHeight,camera.position.z);
  playerAvatar.rotation.y=yaw+Math.PI;
+ const data=playerAvatar.userData,actions=data.actions||{};
+ const desired=moving?(actions.move||actions.aim||actions.idle):(actions.idle||actions.aim||actions.move);
+ if(desired&&desired!==data.activeAction){
+  desired.reset().setEffectiveWeight(1).fadeIn(.18).play();
+  if(data.activeAction)data.activeAction.fadeOut(.18);
+  data.activeAction=desired;
+ }
+ if(data.mixer)data.mixer.update(dt);
 }
 function applySoldierModel(g){
  if(!soldierTemplate||!g)return;
@@ -746,7 +798,7 @@ function updateWeaponEffects(dt){
    if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();s.mesh.material.dispose();shellCasings.splice(i,1)}
  }
 }
-function update(dt){updateDustAtmosphere(dt);updateWeaponEffects(dt);updateProjectiles(dt);updatePlayerAvatar();const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,dz);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=keys.ShiftLeft?.29:.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
+function update(dt){updateDustAtmosphere(dt);updateWeaponEffects(dt);updateProjectiles(dt);const movingAim=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.abs(moveTouch.x)+Math.abs(moveTouch.y)>.2;$('cross').style.setProperty('--gap',`${5+(movingAim?5:0)+(shotBloom*300)}px`);if(!active)return;time-=dt;if(time<=0){endRound(false);return}let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveTouch.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveTouch.x;let speed=(keys.ShiftLeft?10:6)*dt;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const dx=forward.x*f*speed+right.x*s*speed,dz=forward.z*f*speed+right.z*s*speed;movePlayer(dx,dz);updatePlayerAvatar(dt,Math.hypot(dx,dz)>.012);if(Math.hypot(dx,dz)>.012){footstepClock+=dt;const interval=keys.ShiftLeft?.29:.43;if(footstepClock>=interval){footstepClock=0;playSound('step')}}else footstepClock=0;
 
 if(touchFire)shoot();
 for(const b of bots){let dx=camera.position.x-b.position.x,dz=camera.position.z-b.position.z,dist=Math.hypot(dx,dz);const moving=dist>7;let attacking=false;if(moving){const step=Math.min(1.1*dt,Math.max(0,dist-6.2));moveArenaEntity(b,dx/(dist||1)*step,dz/(dist||1)*step,.42)}else{b.userData.shoot-=dt;if(b.userData.shoot<=0){b.userData.shoot=1.3+Math.random()*1.2;attacking=true;if(Math.random()<.48)hurt(7+Math.random()*7)}}setEnemyAnimation(b,moving?'move':'attack',dt);const targetYaw=Math.atan2(dx,dz);const target=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),targetYaw);b.quaternion.slerp(target,1-Math.exp(-dt*9));}
