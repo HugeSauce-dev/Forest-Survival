@@ -178,8 +178,7 @@ async function loadAKViewModel() {
     model.position.y -= 0.02;
     model.position.z -= 0.02;
     akModelReady = true;
-    attachAKToCharacter();
-    // The repository AK model is attached to the animated soldier's right hand.
+    // Keep the AK in the camera-mounted first-person viewmodel; do not move it to the hidden full-body rig.
   } catch (error) {
     console.error('Repository AK-47 model failed to load:', error);
   }
@@ -509,7 +508,8 @@ async function loadPlayableCharacter() {
         armAction.play();
       }
     }
-    attachAKToCharacter();
+    // The full soldier rig receives locomotion/action animation while the camera stays first-person.
+    // The AK remains parented to viewArms so it is never hidden with the body mesh.
     setCharacterAnimation('idle');
   } catch (error) {
     console.error('Playable desert soldier failed to load:', error);
