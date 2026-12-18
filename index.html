@@ -343,40 +343,61 @@ function mapPointAt(longFraction,crossFraction=.5){
  p[axis==='x'?'z':'x']=THREE.MathUtils.lerp(minCross,maxCross,crossFraction);
  return p;
 }
-function findWalkableNear(targetX,targetZ,maxRadius=13){
+function findWalkableNear(targetX,targetZ,maxRadius=8){
  const floorRay=new THREE.Raycaster();
  const rayTop=mapBounds.max.y+Math.max(10,mapBounds.getSize(new THREE.Vector3()).y*.1);
- const samples=32;
- for(let ring=0;ring<=maxRadius;ring+=.75){
+ const verticalSpan=mapBounds.getSize(new THREE.Vector3()).y;
+ // Prefer the actual ground-level play surface. This prevents a ray from
+ // selecting a roof or balcony above the intended team spawn.
+ const groundLimit=mapBounds.min.y+Math.max(3.5,verticalSpan*.12);
+ const samples=32,normalMatrix=new THREE.Matrix3();
+ for(let ring=0;ring<=maxRadius;ring+=.5){
   const count=ring===0?1:samples;
   for(let i=0;i<count;i++){
    const angle=i*Math.PI*2/count;
    const x=targetX+Math.cos(angle)*ring,z=targetZ+Math.sin(angle)*ring;
-   if(x<mapBounds.min.x+.7||x>mapBounds.max.x-.7||z<mapBounds.min.z+.7||z>mapBounds.max.z-.7)continue;
+   if(x<mapBounds.min.x+1||x>mapBounds.max.x-1||z<mapBounds.min.z+1||z>mapBounds.max.z-1)continue;
    floorRay.set(new THREE.Vector3(x,rayTop,z),new THREE.Vector3(0,-1,0));
-   const floor=floorRay.intersectObject(mapRoot,true).find(h=>{
-    if(!h.face)return false;
-    return h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).normalize().y>.68;
+   const floors=floorRay.intersectObject(mapRoot,true);
+   const floor=floors.find(h=>{
+    if(!h.face||h.point.y>groundLimit)return false;
+    const normal=h.face.normal.clone().applyMatrix3(normalMatrix.getNormalMatrix(h.object.matrixWorld)).normalize();
+    return normal.y>.72;
    });
-   if(!floor||!mapWallClear(x,z,.58,floor.point.y))continue;
-   return new THREE.Vector3(x,floor.point.y+.025,z);
+   if(!floor||!mapWallClear(x,z,.72,floor.point.y))continue;
+   // Make sure the soldier can stand upright without a ceiling, arch or
+   // overhanging piece of the imported GLB intersecting the spawn capsule.
+   const headRay=new THREE.Raycaster();
+   headRay.set(new THREE.Vector3(x,floor.point.y+1.72,z),new THREE.Vector3(0,1,0));
+   headRay.far=.42;
+   if(headRay.intersectObject(mapRoot,true).length)continue;
+   return new THREE.Vector3(x,floor.point.y+.035,z);
   }
  }
  return null;
 }
 function findWalkableSpawn(model,bounds){
- const span=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+ const center=bounds.getCenter(new THREE.Vector3());
  const axis=mapLongAxis(bounds),crossAxis=axis==='x'?'z':'x';
  mapLayout={axis,minLong:bounds.min[axis],maxLong:bounds.max[axis],minCross:bounds.min[crossAxis],maxCross:bounds.max[crossAxis],center};
- // Search the T-side end first, then move inward in case the GLB has an
- // irregular footprint or a decorative perimeter beyond the playable floor.
- for(const fraction of [.14,.19,.24,.29,.34,.39,.44,.5]){
-  const target=mapPointAt(fraction,.5);
-  const spawn=findWalkableNear(target.x,target.z,12);
-  if(spawn){mapLayout.playerSpawnFraction=fraction;return spawn}
+ // Search the T-side ground entrance across several lanes, rather than
+ // dropping the character at an arbitrary point on the map's bounding box.
+ const crossFractions=[.42,.5,.58];
+ for(const fraction of [.16,.20,.24,.28,.32]){
+  for(const crossFraction of crossFractions){
+   const target=mapPointAt(fraction,crossFraction);
+   const spawn=findWalkableNear(target.x,target.z,7);
+   if(spawn){
+    mapLayout.playerSpawnFraction=fraction;
+    mapLayout.playerSpawnCrossFraction=crossFraction;
+    return spawn;
+   }
+  }
  }
- // Last-resort fallback: search the map center to keep the game deployable.
- return findWalkableNear(center.x,center.z,30);
+ // Fail safely instead of spawning on a roof or in the middle of geometry.
+ const fallback=findWalkableNear(center.x,center.z,24);
+ if(fallback){mapLayout.playerSpawnFraction=.5;mapLayout.playerSpawnCrossFraction=.5}
+ return fallback;
 }
 // simple weapon held in view
 const gun=new THREE.Group();const metal=mat(0x242b30,.35,.7),dark=mat(0x111518,.55,.2);let receiver=new THREE.Mesh(new THREE.BoxGeometry(.18,.16,.55),metal);receiver.position.set(.36,-.28,-.65);gun.add(receiver);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.65,10),dark);barrel.rotation.x=-Math.PI/2;barrel.position.set(.36,-.24,-1.1);gun.add(barrel);let grip=new THREE.Mesh(new THREE.BoxGeometry(.12,.28,.16),dark);grip.position.set(.36,-.47,-.48);grip.rotation.x=-.2;gun.add(grip);camera.add(gun);scene.add(camera);
