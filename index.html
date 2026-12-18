@@ -291,7 +291,7 @@ mapLoader.load(dust2MapUrl,gltf=>{
  // vertical range for camera clipping, fog and floor/collision queries.
  let mapMeshCount=0, mapTriangleCount=0;
  model.traverse(o=>{if(o.isMesh&&o.geometry){mapMeshCount++;const index=o.geometry.index;mapTriangleCount+=index?index.count/3:(o.geometry.attributes.position?.count||0)/3;}});
- console.info('Dust2 3D geometry:',mapMeshCount,'meshes,',Math.round(mapTriangleCount),'triangles; vertical span:',mapSpanY(model).toFixed(2));
+ console.info('Dust2 3D geometry:',mapMeshCount,'meshes,',Math.round(mapTriangleCount),'triangles; vertical span:',new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y.toFixed(2));
  // Build lightweight walk-blocking boxes from the imported map's solid architectural meshes.
  model.traverse(o=>{
   if(!o.isMesh||!o.geometry)return;
