@@ -210,7 +210,9 @@ async function loadSoldierViewArms() {
       const armInfluence = (vertex) => {
         let total = 0;
         for (let k = 0; k < 4; k++) {
-          if (armJointIds.has(joints.getComponent(vertex, k))) total += weights.getComponent(vertex, k);
+          const joint = k === 0 ? joints.getX(vertex) : k === 1 ? joints.getY(vertex) : k === 2 ? joints.getZ(vertex) : joints.getW(vertex);
+          const weight = k === 0 ? weights.getX(vertex) : k === 1 ? weights.getY(vertex) : k === 2 ? weights.getZ(vertex) : weights.getW(vertex);
+          if (armJointIds.has(joint)) total += weight;
         }
         return total;
       };
@@ -279,8 +281,11 @@ async function loadSoldierViewArms() {
     armRoot.position.set(-center.x * scale, -center.y * scale - 0.2, -center.z * scale);
     armRoot.traverse((obj) => {
       if (!obj.isSkinnedMesh || !obj.visible) return;
-      obj.material.depthTest = false;
-      obj.material.depthWrite = false;
+      const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+      materials.forEach((material) => {
+        material.depthTest = false;
+        material.depthWrite = false;
+      });
     });
 
     const fallback = viewArms.children.filter((child) => child !== rifle);
