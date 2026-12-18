@@ -54,7 +54,15 @@ function cylinder(x,y,z,rt,rb,h,color){const key=[rt,rb,h].join(':');if(!cylinde
 ground.material=groundMaterial;scene.background=new THREE.Color(0x9db8c7);scene.fog=new THREE.Fog(0x9db8c7,58,145);
 function wall(x,z,w,d,h=4.6,c=0xc6ad83){return box(x,h/2,z,w,h,d,c)}
 function house(x,z,w,d,h=7,c=0xc9b38f){box(x,h/2,z,w,h,d,c);box(x,h+.12,z,w+.25,.24,d+.25,0x887456)}
-function doorway(x,z,w=2.2,h=3.1){box(x,h/2,z,w,h,.18,0x514332);box(x,h+.12,z,w+.35,.2,.28,0x776044)}
+function doorway(x,z,w=2.2,h=3.1){
+ // Open, traversable sandstone archway with heavy side piers and a curved crown.
+ box(x-w/2-.12,h/2,z,.24,h,.42,0x9d8662);
+ box(x+w/2+.12,h/2,z,.24,h,.42,0x9d8662);
+ box(x,h+.13,z,w+.48,.26,.44,0x80694c);
+ const arch=new THREE.Mesh(new THREE.TorusGeometry(w/2,.16,7,18,Math.PI),mat(0xb19a74));
+ arch.position.set(x,h/2,z-.015);scene.add(arch);
+ trim(x,h+.32,z,w+.5,.5,.14,0x80694c);
+}
 function crate(x,z,s=2,c=0x94734b){box(x,s*.34,z,s,s*.68,s,c);for(let k=-1;k<=1;k++)box(x+k*s*.28,s*.69,z,.08,.06,s*.98,0x59452f)}
 function makeBarrel(x,z){cylinder(x,.72,z,.43,.43,1.44,0x657174);cylinder(x,1.46,z,.45,.45,.08,0x9b9c91)}
 // Architectural surface detail: layered parapets, recessed windows, stone lintels and weathered trim.
@@ -125,14 +133,17 @@ trim(22.5,.3,-13,13,.12,.12,0x806c51);trim(-22,.3,-25,13,.12,.12,0x806c51);
 for(const p of [[-8,5],[8,5],[-5,-17],[5,-17],[18,3],[27,3],[-18,-12],[-26,-12]])makeBarrel(p[0],p[1]);
 for(const x of [-22,22])for(const z of [-27,-18,20,28]){box(x,6.9,z,8,.22,.22,0x756047);for(let j=-1;j<=1;j++)box(x+j*2.4,7.25,z,1.1,.5,.8,0x8e795d)}
 const pebbleGeo=new THREE.DodecahedronGeometry(.15,0),pebbleMat=mat(0x8b806e),pebbles=new THREE.InstancedMesh(pebbleGeo,pebbleMat,48);const pebbleDummy=new THREE.Object3D();for(let i=0;i<48;i++){const x=(Math.sin(i*12.37)*.5+.5)*60-30,z=(Math.cos(i*7.13)*.5+.5)*56-28;pebbleDummy.position.set(x,.07,z);const scale=.75+(i%3)*.3;pebbleDummy.scale.set(scale,scale*.42,scale);pebbleDummy.rotation.y=i*1.7;pebbleDummy.updateMatrix();pebbles.setMatrixAt(i,pebbleDummy.matrix)}pebbles.instanceMatrix.needsUpdate=true;pebbles.castShadow=false;pebbles.receiveShadow=false;scene.add(pebbles);
-// Scale the complete arena as one unit so every lane, building and prop stays aligned.
+// Dust2 orientation: Long A runs down the west/left side, B tunnels sit east/right,
+ // with Mid and its doors between T spawn and CT spawn. Mirror the authored blockout
+ // to match that familiar callout orientation without changing any model geometry.
+ // Scale the complete arena as one unit so every lane, building and prop stays aligned.
 const mapRoot=new THREE.Group();
 for(const obj of [...scene.children]){
   if(obj.isLight)continue;
   scene.remove(obj);mapRoot.add(obj);
 }
-mapRoot.scale.setScalar(.78);scene.add(mapRoot);
-for(const c of colliders){c.minX*=.78;c.maxX*=.78;c.minZ*=.78;c.maxZ*=.78;}
+mapRoot.scale.set(-.78,.78,.78);scene.add(mapRoot);
+for(const c of colliders){const minX=c.minX,maxX=c.maxX;c.minX=-maxX*.78;c.maxX=-minX*.78;c.minZ*=.78;c.maxZ*=.78;}
 // simple weapon held in view
 const gun=new THREE.Group();const metal=mat(0x242b30,.35,.7),dark=mat(0x111518,.55,.2);let receiver=new THREE.Mesh(new THREE.BoxGeometry(.18,.16,.55),metal);receiver.position.set(.36,-.28,-.65);gun.add(receiver);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.65,10),dark);barrel.rotation.x=-Math.PI/2;barrel.position.set(.36,-.24,-1.1);gun.add(barrel);let grip=new THREE.Mesh(new THREE.BoxGeometry(.12,.28,.16),dark);grip.position.set(.36,-.47,-.48);grip.rotation.x=-.2;gun.add(grip);camera.add(gun);scene.add(camera);
 // Load the CS2 AK-47 from the repository and replace the primitive placeholder.
