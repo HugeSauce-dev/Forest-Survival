@@ -14,6 +14,7 @@
 <div id="overlay"><div id="panel"><h1>COUNTER-STRIKE 3D</h1><p>A tactical first-person team shooter prototype. Fight through a sandstone desert tactical arena inspired by classic three-lane bomb maps.</p><p><b>Desktop:</b> WASD move · Mouse aim · Click shoot · 1–7 switch guns · R reload · Shift sprint<br><b>Mobile:</b> Left pad move · Swipe screen to look · FIRE button shoot</p><button id="start">DEPLOY</button><div id="hint">Prototype build · Three.js · Desktop and Android controls</div></div></div>
 <script type="module">
 import * as THREE from 'three';
+import { Sky } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/objects/Sky.js';
 import soldierModelUrl from './american_soldier_rigged.glb?url';
 import ak47ModelUrl from './rifle__ak-47_ver.2_weapon_model_cs2.glb?url';
 import dust2MapUrl from './de_dust2_-_cs_map.glb?url';
@@ -65,10 +66,35 @@ soldierLoader.load(soldierModelUrl, gltf=>{
   bots.forEach(applySoldierModel);
   console.info('Desert soldier variant loaded');
  },undefined,err=>console.warn('Desert soldier variant unavailable',err));
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x9dbbd0);scene.fog=new THREE.Fog(0xb8b2a2,58,152);
+const scene=new THREE.Scene();scene.background=null;scene.fog=new THREE.Fog(0xb8b2a2,58,152);
+// Physically based desert atmosphere, with a procedural high-altitude cloud layer.
+const skyDome=new Sky();skyDome.scale.setScalar(450);skyDome.material.uniforms.turbidity.value=7.2;skyDome.material.uniforms.rayleigh.value=2.1;skyDome.material.uniforms.mieCoefficient.value=.0045;skyDome.material.uniforms.mieDirectionalG.value=.82;scene.add(skyDome);
+const skySunDirection=new THREE.Vector3(-.43,.78,.46).normalize();
+skyDome.material.uniforms.sunPosition.value.copy(skySunDirection).multiplyScalar(1000);
+function createDesertCloudTexture(){
+ const canvas=document.createElement('canvas');canvas.width=1536;canvas.height=768;
+ const ctx=canvas.getContext('2d');
+ const cloud=(x,y,rx,ry,alpha)=>{
+  const g=ctx.createRadialGradient(x,y,Math.min(rx,ry)*.08,x,y,Math.max(rx,ry));
+  g.addColorStop(0,'rgba(255,249,235,'+alpha+')');g.addColorStop(.48,'rgba(255,246,226,'+(alpha*.48)+')');g.addColorStop(1,'rgba(255,246,226,0)');
+  ctx.save();ctx.translate(x,y);ctx.scale(1,ry/rx);ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,rx,0,Math.PI*2);ctx.fill();ctx.restore();
+ };
+ // Keep the horizon mostly clear, like a dry Mediterranean desert afternoon.
+ for(let i=0;i<54;i++){
+  const x=Math.random()*canvas.width,y=90+Math.random()*390;
+  const rx=35+Math.random()*120,ry=12+Math.random()*35;
+  cloud(x,y,rx,ry,.10+Math.random()*.13);
+  if(i%3===0)cloud(x+rx*.55,y-ry*.22,rx*.62,ry*.72,.10);
+ }
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=THREE.RepeatWrapping;texture.needsUpdate=true;return texture;
+}
+const cloudLayer=new THREE.Mesh(new THREE.SphereGeometry(430,48,32),new THREE.MeshBasicMaterial({map:createDesertCloudTexture(),transparent:true,opacity:.38,depthWrite:false,side:THREE.BackSide,color:0xffffff}));
+cloudLayer.renderOrder=1;scene.add(cloudLayer);
+const sunGlow=new THREE.Mesh(new THREE.SphereGeometry(2.1,20,16),new THREE.MeshBasicMaterial({color:0xffe6b5,toneMapped:false}));
+sunGlow.position.copy(skySunDirection).multiplyScalar(360);scene.add(sunGlow);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,180);camera.position.set(0,1.7,19.5);
 const isMobile=matchMedia('(pointer:coarse)').matches||innerWidth<800;const renderer=new THREE.WebGLRenderer({antialias:!isMobile,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.2:1.6));renderer.shadowMap.enabled=!isMobile;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xdcecff,0x66513a,2.15));const sun=new THREE.DirectionalLight(0xffdfb0,2.8);sun.position.set(-24,36,18);sun.castShadow=!isMobile;sun.shadow.mapSize.set(isMobile?768:2048,isMobile?768:2048);sun.shadow.camera.left=-44;sun.shadow.camera.right=44;sun.shadow.camera.top=44;sun.shadow.camera.bottom=-44;sun.shadow.camera.near=.5;sun.shadow.camera.far=110;sun.shadow.bias=-.00018;sun.shadow.normalBias=.025;scene.add(sun);const desertFill=new THREE.DirectionalLight(0xa9c5dc,.62);desertFill.position.set(22,13,-24);scene.add(desertFill);
+scene.add(new THREE.HemisphereLight(0xdcecff,0x66513a,2.15));const sun=new THREE.DirectionalLight(0xffdfb0,2.8);sun.position.copy(skySunDirection).multiplyScalar(55);sun.castShadow=!isMobile;sun.shadow.mapSize.set(isMobile?768:2048,isMobile?768:2048);sun.shadow.camera.left=-44;sun.shadow.camera.right=44;sun.shadow.camera.top=44;sun.shadow.camera.bottom=-44;sun.shadow.camera.near=.5;sun.shadow.camera.far=110;sun.shadow.bias=-.00018;sun.shadow.normalBias=.025;scene.add(sun);const desertFill=new THREE.DirectionalLight(0xa9c5dc,.62);desertFill.position.set(22,13,-24);scene.add(desertFill);
 const materialCache=new Map(),boxGeometryCache=new Map(),cylinderGeometryCache=new Map();
 let dustParticles=null,dustParticlePositions=null;
 function addDustAtmosphere(bounds){
