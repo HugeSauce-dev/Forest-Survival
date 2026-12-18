@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkinnedModel } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import dust2Url from '../de_dust2_-_cs_map.glb?url';
 import desertSoldierUrl from '../desert-soldier.glb?url';
 import locomotionUrl from '../a1-locomotion.glb?url';
@@ -114,12 +115,13 @@ let characterMixer = null;
 let characterActions = {};
 let currentCharacterAction = null;
 
-// First-person weapon viewmodel. The legacy arm meshes and fallback hands
-// are intentionally removed; only the equipped weapon is attached to the camera.
+// First-person viewmodel: reuse the playable soldier's actual rigged arm meshes.
 const viewArms = new THREE.Group();
 camera.add(viewArms);
-viewArms.position.set(0, -0.43, -0.68);
+viewArms.position.set(0, -1.42, -0.12);
 viewArms.visible = false;
+let firstPersonArms = null;
+let firstPersonArmMixer = null;
 
 const rifle = new THREE.Group();
 rifle.position.set(0.18, -0.31, -0.88);
@@ -178,6 +180,34 @@ async function loadPlayableCharacter() {
     characterModel.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
     characterRoot = new THREE.Group();
     characterRoot.add(characterModel);
+
+    // Clone the same playable character rig so its skinned arm meshes keep
+    // their original bones and weights. Hide every body part except arms/hands.
+    firstPersonArms = cloneSkinnedModel(characterModel);
+    const armPartPattern = /(arm|forearm|hand|wrist|glove|sleeve|bicep)/i;
+    let visibleArmParts = 0;
+    firstPersonArms.traverse((obj) => {
+      if (!obj.isMesh && !obj.isSkinnedMesh) return;
+      const label = [obj.name, obj.parent?.name, ...(Array.isArray(obj.material) ? obj.material : [obj.material]).map(m => m?.name || '')].join(' ');
+      const isArmPart = armPartPattern.test(label);
+      obj.visible = isArmPart;
+      if (isArmPart) {
+        visibleArmParts++;
+        obj.frustumCulled = false;
+        obj.castShadow = false;
+        obj.renderOrder = 20;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach(m => { if (m) { m.depthTest = false; m.depthWrite = false; m.needsUpdate = true; } });
+      }
+    });
+    if (visibleArmParts > 0) {
+      viewArms.add(firstPersonArms);
+      firstPersonArms.position.set(0, 0, 0);
+      firstPersonArms.rotation.y = Math.PI;
+      firstPersonArmMixer = new THREE.AnimationMixer(firstPersonArms);
+    } else {
+      console.warn('No separately named arm meshes found in the playable character model.');
+    }
     characterModel.traverse((obj) => {
       if (obj.isMesh) {
         obj.frustumCulled = true;
@@ -598,6 +628,7 @@ function update(dt) {
     characterRoot.visible = false;
   }
   if (characterMixer) characterMixer.update(dt);
+  if (firstPersonArmMixer) firstPersonArmMixer.update(dt);
   const moving = Math.hypot(sx, sy) > 0.12;
   const nextAnimation = verticalVelocity > 0.8 && characterActions.jump ? 'jump' : (moving ? (Math.hypot(sx, sy) > 0.78 ? 'run' : 'walk') : 'idle');
   setCharacterAnimation(characterActions[nextAnimation] ? nextAnimation : (characterActions.idle ? 'idle' : nextAnimation));
@@ -609,7 +640,7 @@ function update(dt) {
   );
   const eye = getWallSafeCameraPosition(player.x, player.y + 1.62, player.z);
   camera.position.copy(eye);
-  viewArms.visible = active;
+  viewArms.visible = active && !!firstPersonArms;
   camera.lookAt(
     eye.x + viewDirection.x,
     eye.y + viewDirection.y,
