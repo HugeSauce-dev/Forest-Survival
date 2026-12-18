@@ -20,7 +20,7 @@ body{background:#211d17;color:var(--dust-ink)}
 #cross i{background:#f3e4c7;box-shadow:0 0 4px #21180f}
 #cross.hit i{background:#e5b65f}
 #killfeed span{background:#30291feF;border-right-color:var(--dust-gold);color:var(--dust-ink)}
-#overlay{background:linear-gradient(rgba(33,27,20,.48),rgba(23,20,15,.66));backdrop-filter:blur(1.5px)}
+#overlay{background:linear-gradient(rgba(33,27,20,.16),rgba(23,20,15,.34));backdrop-filter:blur(.35px)}
 #panel{background:#30291f;border-color:#c9a87566;box-shadow:0 20px 70px #000a}
 #panel p{color:#d4c4a7}
 button{background:linear-gradient(145deg,#dfbd83,#b98e52);color:#241b10;border:1px solid #f0d8ad;font-weight:900;box-shadow:inset 0 1px #fff5,0 3px 9px #0005}
@@ -850,6 +850,8 @@ function start(){
  }
 }
 $('start').disabled=false;$('start').textContent='LOADING MAP · TAP TO QUEUE';$('hint').textContent='Loading Dust2 geometry and concrete surface textures…';$('start').onclick=start;
+// Mobile browsers may suppress the synthetic click after pointer capture. Start directly on touch release as well.
+$('start').addEventListener('pointerup',e=>{if(e.pointerType==='touch'){e.preventDefault();start();}});
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==renderer.domElement&&active&&matchMedia('(pointer:fine)').matches){/* click to resume aim */}});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.45,Math.min(1.45,pitch));camera.rotation.set(pitch,yaw,0,'YXZ')}});
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyG'){e.preventDefault();throwSmoke()}if(e.code==='Space'){e.preventDefault();if(jumpHeight<=.02)jumpVelocity=7.2}if(e.code==='KeyB'){e.preventDefault();shopOpen?closeBuyMenu():openBuyMenu()}if(e.code==='KeyR')reload()});document.addEventListener('keyup',e=>keys[e.code]=false);
