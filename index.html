@@ -330,7 +330,10 @@ mapLoader.load(dust2MapUrl,gltf=>{
   console.info('Dust2 map ready',size.toArray(),'spawn',playerSpawn.toArray());
  }else{
   $('message').textContent='NO WALKABLE SPAWN FOUND';
-  $('hint').textContent='Map loaded, but no safe floor position was found.';
+  $('hint').textContent='Map loaded, but no safe floor position was found. Tap RETRY MAP to reload.';
+  $('start').disabled=false;
+  $('start').textContent='RETRY MAP';
+  $('start').onclick=()=>location.reload();
  }
 },undefined,err=>{console.error('Could not load Dust2 map GLB',err);$('message').textContent='MAP LOAD ERROR';$('hint').textContent='Map failed to load. Tap RETRY MAP to try again.';$('start').disabled=false;$('start').textContent='RETRY MAP';$('start').onclick=()=>location.reload();});
 function mapWallClear(x,z,radius=.42,baseY=0){
