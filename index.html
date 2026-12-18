@@ -51,6 +51,10 @@ button:active{filter:brightness(.9);transform:translateY(1px)}
 body.map-preview #game-canvas{visibility:visible!important;opacity:1!important}
 body.map-preview #overlay{background:rgba(12,10,7,.035)!important}
 #panel p,#panel h1,#hint{ text-shadow:0 2px 5px #000; }
+#spawn-choice{display:flex;justify-content:center;gap:10px;margin:16px 0 12px}
+#spawn-choice .spawn-choice{padding:10px 14px;font-size:12px;background:rgba(35,31,24,.72);color:#f1e4cc;border:1px solid #c9a87588;box-shadow:none}
+#spawn-choice .spawn-choice.active{background:#d1a65e;color:#21180d;border-color:#f0d8ad}
+#spawn-choice .spawn-choice:disabled{opacity:.55}
 #overlay{background:rgba(12,10,7,.08)!important}
 
 #mobile button{box-shadow:0 3px 10px #0008}
@@ -62,7 +66,7 @@ body.deploying #hud{z-index:6}body.deploying #hud>:not(#top){visibility:hidden}<
 <body class="deploying">
 <div id="hud"><div id="top"><span class="team">TERRORIST</span><span id="round">ROUND 1</span><span id="score">BLUE 0 : 0 RED</span><span id="clock">02:00</span><span id="deploy-status" role="status" aria-live="polite"><span id="deploy-status-dot"></span><span id="deploy-status-label">LOADING</span></span></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="killfeed"></div><div id="stats">♥ <b id="health">100</b> &nbsp; ▰ <b id="armor">100</b><br><span id="status">Secure a site · Plant the bomb</span><br><span id="objective">OBJECTIVE: FIND SITE A OR B</span></div><div id="weapon">RIFLE <small><span id="ammo">15</span> / <span id="reserve">45</span> &nbsp; • &nbsp; R reload</small></div><div id="message"></div></div>
 <div id="cash">$8000</div><button id="shop-toggle">BUY [B]</button><div id="buy-menu"><div id="buy-panel"><div id="buy-head"><h2>WEAPON BUY MENU</h2><span id="buy-balance">$8000</span></div><div id="buy-grid"></div><div id="buy-foot"><span>Choose a weapon to purchase and equip.</span><button id="buy-close">CLOSE</button></div></div></div><div id="mobile"><div id="move" class="pad"><div class="stick"></div></div><button id="fire">FIRE</button><button id="reload">RELOAD</button><button id="plant">PLANT</button><button id="jump">JUMP</button><button id="smoke">SMOKE</button></div>
-<div id="overlay"><div id="panel"><h1>DUST2 · TERRORIST VS COUNTER-TERRORIST</h1><p>Fight across the imported Dust2 map with Terrorists and Counter-Terrorists spawning on opposite sides.</p><p>Mobile controls: Left joystick to move · Drag the right side to aim · FIRE · JUMP · RELOAD · hold PLANT · BUY for weapons.</p><button id="start">DEPLOY</button><div id="hint">Mobile build · Three.js · Touch controls</div><div style="margin-top:9px;font-size:10px;color:#9e8d70">Map model: vrchris · Sketchfab · CC BY 4.0</div></div></div>
+<div id="overlay"><div id="panel"><h1>DUST2 · TERRORIST VS COUNTER-TERRORIST</h1><p>Fight across the imported Dust2 map with Terrorists and Counter-Terrorists spawning on opposite sides.</p><p>Mobile controls: Left joystick to move · Drag the right side to aim · FIRE · JUMP · RELOAD · hold PLANT · BUY for weapons.</p><div id="spawn-choice" aria-label="Choose spawn side"><button type="button" class="spawn-choice active" data-spawn="attackers">T SPAWN</button><button type="button" class="spawn-choice" data-spawn="defenders">CT SPAWN</button></div><button id="start">DEPLOY</button><div id="hint">Mobile build · Three.js · Touch controls</div><div style="margin-top:9px;font-size:10px;color:#9e8d70">Map model: vrchris · Sketchfab · CC BY 4.0</div></div></div>
 <script type="module">
 // Small DOM lookup helper used by the HUD, map loader and gameplay controls.
 const $ = id => document.getElementById(id);
@@ -831,12 +835,29 @@ function createSpawnZoneMarkers(){
  });
  console.info('Visible opposite-side spawn zones created',{terrorist:mapLayout.teamSpawnPoints.attackers?.length||0,counterTerrorist:mapLayout.teamSpawnPoints.defenders?.length||0});
 }
-function selectPlayerSpawn(){
- const points=mapLayout?.teamSpawnPoints?.attackers||[];
- if(!points.length)return playerSpawn;
+let selectedSpawnTeam='attackers';
+function selectPlayerSpawn(team=selectedSpawnTeam){
+ const points=mapLayout?.teamSpawnPoints?.[team]||[];
+ if(!points.length){
+  $('hint').textContent=(team==='defenders'?'CT':'T')+' spawn zone has no verified safe pads on this map. Choose the other side.';
+  return playerSpawn;
+ }
+ selectedSpawnTeam=team;
  playerSpawn=points[Math.floor(Math.random()*points.length)].clone();
+ $('spawn-choice').querySelectorAll('[data-spawn]').forEach(button=>{
+  button.classList.toggle('active',button.dataset.spawn===team);
+ });
  return playerSpawn;
 }
+$('spawn-choice').addEventListener('click',event=>{
+ const button=event.target.closest('[data-spawn]');
+ if(!button||!mapReady||active)return;
+ const team=button.dataset.spawn;
+ if(!(mapLayout?.teamSpawnPoints?.[team]?.length))return;
+ selectPlayerSpawn(team);
+ faceMapFromSpawn();
+ $('hint').textContent=(team==='attackers'?'T SPAWN':'CT SPAWN')+' selected · safe spawn verified · no bots';
+});
 function findBotSpawn(index){
  if(!mapLayout?.teamSpawnPoints?.defenders?.length)return null;
  const candidates=mapLayout.teamSpawnPoints.defenders;
@@ -899,7 +920,7 @@ function start(){
   if(plantedBomb?.mesh)scene.remove(plantedBomb.mesh);
   plantedBomb=null;bombPlantProgress=0;bombDefuseProgress=0;bombTime=35;bombDefuser=null;
   // Pick a validated terrorist-side pad each round; CT bots use pads on the opposite end.
-  selectPlayerSpawn();
+  if(!selectPlayerSpawn(selectedSpawnTeam))throw new Error('No verified spawn is available on the selected side');
   jumpHeight=0;jumpVelocity=0;
   faceMapFromSpawn();
   camera.position.set(playerSpawn.x,playerSpawn.y+playerEyeHeight,playerSpawn.z);
@@ -922,10 +943,8 @@ function start(){
   $('hint').textContent='Entering Dust2…';
   updateObjectiveHud();
   last=performance.now();
-  setTimeout(()=>{
-   try{spawnBots();$('hint').textContent='Dust2 ready · T vs CT';}
-   catch(error){console.error('Bot spawn failed',error);$('message').textContent='BOT SPAWN ERROR';}
-  },80);
+  // Player-only deployment: do not create or spawn any bots.
+  $('hint').textContent=(selectedSpawnTeam==='attackers'?'T SPAWN':'CT SPAWN')+' · solo deployment · no bots';
  }catch(error){
   active=false;
   document.body.classList.remove('game-starting');
