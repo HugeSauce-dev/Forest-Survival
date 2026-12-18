@@ -111,6 +111,36 @@ let characterMixer = null;
 let characterActions = {};
 let currentCharacterAction = null;
 
+// First-person arms stay attached to the camera so they remain visible while
+// looking and moving. The sleeves/gloves use the soldier's desert-kit palette.
+const viewArms = new THREE.Group();
+camera.add(viewArms);
+viewArms.position.set(0, -0.48, -0.72);
+viewArms.visible = false;
+const sleeveMaterial = new THREE.MeshStandardMaterial({ color: 0x77745d, roughness: 1 });
+const gloveMaterial = new THREE.MeshStandardMaterial({ color: 0x9b8062, roughness: 1 });
+function makeArm(side) {
+  const arm = new THREE.Group();
+  arm.position.set(side * 0.29, -0.02, 0.02);
+  arm.rotation.z = side * -0.16;
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.135, 0.58, 8), sleeveMaterial);
+  sleeve.rotation.x = -0.72;
+  sleeve.rotation.z = side * 0.23;
+  sleeve.position.set(-side * 0.055, -0.16, -0.02);
+  arm.add(sleeve);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.11, 0.09, 8), sleeveMaterial);
+  cuff.rotation.x = -0.72;
+  cuff.rotation.z = side * 0.23;
+  cuff.position.set(-side * 0.11, -0.39, -0.01);
+  arm.add(cuff);
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), gloveMaterial);
+  hand.scale.set(0.82, 0.72, 1.22);
+  hand.position.set(-side * 0.13, -0.49, -0.005);
+  arm.add(hand);
+  return arm;
+}
+viewArms.add(makeArm(-1), makeArm(1));
+
 async function loadPlayableCharacter() {
   const loader = new GLTFLoader();
   try {
@@ -538,7 +568,8 @@ function update(dt) {
   if (characterRoot) {
     characterRoot.position.set(player.x, player.y, player.z);
     characterRoot.rotation.y = yaw + Math.PI;
-    // First-person view: keep the animated body out of the camera.
+    // Keep the full soldier model hidden in first person; camera-mounted
+    // sleeves and gloves provide the visible first-person arms.
     characterRoot.visible = false;
   }
   if (characterMixer) characterMixer.update(dt);
@@ -553,6 +584,7 @@ function update(dt) {
   );
   const eye = getWallSafeCameraPosition(player.x, player.y + 1.62, player.z);
   camera.position.copy(eye);
+  viewArms.visible = active;
   camera.lookAt(
     eye.x + viewDirection.x,
     eye.y + viewDirection.y,
