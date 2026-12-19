@@ -706,15 +706,29 @@ async function loadPlayableCharacter() {
       console.error('No animation tracks could be retargeted to the CS2 CT rig. Check that the animation packs use the soldier skeleton.');
     }
     characterReady = true;
-    // Start a valid idle-like action, falling back to the first successfully
-    // retargeted clip so the body never remains frozen if pack naming differs.
+    // Start the body and camera-space arms in the same authored rifle-ready
+    // idle pose. Starting only the world rig leaves the first-person hands in
+    // their bind pose until the first movement-state transition.
     const idleAction = findCharacterAction('Rifle Idle') || findCharacterAction('Idle')
       || findCharacterAction('Stand') || (availableActions.length ? characterActions[availableActions[0]] : null);
+    const armIdleAction = findActionEntry(firstPersonArmsActions, 'Rifle Idle')
+      || findActionEntry(firstPersonArmsActions, 'Idle')
+      || findActionEntry(firstPersonArmsActions, 'Stand');
     if (idleAction) {
       idleAction.reset().setLoop(THREE.LoopRepeat, Infinity).play();
       activeCharacterAction = idleAction;
     } else {
       console.error('CS2 CT character loaded without a usable animation action.');
+    }
+    if (armIdleAction) {
+      armIdleAction.reset().setLoop(THREE.LoopRepeat, Infinity).play();
+      firstPersonArmsActiveAction = armIdleAction;
+    } else {
+      console.warn('No matching first-person arm idle clip; the extracted CT arms will use their bind pose.');
+    }
+    if (firstPersonArms) {
+      firstPersonArms.updateMatrixWorld(true);
+      applyWeaponFingerGrip(firstPersonArms);
     }
   } catch (error) {
     characterLoadFailed = true;
