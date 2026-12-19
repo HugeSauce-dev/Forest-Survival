@@ -466,6 +466,32 @@ function applyFootGrounding(dt) {
   }
 }
 
+// Add a small weapon-grip curl to the individual finger joints. The
+// animation packs do not consistently include finger posing, so this keeps
+// the fingers wrapped around the rifle without replacing arm animations.
+const weaponFingerGripOffsets = new Map();
+const weaponFingerGripAxis = new THREE.Vector3(1, 0, 0);
+function applyWeaponFingerGrip(root, remove = false) {
+  if (!root) return;
+  root.traverse((bone) => {
+    if (!bone.isBone) return;
+    const name = normalizedBoneName(bone.name);
+    const finger = /(thumb|index|middle|ring|pinky|little)/.test(name);
+    if (!finger) return;
+    if (remove) {
+      const previous = weaponFingerGripOffsets.get(bone);
+      if (previous) bone.quaternion.multiply(previous.clone().invert());
+      return;
+    }
+    // Curl each phalanx slightly; use a gentler bend for the thumb so it
+    // opposes the fingers instead of folding into the palm.
+    const amount = name.includes('thumb') ? 0.20 : 0.30;
+    const offset = new THREE.Quaternion().setFromAxisAngle(weaponFingerGripAxis, amount);
+    bone.quaternion.multiply(offset);
+    weaponFingerGripOffsets.set(bone, offset);
+  });
+}
+
 function setCharacterAction(name, fade = 0.16) {
   const next = findCharacterAction(name);
   if (next && activeCharacterAction !== next) {
@@ -1031,8 +1057,14 @@ function update(dt) {
     } else {
       setCharacterAction('Rifle Idle');
     }
+    // Remove last frame's procedural curl before the animation mixer runs,
+    // then reapply it afterward so animated finger tracks remain additive.
+    applyWeaponFingerGrip(playerCharacter, true);
+    applyWeaponFingerGrip(firstPersonArms, true);
     if (characterMixer) characterMixer.update(dt);
     if (firstPersonArmsMixer) firstPersonArmsMixer.update(dt);
+    applyWeaponFingerGrip(playerCharacter);
+    applyWeaponFingerGrip(firstPersonArms);
     // Reconcile each animated foot with the real map surface after the
     // locomotion pose has advanced, then refresh the skinned rig matrices.
     applyFootGrounding(dt);
