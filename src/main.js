@@ -16,7 +16,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xd7e3e6);
 // Keep Dust2's long competitive sightlines clear; use only distant desert haze.
 scene.fog = new THREE.Fog(0xd7e3e6, 110, 245);
-const camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.08, 600);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.08, 600);
 camera.rotation.order = 'YXZ';
 // Camera-mounted weapon viewmodel renders in the first-person camera.
 scene.add(camera);
@@ -50,7 +50,7 @@ const forward = new THREE.Vector3();
 const WORLD_MAP_MAX_SPAN = 78;
 const PLAYER_HEIGHT_METERS = 1.78;
 const PLAYER_RADIUS_METERS = PLAYER_HEIGHT_METERS * 0.236;
-const CAMERA_EYE_HEIGHT_METERS = PLAYER_HEIGHT_METERS * 0.888;
+const CAMERA_EYE_HEIGHT_METERS = PLAYER_HEIGHT_METERS * 0.905;
 const CAMERA_COLLISION_RADIUS_METERS = PLAYER_HEIGHT_METERS * 0.169;
 const STEP_HEIGHT_METERS = PLAYER_HEIGHT_METERS * 0.348;
 const PLAYER_HEADROOM_METERS = PLAYER_HEIGHT_METERS * 1.023;
@@ -299,8 +299,8 @@ function buildFirstPersonArms(sourceScene) {
   // the hands too far down or sideways for differently-originated GLBs.
   armsRoot.position.set(
     -sourceCenter.x * armsScale,
-    -cameraEyeHeight - sourceBounds.min.y * armsScale + 0.10,
-    -sourceCenter.z * armsScale - 0.72
+    -cameraEyeHeight - sourceBounds.min.y * armsScale + 0.16,
+    -sourceCenter.z * armsScale - 0.86
   );
   armsRoot.rotation.y = Math.PI;
   armsRoot.traverse((node) => {
@@ -336,11 +336,12 @@ function normalizedBoneName(name) {
 
 function retargetAnimationClip(sourceClip, targetRoot, suffix) {
   const targetBones = new Map();
+  const targetNames = [];
   targetRoot.traverse((node) => {
     if (!node.isBone) return;
     const key = normalizedBoneName(node.name);
+    targetNames.push([key, node.name]);
     targetBones.set(key, node.name);
-    // Keep aliases for common Mixamo/Armature naming differences.
     targetBones.set(key.replace(/^mixamorig/, ''), node.name);
     targetBones.set(key.replace(/^armature/, ''), node.name);
   });
@@ -348,19 +349,17 @@ function retargetAnimationClip(sourceClip, targetRoot, suffix) {
   for (const sourceTrack of sourceClip.tracks) {
     const dot = sourceTrack.name.lastIndexOf('.');
     if (dot < 1) continue;
-    // Animation exports sometimes prepend an armature or node path to the
-    // actual bone name. Resolve the final path segment before matching.
     const rawPath = sourceTrack.name.slice(0, dot);
-    const sourceBone = rawPath.split(/[|/]/).pop().replace(/^.*:/, '');
+    // glTF exporters vary between "Bone", "Armature/Bone",
+    // "Armature|Bone", and namespaced Mixamo bone paths.
+    const sourceBone = rawPath.split(/[|/]/).pop().split('.').pop().replace(/^.*:/, '');
     const key = normalizedBoneName(sourceBone);
-    const candidates = [key, key.replace(/^mixamorig/, ''), key.replace(/^armature/, '')];
-    let targetBone = candidates.map((candidate) => targetBones.get(candidate)).find(Boolean);
+    let targetBone = targetBones.get(key);
     if (!targetBone) {
-      // Unique suffix matching covers exports that add a rig prefix while
-      // retaining the same anatomical bone names.
-      const matches = [...targetBones.entries()]
-        .filter(([name]) => name.endsWith(key) || key.endsWith(name));
-      if (matches.length === 1) targetBone = matches[0][1];
+      const suffixMatches = targetNames.filter(([name]) =>
+        name.endsWith(key) || key.endsWith(name)
+      );
+      if (suffixMatches.length === 1) targetBone = suffixMatches[0][1];
     }
     if (!targetBone) continue;
     const track = sourceTrack.clone();
@@ -368,7 +367,9 @@ function retargetAnimationClip(sourceClip, targetRoot, suffix) {
     tracks.push(track);
   }
   if (!tracks.length) return null;
-  return new THREE.AnimationClip(suffix + sourceClip.name, sourceClip.duration, tracks);
+  const clip = new THREE.AnimationClip(suffix + sourceClip.name, sourceClip.duration, tracks);
+  clip.resetDuration();
+  return clip;
 }
 
 function findActionEntry(actions, requested) {
@@ -569,6 +570,8 @@ async function loadPlayableCharacter() {
     }
     const availableActions = Object.keys(characterActions);
     console.info('Playable soldier animation clips loaded:', availableActions);
+    console.info('Retargeted soldier action count:', availableActions.length,
+      'first-person arm action count:', Object.keys(firstPersonArmsActions).length);
     if (!availableActions.length) {
       console.error('No animation tracks could be retargeted to the soldier rig. Check that the animation packs use the soldier skeleton.');
     }
@@ -576,7 +579,7 @@ async function loadPlayableCharacter() {
     // Start a valid idle-like action, falling back to the first successfully
     // retargeted clip so the body never remains frozen if pack naming differs.
     const idleAction = findCharacterAction('Rifle Idle') || findCharacterAction('Idle')
-      || (availableActions.length ? characterActions[availableActions[0]] : null);
+      || findCharacterAction('Stand') || (availableActions.length ? characterActions[availableActions[0]] : null);
     if (idleAction) {
       idleAction.reset().setLoop(THREE.LoopRepeat, Infinity).play();
       activeCharacterAction = idleAction;
