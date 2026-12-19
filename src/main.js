@@ -190,6 +190,7 @@ let firstPersonArmsActions = {};
 let firstPersonArmsActiveAction = null;
 let firstPersonRightHandBone = null;
 let firstPersonWeaponAttached = false;
+let landingActionRemaining = 0;
 let rightHandBone = null;
 let leftHandBone = null;
 let headBone = null;
@@ -290,47 +291,62 @@ function retargetAnimationClip(sourceClip, targetRoot, suffix) {
   return new THREE.AnimationClip(suffix + sourceClip.name, sourceClip.duration, tracks);
 }
 
-function findCharacterAction(requested) {
-  if (characterActions[requested]) return characterActions[requested];
+function findActionEntry(actions, requested) {
   const key = requested.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const entries = Object.entries(characterActions);
-  const patterns = {
-    idle: [/rifle.*idle/, /weapon.*idle/, /idle/],
-    walk: [/rifle.*walk/, /weapon.*walk/, /walk/],
-    run: [/rifle.*run/, /weapon.*run/, /run/],
-    'jumpinplace': [/jump.*in.*place/, /jump/],
-    'fallloop': [/fall/, /airborne/]
-  }[key] || [new RegExp(key)];
-  for (const pattern of patterns) {
-    const match = entries.find(([clipName]) => pattern.test(clipName.toLowerCase().replace(/[^a-z0-9]/g, '')));
-    if (match) return match[1];
+  const entries = Object.entries(actions);
+  const rules = {
+    idle: { primary: [/rifle.*idle/, /weapon.*idle/, /holding.*idle/, /armed.*idle/], fallback: [/idle/, /stand/] },
+    walk: { primary: [/rifle.*walk/, /weapon.*walk/, /holding.*walk/, /armed.*walk/], fallback: [/walk/, /walking/] },
+    run: { primary: [/rifle.*run/, /weapon.*run/, /holding.*run/, /armed.*run/], fallback: [/run/, /running/, /sprint/] },
+    jump: { primary: [/rifle.*jump/, /weapon.*jump/], fallback: [/jump/, /takeoff/] },
+    fall: { primary: [/rifle.*fall/, /weapon.*fall/], fallback: [/fall/, /airborne/] },
+    landing: { primary: [/rifle.*land/, /weapon.*land/], fallback: [/landing/, /land/, /touchdown/] }
+  };
+  const category = key.includes('idle') ? 'idle'
+    : key.includes('walk') ? 'walk'
+    : key.includes('run') ? 'run'
+    : key.includes('land') ? 'landing'
+    : key.includes('fall') ? 'fall'
+    : key.includes('jump') ? 'jump' : null;
+  const rule = category && rules[category];
+  if (rule) {
+    const normalized = entries.map(([name, action]) => [name.toLowerCase().replace(/[^a-z0-9]/g, ''), action]);
+    for (const pattern of rule.primary) {
+      const match = normalized.find(([name]) => pattern.test(name));
+      if (match) return match[1];
+    }
+    for (const pattern of rule.fallback) {
+      const match = normalized.find(([name]) => pattern.test(name));
+      if (match) return match[1];
+    }
+    return null;
   }
-  return null;
+  const match = entries.find(([name]) => name.toLowerCase().replace(/[^a-z0-9]/g, '').includes(key));
+  return match ? match[1] : null;
+}
+
+function findCharacterAction(requested) {
+  return findActionEntry(characterActions, requested);
 }
 
 function setCharacterAction(name, fade = 0.16) {
   const next = findCharacterAction(name);
   if (next && activeCharacterAction !== next) {
-    next.reset().fadeIn(fade).play();
+    const isLanding = name.toLowerCase().includes('land');
+    next.reset();
+    next.setLoop(isLanding ? THREE.LoopOnce : THREE.LoopRepeat, isLanding ? 1 : Infinity);
+    next.clampWhenFinished = isLanding;
+    next.fadeIn(fade).play();
     if (activeCharacterAction) activeCharacterAction.fadeOut(fade);
     activeCharacterAction = next;
   }
-  const key = name.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const patterns = {
-    idle: [/rifle.*idle/, /weapon.*idle/, /idle/],
-    walk: [/rifle.*walk/, /weapon.*walk/, /walk/],
-    run: [/rifle.*run/, /weapon.*run/, /run/],
-    'jumpinplace': [/jump.*in.*place/, /jump/],
-    'fallloop': [/fall/, /airborne/]
-  }[key] || [new RegExp(key)];
-  let armNext = null;
-  for (const pattern of patterns) {
-    const match = Object.entries(firstPersonArmsActions).find(([clipName]) =>
-      pattern.test(clipName.toLowerCase().replace(/[^a-z0-9]/g, '')));
-    if (match) { armNext = match[1]; break; }
-  }
+  const armNext = findActionEntry(firstPersonArmsActions, name);
   if (armNext && firstPersonArmsActiveAction !== armNext) {
-    armNext.reset().fadeIn(fade).play();
+    const isLanding = name.toLowerCase().includes('land');
+    armNext.reset();
+    armNext.setLoop(isLanding ? THREE.LoopOnce : THREE.LoopRepeat, isLanding ? 1 : Infinity);
+    armNext.clampWhenFinished = isLanding;
+    armNext.fadeIn(fade).play();
     if (firstPersonArmsActiveAction) firstPersonArmsActiveAction.fadeOut(fade);
     firstPersonArmsActiveAction = armNext;
   }
@@ -729,6 +745,7 @@ function getWallSafeCameraPosition(x, y, z) {
 
 function update(dt) {
   if (!active || !mapReady || debugPaused) return;
+  const wasGrounded = grounded;
   let sx = moveX;
   let sy = moveY;
   const len = Math.hypot(sx, sy);
@@ -802,9 +819,23 @@ function update(dt) {
     );
     playerCharacter.rotation.y = yaw + Math.PI;
     const movingNow = Math.hypot(sx, sy) > 0.12;
-    if (!grounded) setCharacterAction(verticalVelocity > 0 ? 'Jump In Place' : 'Fall Loop');
-    else if (movingNow) setCharacterAction(Math.hypot(sx, sy) > 0.72 ? 'Run' : 'Walk');
-    else setCharacterAction('Rifle Idle');
+    // A real landing transition gets its own one-shot clip before returning
+    // to the armed idle/walk state. Jump and fall remain separate phases.
+    if (!wasGrounded && grounded) {
+      const landing = findCharacterAction('Landing');
+      landingActionRemaining = landing ? landing.getClip().duration : 0;
+      if (landing) setCharacterAction('Landing');
+      else setCharacterAction('Rifle Idle');
+    } else if (landingActionRemaining > 0) {
+      landingActionRemaining = Math.max(0, landingActionRemaining - dt);
+      if (landingActionRemaining === 0) setCharacterAction('Rifle Idle');
+    } else if (!grounded) {
+      setCharacterAction(verticalVelocity > 0 ? 'Jump' : 'Fall');
+    } else if (movingNow) {
+      setCharacterAction(Math.hypot(sx, sy) > 0.72 ? 'Run' : 'Walk');
+    } else {
+      setCharacterAction('Rifle Idle');
+    }
     if (characterMixer) characterMixer.update(dt);
     if (firstPersonArmsMixer) firstPersonArmsMixer.update(dt);
     // Update bone world matrices after the rig transform and animation.
