@@ -910,17 +910,16 @@ function update(dt) {
     Math.sin(pitch),
     -Math.cos(yaw) * Math.cos(pitch)
   );
-  // Anchor the view at the animated soldier's actual head bone. This keeps
-  // the camera aligned with the model while its body moves and animates.
-  let headEye;
-  if (characterReady && playerCharacter && headBone) {
-    playerCharacter.updateMatrixWorld(true);
-    headEye = headBone.getWorldPosition(new THREE.Vector3());
-    headEye.y += 0.075; // eye level, just above the head-bone pivot
-  } else {
-    headEye = new THREE.Vector3(player.x, player.y + cameraEyeHeight, player.z);
-  }
-  const eye = getWallSafeCameraPosition(headEye.x, headEye.y, headEye.z);
+  // Keep the camera on the controller's stable eye point, not the animated
+  // head bone. Head clips can rotate/translate that bone and cause camera
+  // bobbing, sideways drift, clipping, and view changes unrelated to look input.
+  // The controller owns position; touch-look alone owns yaw and pitch.
+  const eyeHeight = cameraEyeHeight;
+  const eye = getWallSafeCameraPosition(
+    player.x,
+    player.y + eyeHeight,
+    player.z
+  );
   camera.position.copy(eye);
   camera.rotation.order = 'YXZ';
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
