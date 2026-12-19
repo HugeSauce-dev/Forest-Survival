@@ -181,7 +181,8 @@ async function loadAKViewModel() {
       materials.forEach((mat) => {
         if (!mat) return;
         mat.depthTest = true;
-        mat.depthWrite = true;
+        mat.depthWrite = false;
+        mat.side = THREE.DoubleSide;
         mat.needsUpdate = true;
       });
     });
@@ -296,14 +297,30 @@ function buildFirstPersonArms(sourceScene) {
   // the hands too far down or sideways for differently-originated GLBs.
   armsRoot.position.set(
     -sourceCenter.x * armsScale,
-    -cameraEyeHeight - sourceBounds.min.y * armsScale,
-    -sourceCenter.z * armsScale
+    -cameraEyeHeight - sourceBounds.min.y * armsScale + 0.10,
+    -sourceCenter.z * armsScale - 0.72
   );
   armsRoot.rotation.y = Math.PI;
   armsRoot.traverse((node) => {
     if (node.isSkinnedMesh && node.visible) {
       node.frustumCulled = false;
       node.renderOrder = 20;
+      node.material = Array.isArray(node.material)
+        ? node.material.map((material) => {
+            const viewMaterial = material.clone();
+            viewMaterial.depthTest = true;
+            viewMaterial.depthWrite = false;
+            viewMaterial.side = THREE.DoubleSide;
+            viewMaterial.needsUpdate = true;
+            return viewMaterial;
+          })
+        : node.material.clone();
+      if (!Array.isArray(node.material)) {
+        node.material.depthTest = true;
+        node.material.depthWrite = false;
+        node.material.side = THREE.DoubleSide;
+        node.material.needsUpdate = true;
+      }
     }
   });
   camera.add(armsRoot);
