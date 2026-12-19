@@ -282,6 +282,11 @@ async function loadPlayableCharacter() {
     });
     scene.add(playerCharacter);
 
+    // First-person view: do not render the full third-person soldier body
+    // from inside the head. The camera-space AK viewmodel remains visible.
+    // Keep the rig and its bones active for animation and camera tracking.
+    playerCharacter.visible = false;
+
     // Attach a world-space copy of the repository AK to the soldier's right
     // hand. The first-person AK remains a separate camera-space viewmodel.
     const akGltf = await loader.loadAsync(akModelUrl);
