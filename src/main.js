@@ -232,7 +232,7 @@ function buildFirstPersonArms(sourceScene) {
   armsRoot.traverse((node) => {
     if (!node.isBone || firstPersonRightHandBone) return;
     const n = normalizedBoneName(node.name);
-    if (n === 'righthand' || n === 'handr' || n === 'rhand' || /right.*hand/.test(n)) firstPersonRightHandBone = node;
+    if (n === 'righthand' || n === 'handr' || n === 'rhand' || /right.*hand/.test(n) || /handr$/.test(n) || /hand_r/.test(n)) firstPersonRightHandBone = node;
   });
   const armName = /(arm|shoulder|clavicle|forearm|elbow|wrist|hand|finger|thumb|index|middle|ring|pinky)/i;
   let keptMeshes = 0;
@@ -387,6 +387,16 @@ function mixamoToCs2BoneKey(key) {
 function retargetAnimationClip(sourceClip, targetRoot, suffix) {
   const targetBones = new Map();
   const targetNames = [];
+  const addAliases = (key, boneName) => {
+    const aliases = {
+      pelvis: ['hips'], spine0: ['spine'], spine1: ['spine1'], spine2: ['spine2'], spine3: ['spine3'],
+      neck0: ['neck'], head0: ['head'], claviclel: ['leftshoulder'], clavicler: ['rightshoulder'],
+      armupperl: ['leftarm'], armupperr: ['rightarm'], armlowerl: ['leftforearm'], armlowerr: ['rightforearm'],
+      handl: ['lefthand'], handr: ['righthand'], legupperl: ['leftupleg'], legupperr: ['rightupleg'],
+      leglowerl: ['leftleg'], leglowerr: ['rightleg'], anklel: ['leftfoot'], ankler: ['rightfoot']
+    };
+    for (const alias of aliases[key] || []) targetBones.set(alias, boneName);
+  };
   targetRoot.traverse((node) => {
     if (!node.isBone) return;
     const key = normalizedBoneName(node.name);
@@ -394,6 +404,7 @@ function retargetAnimationClip(sourceClip, targetRoot, suffix) {
     targetBones.set(key, node.name);
     targetBones.set(key.replace(/^mixamorig/, ''), node.name);
     targetBones.set(key.replace(/^armature/, ''), node.name);
+    addAliases(key, node.name);
   });
   const tracks = [];
   for (const sourceTrack of sourceClip.tracks) {
@@ -623,7 +634,7 @@ async function loadPlayableCharacter() {
       if (node.isBone) {
         const n = normalizedBoneName(node.name);
         if (!rightHandBone && (n === 'righthand' || n === 'handr' || n === 'rhand' || /right.*hand/.test(n))) rightHandBone = node;
-        if (!leftHandBone && (n === 'lefthand' || n === 'handl' || n === 'lhand' || /left.*hand/.test(n))) leftHandBone = node;
+        if (!leftHandBone && (n === 'lefthand' || n === 'handl' || n === 'lhand' || /left.*hand/.test(n) || /handl$/.test(n) || /hand_l/.test(n))) leftHandBone = node;
         if (!rightFootBone && (/right.*foot/.test(n) || /footr$/.test(n) || n === 'rfoot' || n === 'ankler')) rightFootBone = node;
         if (!leftFootBone && (/left.*foot/.test(n) || /footl$/.test(n) || n === 'lfoot' || n === 'anklel')) leftFootBone = node;
         if (!headBone && (n === 'head' || n.startsWith('head'))) headBone = node;
