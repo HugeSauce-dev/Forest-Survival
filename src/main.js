@@ -184,6 +184,10 @@ let playerCharacter = null;
 let characterMixer = null;
 let characterActions = {};
 let activeCharacterAction = null;
+let firstPersonArms = null;
+let firstPersonArmsMixer = null;
+let firstPersonArmsActions = {};
+let firstPersonArmsActiveAction = null;
 let rightHandBone = null;
 let leftHandBone = null;
 let headBone = null;
@@ -191,6 +195,69 @@ let worldAK = null;
 let characterReady = false;
 let characterLoadFailed = false;
 const animationFiles = [locomotionUrl, idlesUrl, jumpsUrl, actionsUrl, combatUrl];
+
+function buildFirstPersonArms(sourceScene) {
+  const armsRoot = cloneSkinned(sourceScene);
+  armsRoot.name = 'FirstPersonSoldierArms';
+  const armName = /(shoulder|clavicle|upperarm|lowerarm|forearm|elbow|wrist|hand|finger|thumb|index|middle|ring|pinky)/i;
+  let keptMeshes = 0;
+  armsRoot.traverse((node) => {
+    if (!node.isMesh) return;
+    node.visible = false;
+    if (!node.isSkinnedMesh || !node.skeleton) return;
+    const geometry = node.geometry.clone();
+    const skinIndex = geometry.getAttribute('skinIndex');
+    const skinWeight = geometry.getAttribute('skinWeight');
+    if (!skinIndex || !skinWeight) return;
+    const armBoneIndices = new Set();
+    node.skeleton.bones.forEach((bone, index) => {
+      if (armName.test(normalizedBoneName(bone.name))) armBoneIndices.add(index);
+    });
+    if (!armBoneIndices.size) return;
+    const sourceIndex = geometry.index;
+    const indices = sourceIndex
+      ? Array.from(sourceIndex.array)
+      : Array.from({ length: geometry.getAttribute('position').count }, (_, i) => i);
+    const armInfluence = (vertex) => {
+      let total = 0;
+      for (let slot = 0; slot < 4; slot++) {
+        if (armBoneIndices.has(skinIndex.getComponent(vertex, slot))) {
+          total += skinWeight.getComponent(vertex, slot);
+        }
+      }
+      return total;
+    };
+    const armOnlyIndices = [];
+    for (let i = 0; i + 2 < indices.length; i += 3) {
+      const a = armInfluence(indices[i]);
+      const b = armInfluence(indices[i + 1]);
+      const d = armInfluence(indices[i + 2]);
+      if ((a + b + d) / 3 >= 0.48 && [a, b, d].filter(v => v >= 0.28).length >= 2) {
+        armOnlyIndices.push(indices[i], indices[i + 1], indices[i + 2]);
+      }
+    }
+    if (!armOnlyIndices.length) return;
+    geometry.setIndex(armOnlyIndices);
+    geometry.clearGroups();
+    node.geometry = geometry;
+    if (Array.isArray(node.material)) node.material = node.material[0];
+    node.visible = true;
+    node.frustumCulled = false;
+    node.renderOrder = 20;
+    keptMeshes++;
+  });
+  if (!keptMeshes) {
+    console.warn('No arm-weighted soldier triangles found for first-person view.');
+    return null;
+  }
+  const sourceBounds = new THREE.Box3().setFromObject(sourceScene);
+  const sourceHeight = sourceBounds.getSize(new THREE.Vector3()).y || 1.78;
+  armsRoot.scale.setScalar(1.78 / sourceHeight);
+  armsRoot.position.set(0, -1.78, -0.62);
+  armsRoot.rotation.y = Math.PI;
+  camera.add(armsRoot);
+  return armsRoot;
+}
 
 function normalizedBoneName(name) {
   return name.replace(/^.*:/, '').replace(/_\d+$/, '').replace(/[.\s-]/g, '').toLowerCase();
@@ -236,10 +303,30 @@ function findCharacterAction(requested) {
 
 function setCharacterAction(name, fade = 0.16) {
   const next = findCharacterAction(name);
-  if (!next || activeCharacterAction === next) return;
-  next.reset().fadeIn(fade).play();
-  if (activeCharacterAction) activeCharacterAction.fadeOut(fade);
-  activeCharacterAction = next;
+  if (next && activeCharacterAction !== next) {
+    next.reset().fadeIn(fade).play();
+    if (activeCharacterAction) activeCharacterAction.fadeOut(fade);
+    activeCharacterAction = next;
+  }
+  const key = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const patterns = {
+    idle: [/rifle.*idle/, /weapon.*idle/, /idle/],
+    walk: [/rifle.*walk/, /weapon.*walk/, /walk/],
+    run: [/rifle.*run/, /weapon.*run/, /run/],
+    'jumpinplace': [/jump.*in.*place/, /jump/],
+    'fallloop': [/fall/, /airborne/]
+  }[key] || [new RegExp(key)];
+  let armNext = null;
+  for (const pattern of patterns) {
+    const match = Object.entries(firstPersonArmsActions).find(([clipName]) =>
+      pattern.test(clipName.toLowerCase().replace(/[^a-z0-9]/g, '')));
+    if (match) { armNext = match[1]; break; }
+  }
+  if (armNext && firstPersonArmsActiveAction !== armNext) {
+    armNext.reset().fadeIn(fade).play();
+    if (firstPersonArmsActiveAction) firstPersonArmsActiveAction.fadeOut(fade);
+    firstPersonArmsActiveAction = armNext;
+  }
 }
 
 async function loadPlayableCharacter() {
@@ -282,9 +369,10 @@ async function loadPlayableCharacter() {
     });
     scene.add(playerCharacter);
 
-    // First-person view: do not render the full third-person soldier body
-    // from inside the head. The camera-space AK viewmodel remains visible.
-    // Keep the rig and its bones active for animation and camera tracking.
+    // Extract the actual soldier's arm/hand/finger triangles into a
+    // camera-space skinned viewmodel. Its original skeleton is kept intact.
+    firstPersonArms = buildFirstPersonArms(soldierGltf.scene);
+    // Keep the world soldier rig active for head tracking, but hide its body.
     playerCharacter.visible = false;
 
     // Attach a world-space copy of the repository AK to the soldier's right
@@ -303,13 +391,17 @@ async function loadPlayableCharacter() {
     else playerCharacter.add(worldAK);
 
     characterMixer = new THREE.AnimationMixer(playerCharacter);
+    if (firstPersonArms) firstPersonArmsMixer = new THREE.AnimationMixer(firstPersonArms);
     for (const url of animationFiles) {
       const pack = await loader.loadAsync(url);
       for (const clip of pack.animations || []) {
         const retargeted = retargetAnimationClip(clip, playerCharacter, url);
         if (!retargeted) continue;
-        const action = characterMixer.clipAction(retargeted);
-        characterActions[clip.name] = action;
+        characterActions[clip.name] = characterMixer.clipAction(retargeted);
+        if (firstPersonArmsMixer) {
+          const armClip = retargetAnimationClip(clip, firstPersonArms, url);
+          if (armClip) firstPersonArmsActions[clip.name] = firstPersonArmsMixer.clipAction(armClip);
+        }
       }
     }
     characterReady = true;
@@ -696,6 +788,7 @@ function update(dt) {
     else if (movingNow) setCharacterAction(Math.hypot(sx, sy) > 0.72 ? 'Run' : 'Walk');
     else setCharacterAction('Rifle Idle');
     if (characterMixer) characterMixer.update(dt);
+    if (firstPersonArmsMixer) firstPersonArmsMixer.update(dt);
     // Update bone world matrices after the rig transform and animation.
     playerCharacter.updateMatrixWorld(true);
   }
