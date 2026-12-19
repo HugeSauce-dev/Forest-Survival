@@ -56,6 +56,7 @@ let mapReady = false;
 let mapFloorY = 0;
 let worldHalf = WORLD_MAP_MAX_SPAN * 0.5;
 let mapMeshes = [];
+let mapBounds = null;
 let STEP_HEIGHT = STEP_HEIGHT_METERS;
 
 const loading = document.createElement('div');
@@ -97,6 +98,7 @@ new GLTFLoader().load(dust2Url, (gltf) => {
   });
 
   const bounds = new THREE.Box3().setFromObject(model);
+  mapBounds = bounds.clone();
   const scaledSize = bounds.getSize(new THREE.Vector3());
   worldHalf = Math.max(scaledSize.x, scaledSize.z) * 0.52; // small edge margin for spawn searches
   downRay.set(new THREE.Vector3(0, Math.max(30, scaledSize.y + 20), 0), down);
@@ -506,7 +508,10 @@ renderer.domElement.addEventListener('pointercancel', stopLook);
 
 function canMove(x, z, dx, dz) {
   if (!collisionEnabled) return true;
-  if (Math.abs(x) > worldHalf || Math.abs(z) > worldHalf) return false;
+  const edgeMargin = playerRadius * 0.75;
+  if (mapBounds && (x < mapBounds.min.x + edgeMargin || x > mapBounds.max.x - edgeMargin ||
+      z < mapBounds.min.z + edgeMargin || z > mapBounds.max.z - edgeMargin)) return false;
+  if (!mapBounds && (Math.abs(x) > worldHalf || Math.abs(z) > worldHalf)) return false;
   const len = Math.hypot(dx, dz);
   if (len < 0.0001) return true;
 
@@ -516,7 +521,7 @@ function canMove(x, z, dx, dz) {
   const feetY = player.y;
   const radius = playerRadius;
   // Four capsule sample heights cover feet, torso, shoulders, and head.
-  const heights = [0.16,  0.58, 1.04, 1.52];
+  const heights = [0.09, 0.32, 0.58, 0.86].map(fraction => PLAYER_HEIGHT_METERS * fraction);
   const offsets = [-radius, 0, radius];
   // Sixteen radial samples prevent the capsule slipping through diagonal corners.
   const radialDirs = Array.from({length:16}, (_,i) => {
@@ -572,9 +577,9 @@ function canMove(x, z, dx, dz) {
         pz + side.z * offset
       );
       ceilingRay.set(origin, up);
-      ceilingRay.far = 1.62;
+      ceilingRay.far = PLAYER_HEADROOM_METERS;
       const overhead = ceilingRay.intersectObjects(mapMeshes, false);
-      if (overhead.length && overhead[0].distance < 1.62) return false;
+      if (overhead.length && overhead[0].distance < PLAYER_HEADROOM_METERS) return false;
     }
   }
   return true;
@@ -595,7 +600,7 @@ function findWalkableFloorAt(x, z, feetY, maxRise = STEP_HEIGHT) {
 }
 
 function hasHeadroom(x, z, floorY) {
-  for (const offset of [-0.28, 0, 0.28]) {
+  for (const offset of [-playerRadius * 0.72, 0, playerRadius * 0.72]) {
     ceilingRay.set(new THREE.Vector3(x + offset, floorY + 0.12, z), up);
     ceilingRay.far = PLAYER_HEADROOM_METERS;
     const hits = ceilingRay.intersectObjects(mapMeshes, false);
@@ -626,9 +631,9 @@ function findSafeSpawn(centerX, centerZ) {
     let blocked = false;
     for (const dir of [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[.707,0,.707],[-.707,0,.707],[.707,0,-.707],[-.707,0,-.707]]) {
       raycaster.set(new THREE.Vector3(x, floor.point.y + .35, z), new THREE.Vector3(...dir));
-      raycaster.far = .62;
+      raycaster.far = playerRadius * 1.5;
       const near = raycaster.intersectObjects(mapMeshes, false);
-      if (near.length && near[0].distance < .42 && near[0].face) {
+      if (near.length && near[0].distance < playerRadius && near[0].face) {
         normalMatrix.getNormalMatrix(near[0].object.matrixWorld);
         const n = near[0].face.normal.clone().applyMatrix3(normalMatrix).normalize();
         if (Math.abs(n.y) < Math.cos(48 * Math.PI / 180)) { blocked = true; break; }
