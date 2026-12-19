@@ -13,9 +13,9 @@ import './style.css';
 
 const root = document.querySelector('#game');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xc5d0d1);
-// Dusty desert atmosphere scaled to this compact 78 m map.
-scene.fog = new THREE.Fog(0xc5d0d1, 52, 118);
+scene.background = new THREE.Color(0xd7e3e6);
+// Keep Dust2's long competitive sightlines clear; use only distant desert haze.
+scene.fog = new THREE.Fog(0xd7e3e6, 110, 245);
 const camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.08, 600);
 camera.rotation.order = 'YXZ';
 // Camera-mounted weapon viewmodel renders in the first-person camera.
@@ -25,12 +25,12 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.18;
 renderer.shadowMap.enabled = false;
 root.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xeaf0f2, 0x79634b, 1.65));
-const sun = new THREE.DirectionalLight(0xffe3c2, 2.0);
+scene.add(new THREE.HemisphereLight(0xf2f5f4, 0x8a6848, 1.85));
+const sun = new THREE.DirectionalLight(0xffe8ca, 2.35);
 sun.position.set(-50, 100, 35);
 scene.add(sun);
 
@@ -87,7 +87,9 @@ new GLTFLoader().load(dust2Url, (gltf) => {
 
   model.traverse((obj) => {
     if (!obj.isMesh) return;
-    obj.frustumCulled = true;
+    // The imported map's merged GLB bounds are unreliable on some mobile GPUs.
+    // Keep its small set of static map meshes visible instead of culling whole areas.
+    obj.frustumCulled = false;
     obj.castShadow = false;
     obj.receiveShadow = false;
     if (obj.material) {
@@ -99,6 +101,9 @@ new GLTFLoader().load(dust2Url, (gltf) => {
         }
         if (m.emissiveMap) m.emissiveMap.colorSpace = THREE.SRGBColorSpace;
         m.side = THREE.DoubleSide;
+        // Dust2 surfaces are sunlit, weathered masonry and sand rather than metal.
+        m.roughness = Math.max(m.roughness ?? 1, 0.9);
+        m.metalness = Math.min(m.metalness ?? 0, 0.08);
       });
     }
     mapMeshes.push(obj);
@@ -666,9 +671,19 @@ function addSpawnZone(spawn, color) {
 }
 
 function initializeSpawnZones() {
-  const side = Math.min(worldHalf * .62, 48);
-  teamASpawn = findSafeSpawn(-side, 0) || findSafeSpawn(-side, -worldHalf*.25);
-  teamBSpawn = findSafeSpawn(side, 0) || findSafeSpawn(side, worldHalf*.25);
+  // CS2 Dust II overview positions (normalized radar coordinates): CT spawn
+  // at 0.62/0.21 and T spawn at 0.39/0.91. Radar Y runs top-to-bottom,
+  // opposite the imported GLB's positive Z direction.
+  const mapWidth = mapBounds.max.x - mapBounds.min.x;
+  const mapDepth = mapBounds.max.z - mapBounds.min.z;
+  const radarToWorld = (u, v) => ({
+    x: mapBounds.min.x + u * mapWidth,
+    z: mapBounds.max.z - v * mapDepth
+  });
+  const ct = radarToWorld(0.62, 0.21);
+  const terrorist = radarToWorld(0.39, 0.91);
+  teamASpawn = findSafeSpawn(ct.x, ct.z) || findSafeSpawn(-worldHalf * .62, 0);
+  teamBSpawn = findSafeSpawn(terrorist.x, terrorist.z) || findSafeSpawn(worldHalf * .62, 0);
   if (!teamASpawn || !teamBSpawn) {
     console.error('Unable to find two safe opposing spawn locations.');
     finishLoading('MAP LOADED — SPAWN ERROR');
@@ -678,8 +693,9 @@ function initializeSpawnZones() {
   addSpawnZone(teamBSpawn, 0xffb347);
   player.x = teamASpawn.x;
   player.z = teamASpawn.z;
-  // Face toward the requested Dust2 map position at (-47, -7) on spawn.
-  yaw = Math.atan2(-( -47 - player.x), -( -7 - player.z));
+  // Face from either team spawn toward the central mid-lane instead of
+  // aiming beyond the map boundary at a hard-coded world coordinate.
+  yaw = Math.atan2(-player.x, -player.z);
   mapFloorY = teamASpawn.y;
   player.y = mapFloorY;
   camera.position.set(player.x, player.y + 1.7, player.z);
@@ -929,7 +945,7 @@ function update(dt) {
 function createDebugMenu(){
 const trigger=document.createElement('button');trigger.id='debug-toggle';trigger.type='button';trigger.textContent='DEBUG';document.body.appendChild(trigger);
 const panel=document.createElement('section');panel.id='debug-panel';panel.className='hidden';panel.innerHTML="<header class='debug-header'><div><b>GAME DEBUG</b><small>LIVE SETTINGS</small></div><button id='debug-close' type='button'>×</button></header><div class='debug-actions'><button id='debug-pause' type='button'>PAUSE GAME</button><button id='debug-resume' type='button'>RESUME</button></div><details open><summary>AK / VIEWMODEL</summary><label>Gun left / right <output data-out='gunX'></output><input data-key='gunX' type='range' min='-.8' max='.8' step='.01'></label><label>Gun up / down <output data-out='gunY'></output><input data-key='gunY' type='range' min='-.6' max='.6' step='.01'></label><label>Gun near / far <output data-out='gunZ'></output><input data-key='gunZ' type='range' min='-1.5' max='-.2' step='.01'></label><label>Gun pitch <output data-out='gunPitch'></output><input data-key='gunPitch' type='range' min='-1.5' max='1.5' step='.01'></label><label>Gun yaw <output data-out='gunYaw'></output><input data-key='gunYaw' type='range' min='-3.14' max='3.14' step='.01'></label><label>Gun roll <output data-out='gunRoll'></output><input data-key='gunRoll' type='range' min='-1.5' max='1.5' step='.01'></label><label>Weapon height <output data-out='weaponY'></output><input data-key='weaponY' type='range' min='-.9' max='-.1' step='.01'></label></details><details><summary>WORLD & GRAPHICS</summary><label>Fog near <output data-out='fogNear'></output><input data-key='fogNear' type='range' min='10' max='250' step='1'></label><label>Fog far <output data-out='fogFar'></output><input data-key='fogFar' type='range' min='50' max='500' step='1'></label><label>Sun intensity <output data-out='sun'></output><input data-key='sun' type='range' min='0' max='5' step='.1'></label></details><footer><button id='debug-reset' type='button'>RESET DEFAULTS</button></footer>";document.body.appendChild(panel);
-const defaults={crosshair:true,gunX:0,gunY:-.015,gunZ:-.22,gunPitch:0,gunYaw:0,gunRoll:0,weaponY:-.46,fogNear:95,fogFar:260,sun:2.2};const controls={};
+const defaults={crosshair:true,gunX:0,gunY:-.015,gunZ:-.22,gunPitch:0,gunYaw:0,gunRoll:0,weaponY:-.46,fogNear:110,fogFar:245,sun:2.35};const controls={};
 const apply=(k,v)=>{switch(k){case'crosshair':document.querySelector('#crosshair').style.display=v?'block':'none';break;case'gunX':rifle.position.x=v;break;case'gunY':rifle.position.y=v;break;case'gunZ':rifle.position.z=v;break;case'gunPitch':rifle.rotation.x=v;break;case'gunYaw':rifle.rotation.y=v;break;case'gunRoll':rifle.rotation.z=v;break;case'weaponY':weaponViewModel.position.y=v;break;case'fogNear':scene.fog.near=v;break;case'fogFar':scene.fog.far=Math.max(v,scene.fog.near+1);break;case'sun':sun.intensity=v;break;}};
 const fmt=v=>typeof v==='number'?(Math.abs(v)<1?v.toFixed(2):v.toFixed(1)):'';
 Object.entries(defaults).forEach(([k,v])=>{const el=panel.querySelector('[data-key="'+k+'"]');if(!el)return;controls[k]=el;if(el.type==='checkbox')el.checked=v;else el.value=v;const out=panel.querySelector('[data-out="'+k+'"]');if(out)out.textContent=fmt(v);el.addEventListener('input',()=>{const n=el.type==='checkbox'?el.checked:Number(el.value);apply(k,n);if(out)out.textContent=fmt(n);});});
