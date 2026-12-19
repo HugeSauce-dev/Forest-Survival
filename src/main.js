@@ -188,6 +188,8 @@ let firstPersonArms = null;
 let firstPersonArmsMixer = null;
 let firstPersonArmsActions = {};
 let firstPersonArmsActiveAction = null;
+let firstPersonRightHandBone = null;
+let firstPersonWeaponAttached = false;
 let rightHandBone = null;
 let leftHandBone = null;
 let headBone = null;
@@ -199,6 +201,11 @@ const animationFiles = [locomotionUrl, idlesUrl, jumpsUrl, actionsUrl, combatUrl
 function buildFirstPersonArms(sourceScene) {
   const armsRoot = cloneSkinned(sourceScene);
   armsRoot.name = 'FirstPersonSoldierArms';
+  armsRoot.traverse((node) => {
+    if (!node.isBone || firstPersonRightHandBone) return;
+    const n = normalizedBoneName(node.name);
+    if (n === 'righthand' || n === 'handr' || n === 'rhand' || /right.*hand/.test(n)) firstPersonRightHandBone = node;
+  });
   const armName = /(arm|shoulder|clavicle|forearm|elbow|wrist|hand|finger|thumb|index|middle|ring|pinky)/i;
   let keptMeshes = 0;
   armsRoot.traverse((node) => {
@@ -372,6 +379,17 @@ async function loadPlayableCharacter() {
     // Extract the actual soldier's arm/hand/finger triangles into a
     // camera-space skinned viewmodel. Its original skeleton is kept intact.
     firstPersonArms = buildFirstPersonArms(soldierGltf.scene);
+    // Parent the first-person rifle viewmodel to the actual animated right hand.
+    // Its world orientation is synchronized to the camera each frame, while its
+    // position follows the hand bone so the rifle cannot float independently.
+    if (firstPersonArms && firstPersonRightHandBone) {
+      camera.remove(weaponViewModel);
+      firstPersonRightHandBone.add(weaponViewModel);
+      weaponViewModel.position.set(0, 0, 0);
+      weaponViewModel.rotation.set(0, 0, 0);
+      weaponGrip.position.set(0, 0, 0);
+      firstPersonWeaponAttached = true;
+    }
     // Keep the world soldier rig active for head tracking, but hide its body.
     playerCharacter.visible = false;
 
@@ -823,7 +841,22 @@ function update(dt) {
   camera.rotation.order = 'YXZ';
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
   camera.updateMatrixWorld(true);
-  // Keep the AK visible as a standalone camera-space weapon.
+  // Keep the AK socket locked to the animated right-hand grip point. The
+  // socket's rotation cancels the hand's local orientation so the rifle stays
+  // aligned with the player's view while the hand position follows animation.
+  if (firstPersonWeaponAttached && firstPersonRightHandBone) {
+    firstPersonArms.updateMatrixWorld(true);
+    const handPosition = firstPersonRightHandBone.getWorldPosition(new THREE.Vector3());
+    const handQuaternion = firstPersonRightHandBone.getWorldQuaternion(new THREE.Quaternion());
+    const cameraQuaternion = camera.getWorldQuaternion(new THREE.Quaternion());
+    const forwardOffset = new THREE.Vector3(0, 0, -0.40).applyQuaternion(cameraQuaternion);
+    const rifleCenterWorld = handPosition.add(forwardOffset);
+    firstPersonRightHandBone.worldToLocal(rifleCenterWorld);
+    weaponViewModel.position.copy(rifleCenterWorld);
+    weaponViewModel.quaternion.copy(handQuaternion.invert().multiply(cameraQuaternion));
+    weaponViewModel.position.x += Math.sin(viewBobTime * 0.5) * (moving ? 0.009 : 0.002);
+    weaponViewModel.position.y += bobAmount;
+  }
   weaponViewModel.visible = true;
   document.querySelector('#coords').textContent = Math.round(player.x) + ', ' + Math.round(player.z);
 }
