@@ -318,13 +318,16 @@ function retargetAnimationClip(sourceClip, targetRoot, suffix) {
 function findActionEntry(actions, requested) {
   const key = requested.toLowerCase().replace(/[^a-z0-9]/g, '');
   const entries = Object.entries(actions);
+  // Prefer weapon-ready clips even when the animation pack names the
+  // action "Idle Rifle" / "Walk Armed" instead of "Rifle Idle" / "Armed Walk".
+  // Generic locomotion is only a fallback so the hands stay in a rifle grip.
   const rules = {
-    idle: { primary: [/rifle.*idle/, /weapon.*idle/, /holding.*idle/, /armed.*idle/], fallback: [/idle/, /stand/] },
-    walk: { primary: [/rifle.*walk/, /weapon.*walk/, /holding.*walk/, /armed.*walk/], fallback: [/walk/, /walking/] },
-    run: { primary: [/rifle.*run/, /weapon.*run/, /holding.*run/, /armed.*run/], fallback: [/run/, /running/, /sprint/] },
-    jump: { primary: [/rifle.*jump/, /weapon.*jump/], fallback: [/jump/, /takeoff/] },
-    fall: { primary: [/rifle.*fall/, /weapon.*fall/], fallback: [/fall/, /airborne/] },
-    landing: { primary: [/rifle.*land/, /weapon.*land/], fallback: [/landing/, /land/, /touchdown/] }
+    idle: { primary: [/rifle.*idle/, /idle.*rifle/, /weapon.*idle/, /idle.*weapon/, /holding.*idle/, /idle.*holding/, /armed.*idle/, /idle.*armed/, /holding.*rifle/], fallback: [/idle/, /stand/] },
+    walk: { primary: [/rifle.*walk/, /walk.*rifle/, /weapon.*walk/, /walk.*weapon/, /holding.*walk/, /walk.*holding/, /armed.*walk/, /walk.*armed/], fallback: [/walk/, /walking/] },
+    run: { primary: [/rifle.*run/, /run.*rifle/, /weapon.*run/, /run.*weapon/, /holding.*run/, /run.*holding/, /armed.*run/, /run.*armed/], fallback: [/run/, /running/, /sprint/] },
+    jump: { primary: [/rifle.*jump/, /jump.*rifle/, /weapon.*jump/, /jump.*weapon/, /armed.*jump/], fallback: [/jump/, /takeoff/] },
+    fall: { primary: [/rifle.*fall/, /fall.*rifle/, /weapon.*fall/, /fall.*weapon/, /armed.*fall/], fallback: [/fall/, /airborne/] },
+    landing: { primary: [/rifle.*land/, /land.*rifle/, /weapon.*land/, /land.*weapon/, /armed.*land/], fallback: [/landing/, /land/, /touchdown/] }
   };
   const category = key.includes('idle') ? 'idle'
     : key.includes('walk') ? 'walk'
