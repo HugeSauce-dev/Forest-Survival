@@ -5,7 +5,7 @@ This is a curated acquisition list for the Forest-Survival / CS2-style Three.js 
 ## Existing assets in this repository
 - `de_dust2_-_cs_map.glb` — existing Dust2 environment.
 - `rifle__ak-47_ver.2_weapon_model_cs2.glb` — existing AK-47.
-- `american_soldier_rigged.glb` — existing soldier character.
+- `heavy__cs2_agent_model_ct.glb` — current playable CT character.
 
 ## Weapons
 - [Quaternius Low Poly Guns Pack](https://opengameart.org/content/low-poly-guns-pack) — 40 models; FBX/OBJ/Blend; CC0. Useful as placeholder weapon variety; not photorealistic.
@@ -73,10 +73,8 @@ ASSETS/
 
 The game now loads these repository assets:
 - Dust2 GLB map and AK-47 GLB.
-- Desert soldier and rigged American soldier GLBs.
+- CS2 CT character GLB.
 - All five character animation packs: locomotion, idles, jumps/climbing, actions and weapon combat.
-- P90, pistol, revolver, rifle, shotgun and sniper FBX models.
-- Randomized concrete footsteps and generic, metal, wood, glass and soft impact audio pools.
 - The concrete 1K PBR package remains available for future map-material work; it is not overlaid indiscriminately on the imported map's own materials.
 - ZIP, Blend and OBJ copies remain source/authoring assets; the browser game loads runtime-friendly models and sounds rather than every duplicate.
 
