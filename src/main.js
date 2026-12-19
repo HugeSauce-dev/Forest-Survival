@@ -262,22 +262,37 @@ function buildFirstPersonArms(sourceScene) {
       }
       return total;
     };
-    const armOnlyIndices = [];
+    // Preserve the source material assignment while extracting arm triangles.
+    // The soldier uses separate materials for cloth, skin and gloves; assigning
+    // only material[0] makes the first-person hands visibly lose their textures.
+    const sourceGroups = geometry.groups.length
+      ? geometry.groups
+      : [{ start: 0, count: indices.length, materialIndex: 0 }];
+    const armTrianglesByMaterial = new Map();
     for (let i = 0; i + 2 < indices.length; i += 3) {
       const a = armInfluence(indices[i]);
       const b = armInfluence(indices[i + 1]);
       const d = armInfluence(indices[i + 2]);
       // Keep shoulder, forearm, hand and finger triangles even where
       // shoulder vertices blend slightly into the torso skin weights.
-      if ((a + b + d) / 3 >= 0.30 && [a, b, d].filter(v => v >= 0.16).length >= 2) {
-        armOnlyIndices.push(indices[i], indices[i + 1], indices[i + 2]);
-      }
+      if ((a + b + d) / 3 < 0.30 || [a, b, d].filter(v => v >= 0.16).length < 2) continue;
+      const sourceGroup = sourceGroups.find(group => i >= group.start && i < group.start + group.count);
+      const materialIndex = sourceGroup?.materialIndex ?? 0;
+      if (!armTrianglesByMaterial.has(materialIndex)) armTrianglesByMaterial.set(materialIndex, []);
+      armTrianglesByMaterial.get(materialIndex).push(indices[i], indices[i + 1], indices[i + 2]);
+    }
+    const armOnlyIndices = [];
+    const rebuiltGroups = [];
+    for (const [materialIndex, triangleIndices] of armTrianglesByMaterial) {
+      const start = armOnlyIndices.length;
+      armOnlyIndices.push(...triangleIndices);
+      rebuiltGroups.push({ start, count: triangleIndices.length, materialIndex });
     }
     if (!armOnlyIndices.length) return;
     geometry.setIndex(armOnlyIndices);
     geometry.clearGroups();
+    rebuiltGroups.forEach(group => geometry.addGroup(group.start, group.count, group.materialIndex));
     node.geometry = geometry;
-    if (Array.isArray(node.material)) node.material = node.material[0];
     node.visible = true;
     node.frustumCulled = false;
     node.renderOrder = 20;
@@ -379,9 +394,9 @@ function findActionEntry(actions, requested) {
   // action "Idle Rifle" / "Walk Armed" instead of "Rifle Idle" / "Armed Walk".
   // Generic locomotion is only a fallback so the hands stay in a rifle grip.
   const rules = {
-    idle: { primary: [/rifle.*idle/, /idle.*rifle/, /weapon.*idle/, /idle.*weapon/, /holding.*idle/, /idle.*holding/, /armed.*idle/, /idle.*armed/, /holding.*rifle/], fallback: [/idle/, /stand/] },
-    walk: { primary: [/rifle.*walk/, /walk.*rifle/, /weapon.*walk/, /walk.*weapon/, /holding.*walk/, /walk.*holding/, /armed.*walk/, /walk.*armed/], fallback: [/walk/, /walking/] },
-    run: { primary: [/rifle.*run/, /run.*rifle/, /weapon.*run/, /run.*weapon/, /holding.*run/, /run.*holding/, /armed.*run/, /run.*armed/], fallback: [/run/, /running/, /sprint/] },
+    idle: { primary: [/rifle.*idle/, /idle.*rifle/, /weapon.*idle/, /idle.*weapon/, /holding.*idle/, /idle.*holding/, /armed.*idle/, /idle.*armed/, /holding.*rifle/, /aim.*idle/, /idle.*aim/, /ready.*idle/, /idle.*ready/, /combat.*idle/, /idle.*combat/], fallback: [/idle/, /stand/] },
+    walk: { primary: [/rifle.*walk/, /walk.*rifle/, /weapon.*walk/, /walk.*weapon/, /holding.*walk/, /walk.*holding/, /armed.*walk/, /walk.*armed/, /combat.*walk/, /walk.*combat/], fallback: [/walk/, /walking/] },
+    run: { primary: [/rifle.*run/, /run.*rifle/, /weapon.*run/, /run.*weapon/, /holding.*run/, /run.*holding/, /armed.*run/, /run.*armed/, /combat.*run/, /run.*combat/], fallback: [/run/, /running/, /sprint/] },
     jump: { primary: [/rifle.*jump/, /jump.*rifle/, /weapon.*jump/, /jump.*weapon/, /armed.*jump/], fallback: [/jump/, /takeoff/] },
     fall: { primary: [/rifle.*fall/, /fall.*rifle/, /weapon.*fall/, /fall.*weapon/, /armed.*fall/], fallback: [/fall/, /airborne/] },
     landing: { primary: [/rifle.*land/, /land.*rifle/, /weapon.*land/, /land.*weapon/, /armed.*land/], fallback: [/landing/, /land/, /touchdown/] }
@@ -503,7 +518,15 @@ async function loadPlayableCharacter() {
         node.castShadow = false;
         node.receiveShadow = true;
         const mats = Array.isArray(node.material) ? node.material : [node.material];
-        mats.forEach((mat) => { if (mat) { mat.side = THREE.DoubleSide; mat.needsUpdate = true; } });
+        mats.forEach((mat) => {
+          if (!mat) return;
+          if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace;
+          if (mat.emissiveMap) mat.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+          // Keep authored PBR roughness/metalness values intact; only make
+          // thin uniform/gear surfaces render from either side.
+          mat.side = THREE.DoubleSide;
+          mat.needsUpdate = true;
+        });
       }
       if (node.isBone) {
         const n = normalizedBoneName(node.name);
