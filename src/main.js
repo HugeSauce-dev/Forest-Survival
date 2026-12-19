@@ -345,7 +345,7 @@ function buildFirstPersonArms(sourceScene) {
 }
 
 function normalizedBoneName(name) {
-  return name.replace(/^.*:/, '').replace(/_\d+$/, '').replace(/[.\s-]/g, '').toLowerCase()
+  return name.replace(/^.*:/, '').replace(/_\d+$/, '').replace(/[._\s-]/g, '').toLowerCase()
     .replace(/^mixamorig/, '').replace(/^armature/, '');
 }
 
