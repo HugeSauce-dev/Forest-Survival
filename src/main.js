@@ -264,7 +264,9 @@ function buildFirstPersonArms(sourceScene) {
       const a = armInfluence(indices[i]);
       const b = armInfluence(indices[i + 1]);
       const d = armInfluence(indices[i + 2]);
-      if ((a + b + d) / 3 >= 0.48 && [a, b, d].filter(v => v >= 0.28).length >= 2) {
+      // Keep shoulder, forearm, hand and finger triangles even where
+      // shoulder vertices blend slightly into the torso skin weights.
+      if ((a + b + d) / 3 >= 0.30 && [a, b, d].filter(v => v >= 0.16).length >= 2) {
         armOnlyIndices.push(indices[i], indices[i + 1], indices[i + 2]);
       }
     }
@@ -283,10 +285,27 @@ function buildFirstPersonArms(sourceScene) {
     return null;
   }
   const sourceBounds = new THREE.Box3().setFromObject(sourceScene);
-  const sourceHeight = sourceBounds.getSize(new THREE.Vector3()).y || PLAYER_HEIGHT_METERS;
-  armsRoot.scale.setScalar(PLAYER_HEIGHT_METERS / sourceHeight);
-  armsRoot.position.set(0, -1.78, -0.62);
+  const sourceSize = sourceBounds.getSize(new THREE.Vector3());
+  const sourceCenter = sourceBounds.getCenter(new THREE.Vector3());
+  const sourceHeight = sourceSize.y || PLAYER_HEIGHT_METERS;
+  const armsScale = PLAYER_HEIGHT_METERS / sourceHeight;
+  armsRoot.scale.setScalar(armsScale);
+  // Place the extracted rig in camera space using the soldier's real bounds:
+  // the model's feet sit one eye-height below the camera and its horizontal
+  // center stays on the view axis. This avoids the old fixed offset pushing
+  // the hands too far down or sideways for differently-originated GLBs.
+  armsRoot.position.set(
+    -sourceCenter.x * armsScale,
+    -cameraEyeHeight - sourceBounds.min.y * armsScale,
+    -sourceCenter.z * armsScale
+  );
   armsRoot.rotation.y = Math.PI;
+  armsRoot.traverse((node) => {
+    if (node.isSkinnedMesh && node.visible) {
+      node.frustumCulled = false;
+      node.renderOrder = 20;
+    }
+  });
   camera.add(armsRoot);
   return armsRoot;
 }
