@@ -13,8 +13,9 @@ import './style.css';
 
 const root = document.querySelector('#game');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xb8c5ca);
-scene.fog = new THREE.Fog(0xb8c5ca, 95, 260);
+scene.background = new THREE.Color(0xc5d0d1);
+// Dusty desert atmosphere scaled to this compact 78 m map.
+scene.fog = new THREE.Fog(0xc5d0d1, 52, 118);
 const camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.08, 600);
 camera.rotation.order = 'YXZ';
 // Camera-mounted weapon viewmodel renders in the first-person camera.
@@ -23,11 +24,13 @@ const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'h
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = false;
 root.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xe8f2ff, 0x665747, 2.0));
-const sun = new THREE.DirectionalLight(0xffe2bd, 2.2);
+scene.add(new THREE.HemisphereLight(0xeaf0f2, 0x79634b, 1.65));
+const sun = new THREE.DirectionalLight(0xffe3c2, 2.0);
 sun.position.set(-50, 100, 35);
 scene.add(sun);
 
@@ -90,7 +93,11 @@ new GLTFLoader().load(dust2Url, (gltf) => {
     if (obj.material) {
       const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
       materials.forEach((m) => {
-        if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
+        if (m.map) {
+          m.map.colorSpace = THREE.SRGBColorSpace;
+          m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        }
+        if (m.emissiveMap) m.emissiveMap.colorSpace = THREE.SRGBColorSpace;
         m.side = THREE.DoubleSide;
       });
     }
@@ -521,7 +528,7 @@ function canMove(x, z, dx, dz) {
   const feetY = player.y;
   const radius = playerRadius;
   // Four capsule sample heights cover feet, torso, shoulders, and head.
-  const heights = [0.09, 0.32, 0.58, 0.86].map(fraction => PLAYER_HEIGHT_METERS * fraction);
+  const heights = [0.10, 0.38, 0.68, 0.94].map(fraction => PLAYER_HEIGHT_METERS * fraction);
   const offsets = [-radius, 0, radius];
   // Sixteen radial samples prevent the capsule slipping through diagonal corners.
   const radialDirs = Array.from({length:16}, (_,i) => {
@@ -685,9 +692,21 @@ function moveAxis(dx, dz) {
   const nx = player.x + dx, nz = player.z + dz;
   const feetY = player.y;
 
-  // Probe the destination first. Stair risers can trip horizontal wall rays,
-  // even though the tread above them is a valid walkable surface.
+  // While grounded, require a real walkable surface beneath the destination.
+  // This prevents walking off balconies, rooftops, and broken map edges while
+  // still allowing ordinary stair drops and ramps.
   if (grounded) {
+    downRay.set(new THREE.Vector3(nx, feetY + STEP_HEIGHT + 0.16, nz), down);
+    downRay.far = STEP_HEIGHT + 1.02;
+    const supportHits = downRay.intersectObjects(mapMeshes, false);
+    const support = supportHits.find((hit) => {
+      if (!hit.face) return false;
+      normalMatrix.getNormalMatrix(hit.object.matrixWorld);
+      const normal = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
+      const delta = hit.point.y - feetY;
+      return normal.y >= Math.cos(55 * Math.PI / 180) && delta <= STEP_HEIGHT && delta >= -0.82;
+    });
+    if (!support) return;
     const len = Math.hypot(dx, dz);
     const sx = len > 0 ? dx / len : 0;
     const sz = len > 0 ? dz / len : 0;
