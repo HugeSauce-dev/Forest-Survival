@@ -199,7 +199,7 @@ const animationFiles = [locomotionUrl, idlesUrl, jumpsUrl, actionsUrl, combatUrl
 function buildFirstPersonArms(sourceScene) {
   const armsRoot = cloneSkinned(sourceScene);
   armsRoot.name = 'FirstPersonSoldierArms';
-  const armName = /(shoulder|clavicle|upperarm|lowerarm|forearm|elbow|wrist|hand|finger|thumb|index|middle|ring|pinky)/i;
+  const armName = /(arm|shoulder|clavicle|forearm|elbow|wrist|hand|finger|thumb|index|middle|ring|pinky)/i;
   let keptMeshes = 0;
   armsRoot.traverse((node) => {
     if (!node.isMesh) return;
