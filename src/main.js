@@ -16,7 +16,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xd7e3e6);
 // Keep Dust2's long competitive sightlines clear; use only distant desert haze.
 scene.fog = new THREE.Fog(0xd7e3e6, 110, 245);
-const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.08, 600);
+const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.05, 600);
 camera.rotation.order = 'YXZ';
 // Camera-mounted weapon viewmodel renders in the first-person camera.
 scene.add(camera);
@@ -308,14 +308,13 @@ function buildFirstPersonArms(sourceScene) {
   const sourceHeight = sourceSize.y || PLAYER_HEIGHT_METERS;
   const armsScale = PLAYER_HEIGHT_METERS / sourceHeight;
   armsRoot.scale.setScalar(armsScale);
-  // Place the extracted rig in camera space using the soldier's real bounds:
-  // the model's feet sit one eye-height below the camera and its horizontal
-  // center stays on the view axis. This avoids the old fixed offset pushing
-  // the hands too far down or sideways for differently-originated GLBs.
+  // Place the extracted rig in camera space using the soldier's real bounds.
+  // Raise the arms slightly and bring them closer to the camera so the hands
+  // remain in the lower view on both landscape and narrow mobile screens.
   armsRoot.position.set(
     -sourceCenter.x * armsScale,
-    -cameraEyeHeight - sourceBounds.min.y * armsScale + 0.16,
-    -sourceCenter.z * armsScale - 0.86
+    -cameraEyeHeight - sourceBounds.min.y * armsScale + 0.34,
+    -sourceCenter.z * armsScale - 0.62
   );
   armsRoot.rotation.y = Math.PI;
   armsRoot.traverse((node) => {
@@ -1230,6 +1229,7 @@ requestAnimationFrame(frame);
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
+  camera.fov = 76;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
