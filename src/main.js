@@ -490,8 +490,8 @@ async function loadPlayableCharacter() {
         const n = normalizedBoneName(node.name);
         if (!rightHandBone && (n === 'righthand' || n === 'handr' || n === 'rhand' || /right.*hand/.test(n))) rightHandBone = node;
         if (!leftHandBone && (n === 'lefthand' || n === 'handl' || n === 'lhand' || /left.*hand/.test(n))) leftHandBone = node;
-        if (!rightFootBone && /^(rightfoot|footr|rfoot)$/.test(n)) rightFootBone = node;
-        if (!leftFootBone && /^(leftfoot|footl|lfoot)$/.test(n)) leftFootBone = node;
+        if (!rightFootBone && (/right.*foot/.test(n) || /footr$/.test(n) || n === 'rfoot')) rightFootBone = node;
+        if (!leftFootBone && (/left.*foot/.test(n) || /footl$/.test(n) || n === 'lfoot')) leftFootBone = node;
         if (!headBone && (n === 'head' || n.endsWith('head'))) headBone = node;
       }
     });
