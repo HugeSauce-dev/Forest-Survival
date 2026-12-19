@@ -274,9 +274,11 @@ function buildFirstPersonArms(sourceScene) {
       const a = armInfluence(indices[i]);
       const b = armInfluence(indices[i + 1]);
       const d = armInfluence(indices[i + 2]);
-      // Keep shoulder, forearm, hand and finger triangles even where
-      // shoulder vertices blend slightly into the torso skin weights.
-      if ((a + b + d) / 3 < 0.30 || [a, b, d].filter(v => v >= 0.16).length < 2) continue;
+      // Keep the full CT sleeve/glove silhouette. On this model many
+      // shoulder and forearm vertices blend heavily into torso weights, so
+      // the old 0.30 / two-vertex cutoff discarded most of the visible arms.
+      // Retain triangles with a meaningful arm influence at any corner.
+      if (Math.max(a, b, d) < 0.055 || (a + b + d) < 0.16) continue;
       const sourceGroup = sourceGroups.find(group => i >= group.start && i < group.start + group.count);
       const materialIndex = sourceGroup?.materialIndex ?? 0;
       if (!armTrianglesByMaterial.has(materialIndex)) armTrianglesByMaterial.set(materialIndex, []);
@@ -314,10 +316,11 @@ function buildFirstPersonArms(sourceScene) {
   // remain in the lower view on both landscape and narrow mobile screens.
   armsRoot.position.set(
     -sourceCenter.x * armsScale,
-    -cameraEyeHeight - sourceBounds.min.y * armsScale + 0.58,
-    -sourceCenter.z * armsScale - 0.48
+    -cameraEyeHeight - sourceBounds.min.y * armsScale + 0.44,
+    -sourceCenter.z * armsScale - 0.62
   );
   armsRoot.rotation.y = Math.PI;
+  armsRoot.renderOrder = 20;
   armsRoot.traverse((node) => {
     if (node.isSkinnedMesh && node.visible) {
       node.frustumCulled = false;
