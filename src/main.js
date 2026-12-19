@@ -330,20 +330,38 @@ function buildFirstPersonArms(sourceScene) {
 }
 
 function normalizedBoneName(name) {
-  return name.replace(/^.*:/, '').replace(/_\d+$/, '').replace(/[.\s-]/g, '').toLowerCase();
+  return name.replace(/^.*:/, '').replace(/_\d+$/, '').replace(/[.\s-]/g, '').toLowerCase()
+    .replace(/^mixamorig/, '').replace(/^armature/, '');
 }
 
 function retargetAnimationClip(sourceClip, targetRoot, suffix) {
   const targetBones = new Map();
   targetRoot.traverse((node) => {
-    if (node.isBone) targetBones.set(normalizedBoneName(node.name), node.name);
+    if (!node.isBone) return;
+    const key = normalizedBoneName(node.name);
+    targetBones.set(key, node.name);
+    // Keep aliases for common Mixamo/Armature naming differences.
+    targetBones.set(key.replace(/^mixamorig/, ''), node.name);
+    targetBones.set(key.replace(/^armature/, ''), node.name);
   });
   const tracks = [];
   for (const sourceTrack of sourceClip.tracks) {
-    const dot = sourceTrack.name.indexOf('.');
+    const dot = sourceTrack.name.lastIndexOf('.');
     if (dot < 1) continue;
-    const sourceBone = sourceTrack.name.slice(0, dot);
-    const targetBone = targetBones.get(normalizedBoneName(sourceBone));
+    // Animation exports sometimes prepend an armature or node path to the
+    // actual bone name. Resolve the final path segment before matching.
+    const rawPath = sourceTrack.name.slice(0, dot);
+    const sourceBone = rawPath.split(/[|/]/).pop().replace(/^.*:/, '');
+    const key = normalizedBoneName(sourceBone);
+    const candidates = [key, key.replace(/^mixamorig/, ''), key.replace(/^armature/, '')];
+    let targetBone = candidates.map((candidate) => targetBones.get(candidate)).find(Boolean);
+    if (!targetBone) {
+      // Unique suffix matching covers exports that add a rig prefix while
+      // retaining the same anatomical bone names.
+      const matches = [...targetBones.entries()]
+        .filter(([name]) => name.endsWith(key) || key.endsWith(name));
+      if (matches.length === 1) targetBone = matches[0][1];
+    }
     if (!targetBone) continue;
     const track = sourceTrack.clone();
     track.name = targetBone + sourceTrack.name.slice(dot);
@@ -549,8 +567,22 @@ async function loadPlayableCharacter() {
         }
       }
     }
+    const availableActions = Object.keys(characterActions);
+    console.info('Playable soldier animation clips loaded:', availableActions);
+    if (!availableActions.length) {
+      console.error('No animation tracks could be retargeted to the soldier rig. Check that the animation packs use the soldier skeleton.');
+    }
     characterReady = true;
-    setCharacterAction('Idle', 0);
+    // Start a valid idle-like action, falling back to the first successfully
+    // retargeted clip so the body never remains frozen if pack naming differs.
+    const idleAction = findCharacterAction('Rifle Idle') || findCharacterAction('Idle')
+      || (availableActions.length ? characterActions[availableActions[0]] : null);
+    if (idleAction) {
+      idleAction.reset().setLoop(THREE.LoopRepeat, Infinity).play();
+      activeCharacterAction = idleAction;
+    } else {
+      console.error('Playable soldier loaded without a usable animation action.');
+    }
   } catch (error) {
     characterLoadFailed = true;
     console.error('American soldier / animation integration failed:', error);
