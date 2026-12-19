@@ -492,26 +492,30 @@ function applyWeaponFingerGrip(root, remove = false) {
   });
 }
 
-function setCharacterAction(name, fade = 0.16) {
+function transitionAction(next, current, isLanding, fade) {
+  if (!next || next === current) return current;
+  next.enabled = true;
+  next.reset();
+  next.setEffectiveTimeScale(1);
+  next.setEffectiveWeight(1);
+  next.setLoop(isLanding ? THREE.LoopOnce : THREE.LoopRepeat, isLanding ? 1 : Infinity);
+  next.clampWhenFinished = isLanding;
+  next.play();
+  if (current) current.crossFadeTo(next, fade, false);
+  else next.fadeIn(fade);
+  return next;
+}
+
+function setCharacterAction(name, fade = 0.24) {
+  const isLanding = name.toLowerCase().includes('land');
+  const blend = isLanding ? Math.max(fade, 0.18) : Math.max(fade, 0.24);
   const next = findCharacterAction(name);
   if (next && activeCharacterAction !== next) {
-    const isLanding = name.toLowerCase().includes('land');
-    next.reset();
-    next.setLoop(isLanding ? THREE.LoopOnce : THREE.LoopRepeat, isLanding ? 1 : Infinity);
-    next.clampWhenFinished = isLanding;
-    next.fadeIn(fade).play();
-    if (activeCharacterAction) activeCharacterAction.fadeOut(fade);
-    activeCharacterAction = next;
+    activeCharacterAction = transitionAction(next, activeCharacterAction, isLanding, blend);
   }
   const armNext = findActionEntry(firstPersonArmsActions, name);
   if (armNext && firstPersonArmsActiveAction !== armNext) {
-    const isLanding = name.toLowerCase().includes('land');
-    armNext.reset();
-    armNext.setLoop(isLanding ? THREE.LoopOnce : THREE.LoopRepeat, isLanding ? 1 : Infinity);
-    armNext.clampWhenFinished = isLanding;
-    armNext.fadeIn(fade).play();
-    if (firstPersonArmsActiveAction) firstPersonArmsActiveAction.fadeOut(fade);
-    firstPersonArmsActiveAction = armNext;
+    firstPersonArmsActiveAction = transitionAction(armNext, firstPersonArmsActiveAction, isLanding, blend);
   }
 }
 
@@ -1076,10 +1080,9 @@ function update(dt) {
   // restrained movement bob, and subtle counter-sway.
   viewBobTime += dt * (moving ? 8.2 : 2.1);
   const bobAmount = moving ? Math.abs(Math.sin(viewBobTime)) * 0.014 : Math.sin(viewBobTime) * 0.002;
-  weaponViewModel.position.x = Math.sin(viewBobTime * 0.5) * (moving ? 0.009 : 0.002);
-  weaponViewModel.position.y = -0.46 + bobAmount;
-  weaponViewModel.rotation.z = Math.sin(viewBobTime * 0.5) * (moving ? 0.012 : 0.003);
-  weaponViewModel.rotation.x = -pitch * 0.018;
+  const weaponSwayX = Math.sin(viewBobTime * 0.5) * (moving ? 0.009 : 0.002);
+  const weaponSwayY = bobAmount;
+  const weaponSwayRoll = Math.sin(viewBobTime * 0.5) * (moving ? 0.012 : 0.003);
   // First-person eye-level camera; yaw and pitch remain driven by touch-look.
   const viewDirection = new THREE.Vector3(
     -Math.sin(yaw) * Math.cos(pitch),
@@ -1109,12 +1112,16 @@ function update(dt) {
     const handQuaternion = firstPersonRightHandBone.getWorldQuaternion(new THREE.Quaternion());
     const cameraQuaternion = camera.getWorldQuaternion(new THREE.Quaternion());
     const forwardOffset = new THREE.Vector3(0, 0, -0.40).applyQuaternion(cameraQuaternion);
-    const rifleCenterWorld = handPosition.add(forwardOffset);
+    const swayOffset = new THREE.Vector3(weaponSwayX, weaponSwayY, 0).applyQuaternion(cameraQuaternion);
+    const rifleCenterWorld = handPosition.add(forwardOffset).add(swayOffset);
     firstPersonRightHandBone.worldToLocal(rifleCenterWorld);
     weaponViewModel.position.copy(rifleCenterWorld);
     weaponViewModel.quaternion.copy(handQuaternion.invert().multiply(cameraQuaternion));
-    weaponViewModel.position.x += Math.sin(viewBobTime * 0.5) * (moving ? 0.009 : 0.002);
-    weaponViewModel.position.y += bobAmount;
+    weaponViewModel.rotateZ(weaponSwayRoll);
+    weaponViewModel.rotateX(-pitch * 0.012);
+  } else {
+    weaponViewModel.position.set(0.16 + weaponSwayX, -0.44 + weaponSwayY, -0.76);
+    weaponViewModel.rotation.set(-pitch * 0.012, 0, weaponSwayRoll);
   }
   weaponViewModel.visible = true;
   document.querySelector('#coords').textContent = Math.round(player.x) + ', ' + Math.round(player.z);
