@@ -469,8 +469,14 @@ async function loadPlayableCharacter() {
       weaponGrip.position.set(0, 0, 0);
       firstPersonWeaponAttached = true;
     }
-    // Keep the world soldier rig active for head tracking, but hide its body.
-    playerCharacter.visible = false;
+    // Render the complete soldier body in the world so the playable character
+    // is not just a floating camera and weapon. Keep the head out of the
+    // first-person camera to prevent the inside of the head from blocking view.
+    playerCharacter.visible = true;
+    if (headBone) {
+      headBone.scale.setScalar(0.001);
+      headBone.updateMatrix();
+    }
 
     // Attach a world-space copy of the repository AK to the soldier's right
     // hand. The first-person AK remains a separate camera-space viewmodel.
