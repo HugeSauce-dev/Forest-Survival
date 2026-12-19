@@ -428,6 +428,33 @@ function findCharacterAction(requested) {
   return findActionEntry(characterActions, requested);
 }
 
+// Prefer authored armed directional locomotion when the animation pack
+// contains it. A generic armed walk/run remains the safe fallback.
+function findDirectionalCharacterAction(side, forward, running) {
+  const direction = Math.abs(side) > Math.abs(forward) * 1.15
+    ? (side < 0 ? 'left' : 'right')
+    : (forward < -0.35 ? 'back' : null);
+  if (!direction) return null;
+  const names = Object.keys(characterActions);
+  const normalized = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const patterns = direction === 'left'
+    ? [/strafeleft/, /leftstrafe/, /walkleft/, /leftwalk/, /runleft/, /left run/]
+    : direction === 'right'
+      ? [/straferight/, /rightstrafe/, /walkright/, /rightwalk/, /runright/, /right run/]
+      : [/walkbackward/, /backwardwalk/, /walkback/, /backwalk/, /runbackward/, /backwardrun/];
+  const armedPatterns = [/rifle/, /weapon/, /armed/, /combat/, /holding/];
+  const candidates = names.map((name) => ({ name, key: normalized(name) }));
+  for (const pattern of patterns) {
+    const match = candidates.find(({ key }) => pattern.test(key) && armedPatterns.some((armed) => armed.test(key)));
+    if (match) return match.name;
+  }
+  for (const pattern of patterns) {
+    const match = candidates.find(({ key }) => pattern.test(key));
+    if (match) return match.name;
+  }
+  return null;
+}
+
 // Keep animated feet in contact with the actual Dust2 collision surface.
 // The previous frame's correction is removed before the mixer advances so
 // the IK offset never accumulates or fights the authored walk/run cycle.
@@ -1057,9 +1084,16 @@ function update(dt) {
     } else if (!grounded) {
       setCharacterAction(verticalVelocity > 0 ? 'Jump' : 'Fall');
     } else if (movingNow) {
-      setCharacterAction(Math.hypot(sx, sy) > 0.72 ? 'Run' : 'Walk');
+      const forwardInput = -sy;
+      const sideInput = sx;
+      const running = Math.hypot(sx, sy) > 0.72;
+      const directionalAction = findDirectionalCharacterAction(sideInput, forwardInput, running);
+      // Preserve rifle-ready poses during side/back movement whenever the
+      // pack supplies them; otherwise use the existing armed walk/run clips.
+      if (directionalAction) setCharacterAction(directionalAction, 0.30);
+      else setCharacterAction(running ? 'Run' : 'Walk', 0.30);
     } else {
-      setCharacterAction('Rifle Idle');
+      setCharacterAction('Rifle Idle', 0.32);
     }
     // Remove last frame's procedural curl before the animation mixer runs,
     // then reapply it afterward so animated finger tracks remain additive.
