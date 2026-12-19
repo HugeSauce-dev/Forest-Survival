@@ -218,6 +218,8 @@ let firstPersonWeaponAttached = false;
 let landingActionRemaining = 0;
 let rightHandBone = null;
 let leftHandBone = null;
+let rightFootBone = null;
+let leftFootBone = null;
 let headBone = null;
 let worldAK = null;
 let characterReady = false;
@@ -392,6 +394,44 @@ function findCharacterAction(requested) {
   return findActionEntry(characterActions, requested);
 }
 
+// Keep animated feet in contact with the actual Dust2 collision surface.
+// The previous frame's correction is removed before the mixer advances so
+// the IK offset never accumulates or fights the authored walk/run cycle.
+function applyFootGrounding(dt) {
+  if (!playerCharacter || !grounded) return;
+  const maxCorrection = 0.20;
+  for (const foot of [leftFootBone, rightFootBone]) {
+    if (!foot) continue;
+    const previous = foot.userData.groundingOffsetLocal;
+    if (previous) {
+      foot.position.sub(previous);
+      previous.set(0, 0, 0);
+    } else {
+      foot.userData.groundingOffsetLocal = new THREE.Vector3();
+    }
+    playerCharacter.updateMatrixWorld(true);
+    const footWorld = foot.getWorldPosition(new THREE.Vector3());
+    downRay.set(new THREE.Vector3(footWorld.x, footWorld.y + 0.22, footWorld.z), down);
+    downRay.far = 0.62;
+    const hits = downRay.intersectObjects(mapMeshes, false);
+    const floor = hits.find((hit) => {
+      if (!hit.face) return false;
+      normalMatrix.getNormalMatrix(hit.object.matrixWorld);
+      const normal = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
+      return normal.y >= Math.cos(55 * Math.PI / 180) &&
+        hit.point.y <= footWorld.y + 0.22 &&
+        hit.point.y >= footWorld.y - 0.40;
+    });
+    if (!floor) continue;
+    const correctionY = THREE.MathUtils.clamp(floor.point.y + 0.035 - footWorld.y, -maxCorrection, maxCorrection);
+    const parentQuaternion = foot.parent.getWorldQuaternion(new THREE.Quaternion());
+    const localCorrection = new THREE.Vector3(0, correctionY, 0)
+      .applyQuaternion(parentQuaternion.invert());
+    foot.position.add(localCorrection);
+    foot.userData.groundingOffsetLocal.copy(localCorrection);
+  }
+}
+
 function setCharacterAction(name, fade = 0.16) {
   const next = findCharacterAction(name);
   if (next && activeCharacterAction !== next) {
@@ -450,6 +490,8 @@ async function loadPlayableCharacter() {
         const n = normalizedBoneName(node.name);
         if (!rightHandBone && (n === 'righthand' || n === 'handr' || n === 'rhand' || /right.*hand/.test(n))) rightHandBone = node;
         if (!leftHandBone && (n === 'lefthand' || n === 'handl' || n === 'lhand' || /left.*hand/.test(n))) leftHandBone = node;
+        if (!rightFootBone && /^(rightfoot|footr|rfoot)$/.test(n)) rightFootBone = node;
+        if (!leftFootBone && /^(leftfoot|footl|lfoot)$/.test(n)) leftFootBone = node;
         if (!headBone && (n === 'head' || n.endsWith('head'))) headBone = node;
       }
     });
@@ -933,7 +975,9 @@ function update(dt) {
     }
     if (characterMixer) characterMixer.update(dt);
     if (firstPersonArmsMixer) firstPersonArmsMixer.update(dt);
-    // Update bone world matrices after the rig transform and animation.
+    // Reconcile each animated foot with the real map surface after the
+    // locomotion pose has advanced, then refresh the skinned rig matrices.
+    applyFootGrounding(dt);
     playerCharacter.updateMatrixWorld(true);
   }
 
