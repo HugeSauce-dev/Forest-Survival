@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import dust2Url from '../de_dust2_-_cs_map.glb?url';
 import akModelUrl from '../rifle__ak-47_ver.2_weapon_model_cs2.glb?url';
-import soldierModelUrl from '../american_soldier_rigged.glb?url';
+import soldierModelUrl from '../heavy__cs2_agent_model_ct.glb?url';
 import locomotionUrl from '../a1-locomotion.glb?url';
 import idlesUrl from '../a2-idles.glb?url';
 import jumpsUrl from '../a4-jumps-climbing.glb?url';
@@ -349,6 +349,41 @@ function normalizedBoneName(name) {
     .replace(/^mixamorig/, '').replace(/^armature/, '');
 }
 
+function mixamoToCs2BoneKey(key) {
+  const simple = {
+    hips: 'pelvis',
+    spine: 'spine0',
+    spine1: 'spine1',
+    spine2: 'spine2',
+    neck: 'neck0',
+    head: 'head00',
+    leftshoulder: 'claviclel',
+    rightshoulder: 'clavicler',
+    leftarm: 'armupperl',
+    rightarm: 'armupperr',
+    leftforearm: 'armlowerl',
+    rightforearm: 'armlowerr',
+    lefthand: 'handl',
+    righthand: 'handr',
+    leftupleg: 'legupperl',
+    rightupleg: 'legupperr',
+    leftleg: 'leglowerl',
+    rightleg: 'leglowerr',
+    leftfoot: 'anklel',
+    rightfoot: 'ankler',
+    lefttoebase: 'lfootlock',
+    righttoebase: 'ballr'
+  };
+  if (simple[key]) return simple[key];
+  const finger = key.match(/^(left|right)hand(thumb|index|middle|ring|pinky)([123])$/);
+  if (finger) {
+    const side = finger[1] === 'left' ? 'l' : 'r';
+    const digit = Number(finger[3]) - 1;
+    return 'finger' + finger[2] + digit + side;
+  }
+  return key;
+}
+
 function retargetAnimationClip(sourceClip, targetRoot, suffix) {
   const targetBones = new Map();
   const targetNames = [];
@@ -369,7 +404,7 @@ function retargetAnimationClip(sourceClip, targetRoot, suffix) {
     // "Armature|Bone", and namespaced Mixamo bone paths.
     const sourceBone = rawPath.split(/[|/]/).pop().split('.').pop().replace(/^.*:/, '');
     const key = normalizedBoneName(sourceBone);
-    let targetBone = targetBones.get(key);
+    let targetBone = targetBones.get(key) || targetBones.get(mixamoToCs2BoneKey(key));
     if (!targetBone) {
       const suffixMatches = targetNames.filter(([name]) =>
         name.endsWith(key) || key.endsWith(name)
@@ -589,9 +624,9 @@ async function loadPlayableCharacter() {
         const n = normalizedBoneName(node.name);
         if (!rightHandBone && (n === 'righthand' || n === 'handr' || n === 'rhand' || /right.*hand/.test(n))) rightHandBone = node;
         if (!leftHandBone && (n === 'lefthand' || n === 'handl' || n === 'lhand' || /left.*hand/.test(n))) leftHandBone = node;
-        if (!rightFootBone && (/right.*foot/.test(n) || /footr$/.test(n) || n === 'rfoot')) rightFootBone = node;
-        if (!leftFootBone && (/left.*foot/.test(n) || /footl$/.test(n) || n === 'lfoot')) leftFootBone = node;
-        if (!headBone && (n === 'head' || n.endsWith('head'))) headBone = node;
+        if (!rightFootBone && (/right.*foot/.test(n) || /footr$/.test(n) || n === 'rfoot' || n === 'ankler')) rightFootBone = node;
+        if (!leftFootBone && (/left.*foot/.test(n) || /footl$/.test(n) || n === 'lfoot' || n === 'anklel')) leftFootBone = node;
+        if (!headBone && (n === 'head' || n.startsWith('head'))) headBone = node;
       }
     });
     scene.add(playerCharacter);
@@ -649,11 +684,11 @@ async function loadPlayableCharacter() {
       }
     }
     const availableActions = Object.keys(characterActions);
-    console.info('Playable soldier animation clips loaded:', availableActions);
-    console.info('Retargeted soldier action count:', availableActions.length,
+    console.info('Playable CS2 CT animation clips loaded:', availableActions);
+    console.info('Retargeted CS2 CT action count:', availableActions.length,
       'first-person arm action count:', Object.keys(firstPersonArmsActions).length);
     if (!availableActions.length) {
-      console.error('No animation tracks could be retargeted to the soldier rig. Check that the animation packs use the soldier skeleton.');
+      console.error('No animation tracks could be retargeted to the CS2 CT rig. Check that the animation packs use the soldier skeleton.');
     }
     characterReady = true;
     // Start a valid idle-like action, falling back to the first successfully
@@ -664,11 +699,11 @@ async function loadPlayableCharacter() {
       idleAction.reset().setLoop(THREE.LoopRepeat, Infinity).play();
       activeCharacterAction = idleAction;
     } else {
-      console.error('Playable soldier loaded without a usable animation action.');
+      console.error('CS2 CT character loaded without a usable animation action.');
     }
   } catch (error) {
     characterLoadFailed = true;
-    console.error('American soldier / animation integration failed:', error);
+    console.error('CS2 CT soldier / animation integration failed:', error);
   }
 }
 loadPlayableCharacter();
