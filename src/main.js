@@ -749,6 +749,31 @@ if (jumpButton) {
 const zone = document.querySelector('#stick-zone');
 const stick = document.querySelector('#stick');
 let stickId = null, moveX = 0, moveY = 0;
+const pressedKeys = new Set();
+const movementKeys = new Set([
+  'KeyW', 'KeyA', 'KeyS', 'KeyD',
+  'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight',
+  'Space'
+]);
+window.addEventListener('keydown', (e) => {
+  if (!movementKeys.has(e.code)) return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (!e.repeat) jumpRequested = true;
+    return;
+  }
+  pressedKeys.add(e.code);
+  e.preventDefault();
+});
+window.addEventListener('keyup', (e) => {
+  pressedKeys.delete(e.code);
+  if (e.code === 'Space') e.preventDefault();
+});
+window.addEventListener('blur', () => {
+  pressedKeys.clear();
+  moveX = moveY = 0;
+  stick.style.transform = 'translate(0,0)';
+});
 function setStick(e) {
   const r = zone.getBoundingClientRect();
   let dx = e.clientX - (r.left + r.width / 2);
@@ -1062,8 +1087,12 @@ function getWallSafeCameraPosition(x, y, z) {
 function update(dt) {
   if (!active || !mapReady || debugPaused) return;
   const wasGrounded = grounded;
-  let sx = moveX;
-  let sy = moveY;
+  // Combine the on-screen joystick with desktop keyboard input. Values
+  // are normalized together so diagonal movement is never faster.
+  let sx = moveX + (pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight') ? 1 : 0)
+    - (pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft') ? 1 : 0);
+  let sy = moveY + (pressedKeys.has('KeyS') || pressedKeys.has('ArrowDown') ? 1 : 0)
+    - (pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp') ? 1 : 0);
   const len = Math.hypot(sx, sy);
   if (len > 1) { sx /= len; sy /= len; }
   const f = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
