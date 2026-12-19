@@ -383,7 +383,7 @@ function mixamoToCs2BoneKey(key) {
   return key;
 }
 
-function retargetAnimationClip(sourceClip, targetRoot, suffix) {
+function retargetAnimationClip(sourceClip, targetRoot, suffix, armsOnly = false) {
   const targetBones = new Map();
   const targetNames = [];
   const addAliases = (key, boneName) => {
@@ -422,6 +422,11 @@ function retargetAnimationClip(sourceClip, targetRoot, suffix) {
       if (suffixMatches.length === 1) targetBone = suffixMatches[0][1];
     }
     if (!targetBone) continue;
+    // The camera-space rig contains only the arms, but shares the full-body
+    // skeleton hierarchy. Applying pelvis/leg/root tracks to this clone can
+    // rotate the hands down toward the floor during locomotion. Retarget only
+    // shoulder-to-finger tracks for the first-person viewmodel.
+    if (armsOnly && !/(clavicle|shoulder|armupper|armlower|upperarm|lowerarm|elbow|wrist|hand|finger|thumb|index|middle|ring|pinky|little)/.test(normalizedBoneName(targetBone))) continue;
     const track = sourceTrack.clone();
     track.name = targetBone + sourceTrack.name.slice(dot);
     tracks.push(track);
@@ -688,7 +693,7 @@ async function loadPlayableCharacter() {
         if (!retargeted) continue;
         characterActions[clip.name] = characterMixer.clipAction(retargeted);
         if (firstPersonArmsMixer) {
-          const armClip = retargetAnimationClip(clip, firstPersonArms, url);
+          const armClip = retargetAnimationClip(clip, firstPersonArms, url, true);
           if (armClip) firstPersonArmsActions[clip.name] = firstPersonArmsMixer.clipAction(armClip);
         }
       }
