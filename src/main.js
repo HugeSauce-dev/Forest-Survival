@@ -42,11 +42,21 @@ const down = new THREE.Vector3(0, -1, 0);
 const up = new THREE.Vector3(0, 1, 0);
 const normalMatrix = new THREE.Matrix3();
 const forward = new THREE.Vector3();
+// World scale is expressed in metres: Dust2's longest horizontal span is
+// normalized to 78 m, and the soldier is normalized to 1.78 m tall.
+const WORLD_MAP_MAX_SPAN = 78;
+const PLAYER_HEIGHT_METERS = 1.78;
+const PLAYER_RADIUS_METERS = PLAYER_HEIGHT_METERS * 0.236;
+const CAMERA_EYE_HEIGHT_METERS = PLAYER_HEIGHT_METERS * 0.888;
+const CAMERA_COLLISION_RADIUS_METERS = PLAYER_HEIGHT_METERS * 0.169;
+const STEP_HEIGHT_METERS = PLAYER_HEIGHT_METERS * 0.348;
+const PLAYER_HEADROOM_METERS = PLAYER_HEIGHT_METERS * 1.023;
+
 let mapReady = false;
 let mapFloorY = 0;
-let worldHalf = 75;
+let worldHalf = WORLD_MAP_MAX_SPAN * 0.5;
 let mapMeshes = [];
-let STEP_HEIGHT = 0.62;
+let STEP_HEIGHT = STEP_HEIGHT_METERS;
 
 const loading = document.createElement('div');
 loading.id = 'map-loading';
@@ -65,7 +75,7 @@ new GLTFLoader().load(dust2Url, (gltf) => {
   const size = initial.getSize(new THREE.Vector3());
   const center = initial.getCenter(new THREE.Vector3());
   const maxXZ = Math.max(size.x, size.z);
-  const scale = maxXZ > 0 ? 150 / maxXZ : 1;
+  const scale = maxXZ > 0 ? WORLD_MAP_MAX_SPAN / maxXZ : 1;
   model.scale.setScalar(scale);
   model.position.set(-center.x * scale, -initial.min.y * scale, -center.z * scale);
   mapRoot.add(model);
@@ -88,7 +98,7 @@ new GLTFLoader().load(dust2Url, (gltf) => {
 
   const bounds = new THREE.Box3().setFromObject(model);
   const scaledSize = bounds.getSize(new THREE.Vector3());
-  worldHalf = Math.max(scaledSize.x, scaledSize.z) * 0.52;
+  worldHalf = Math.max(scaledSize.x, scaledSize.z) * 0.52; // small edge margin for spawn searches
   downRay.set(new THREE.Vector3(0, Math.max(30, scaledSize.y + 20), 0), down);
   downRay.far = 500;
   const floorHits = downRay.intersectObjects(mapMeshes, true);
@@ -111,9 +121,9 @@ let jumpRequested = false;
 let JUMP_SPEED = 8.2;
 let gravityStrength = 24;
 let terminalVelocity = 22;
-let playerRadius = 0.42;
-let cameraCollisionRadius = 0.30;
-let cameraEyeHeight = 1.58;
+let playerRadius = PLAYER_RADIUS_METERS;
+let cameraCollisionRadius = CAMERA_COLLISION_RADIUS_METERS;
+let cameraEyeHeight = CAMERA_EYE_HEIGHT_METERS;
 let collisionEnabled = true;
 let debugPaused = false;
 const player = { x: 0, y: 0, z: 0, speed: 5.4 };
@@ -259,8 +269,8 @@ function buildFirstPersonArms(sourceScene) {
     return null;
   }
   const sourceBounds = new THREE.Box3().setFromObject(sourceScene);
-  const sourceHeight = sourceBounds.getSize(new THREE.Vector3()).y || 1.78;
-  armsRoot.scale.setScalar(1.78 / sourceHeight);
+  const sourceHeight = sourceBounds.getSize(new THREE.Vector3()).y || PLAYER_HEIGHT_METERS;
+  armsRoot.scale.setScalar(PLAYER_HEIGHT_METERS / sourceHeight);
   armsRoot.position.set(0, -1.78, -0.62);
   armsRoot.rotation.y = Math.PI;
   camera.add(armsRoot);
@@ -363,7 +373,7 @@ async function loadPlayableCharacter() {
     const bounds = new THREE.Box3().setFromObject(playerCharacter);
     const size = bounds.getSize(new THREE.Vector3());
     const center = bounds.getCenter(new THREE.Vector3());
-    const scale = size.y > 0 ? 1.78 / size.y : 1;
+    const scale = size.y > 0 ? PLAYER_HEIGHT_METERS / size.y : 1;
     playerCharacter.scale.setScalar(scale);
     playerCharacter.userData.footOffset = bounds.min.y * scale;
     playerCharacter.userData.centerOffsetX = center.x * scale;
@@ -587,9 +597,9 @@ function findWalkableFloorAt(x, z, feetY, maxRise = STEP_HEIGHT) {
 function hasHeadroom(x, z, floorY) {
   for (const offset of [-0.28, 0, 0.28]) {
     ceilingRay.set(new THREE.Vector3(x + offset, floorY + 0.12, z), up);
-    ceilingRay.far = 1.82;
+    ceilingRay.far = PLAYER_HEADROOM_METERS;
     const hits = ceilingRay.intersectObjects(mapMeshes, false);
-    if (hits.length && hits[0].distance < 1.82) return false;
+    if (hits.length && hits[0].distance < PLAYER_HEADROOM_METERS) return false;
   }
   return true;
 }
