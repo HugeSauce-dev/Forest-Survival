@@ -180,7 +180,8 @@ async function loadAKViewModel() {
       const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
       materials.forEach((mat) => {
         if (!mat) return;
-        mat.depthTest = true;
+        // The AK viewmodel must render in front of the world geometry.
+        mat.depthTest = false;
         mat.depthWrite = false;
         mat.side = THREE.DoubleSide;
         mat.needsUpdate = true;
@@ -202,9 +203,9 @@ async function loadAKViewModel() {
 
 loadAKViewModel();
 
-// American soldier playable rig. The source character has 66 joints including
-// individual finger bones; the animation pack uses the same Mixamo hierarchy
-// with 65 joints and unprefixed names. Retarget track names onto the soldier rig.
+// CS2 Counter-Terrorist playable rig. The source CT has a detailed tactical
+// uniform, gloves and finger joints. Retarget the shared animation packs onto
+// the CT skeleton while preserving its authored materials and proportions.
 let playerCharacter = null;
 let characterMixer = null;
 let characterActions = {};
@@ -313,8 +314,8 @@ function buildFirstPersonArms(sourceScene) {
   // remain in the lower view on both landscape and narrow mobile screens.
   armsRoot.position.set(
     -sourceCenter.x * armsScale,
-    -cameraEyeHeight - sourceBounds.min.y * armsScale + 0.34,
-    -sourceCenter.z * armsScale - 0.62
+    -cameraEyeHeight - sourceBounds.min.y * armsScale + 0.58,
+    -sourceCenter.z * armsScale - 0.48
   );
   armsRoot.rotation.y = Math.PI;
   armsRoot.traverse((node) => {
@@ -324,7 +325,9 @@ function buildFirstPersonArms(sourceScene) {
       node.material = Array.isArray(node.material)
         ? node.material.map((material) => {
             const viewMaterial = material.clone();
-            viewMaterial.depthTest = true;
+            // First-person arms are a camera-space viewmodel, like CS2:
+            // draw them over the world so nearby map geometry cannot hide them.
+            viewMaterial.depthTest = false;
             viewMaterial.depthWrite = false;
             viewMaterial.side = THREE.DoubleSide;
             viewMaterial.needsUpdate = true;
@@ -332,7 +335,7 @@ function buildFirstPersonArms(sourceScene) {
           })
         : node.material.clone();
       if (!Array.isArray(node.material)) {
-        node.material.depthTest = true;
+        node.material.depthTest = false;
         node.material.depthWrite = false;
         node.material.side = THREE.DoubleSide;
         node.material.needsUpdate = true;
