@@ -356,7 +356,7 @@ function mixamoToCs2BoneKey(key) {
     spine1: 'spine1',
     spine2: 'spine2',
     neck: 'neck0',
-    head: 'head00',
+    head: 'head0',
     leftshoulder: 'claviclel',
     rightshoulder: 'clavicler',
     leftarm: 'armupperl',
