@@ -666,14 +666,12 @@ async function loadPlayableCharacter() {
       weaponGrip.position.set(0, 0, 0);
       firstPersonWeaponAttached = true;
     }
-    // Render the complete soldier body in the world so the playable character
-    // is not just a floating camera and weapon. Keep the head out of the
-    // first-person camera to prevent the inside of the head from blocking view.
-    playerCharacter.visible = true;
-    if (headBone) {
-      headBone.scale.setScalar(0.001);
-      headBone.updateMatrix();
-    }
+    // This is a first-person controller. Hide the world-space body from the
+    // player's camera at every pitch angle so looking down cannot reveal the
+    // CT torso, legs, or feet intersecting the camera. The separately cloned
+    // camera-space arms and AK remain visible as the CS2-style viewmodel.
+    // Keep the full animated rig updating for its hand/weapon and movement data.
+    playerCharacter.visible = false;
 
     // Attach a world-space copy of the repository AK to the soldier's right
     // hand. The first-person AK remains a separate camera-space viewmodel.
