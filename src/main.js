@@ -212,7 +212,7 @@ async function loadAKViewModel() {
     const center = bounds.getCenter(new THREE.Vector3());
     const axis = size.x >= size.y && size.x >= size.z ? 'x' : (size.y >= size.z ? 'y' : 'z');
     const length = Math.max(size.x, size.y, size.z);
-    const scale = length > 0 ? 1.12 / length : 1;
+    const scale = length > 0 ? 1.00 / length : 1;
     model.scale.setScalar(scale);
     model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
     if (axis === 'x') model.rotation.y = Math.PI / 2;
@@ -240,7 +240,7 @@ async function loadAKViewModel() {
     model.position.y -= 0.02;
     model.position.z -= 0.02;
     akModelReady = true;
-    weaponGrip.position.set(-0.12, 0.015, -0.28);
+    weaponGrip.position.set(-0.10, 0.015, -0.25);
   } catch (error) {
     console.error('Repository AK-47 model failed to load:', error);
   }
@@ -392,8 +392,8 @@ function buildFirstPersonArms(sourceScene) {
   // from the full-body bounds. Raise and bring the viewmodel forward.
   armsRoot.position.set(
     -sourceCenter.x * armsScale,
-    -cameraEyeHeight - sourceBounds.min.y * armsScale + 0.72,
-    -sourceCenter.z * armsScale - 0.92
+    -cameraEyeHeight - sourceBounds.min.y * armsScale + 0.84,
+    -sourceCenter.z * armsScale - 0.68
   );
   armsRoot.rotation.y = Math.PI;
   armsRoot.visible = true;
@@ -776,7 +776,7 @@ async function loadPlayableCharacter() {
     // animated right hand every frame. This avoids fragile bone parenting
     // while making the rifle follow the hand instead of floating independently.
     camera.add(weaponViewModel);
-    weaponGrip.position.set(-0.12, 0.015, -0.28);
+    weaponGrip.position.set(-0.10, 0.015, -0.25);
     // Keep the rifle in a deterministic camera-space socket. The imported CT
     // hand bone is part of a full-body rig and its world transform is not a
     // reliable viewmodel anchor after extracting only arm-weighted triangles.
@@ -1366,7 +1366,7 @@ function update(dt) {
     weaponViewModel.position.add(new THREE.Vector3(0.02 + weaponSwayX, -0.10 + weaponSwayY, -0.22));
     weaponViewModel.rotation.set(-pitch * 0.012, 0, weaponSwayRoll);
   } else {
-    weaponViewModel.position.set(0.20 + weaponSwayX, -0.30 + weaponSwayY, -0.72);
+    weaponViewModel.position.set(0.16 + weaponSwayX, -0.34 + weaponSwayY, -0.66);
     weaponViewModel.rotation.set(-pitch * 0.012, 0, weaponSwayRoll);
   }
   weaponViewModel.visible = true;
