@@ -245,10 +245,30 @@ function buildFirstPersonArms(sourceScene) {
     const skinIndex = geometry.getAttribute('skinIndex');
     const skinWeight = geometry.getAttribute('skinWeight');
     if (!skinIndex || !skinWeight) return;
+    // Build the arm set from both semantic names and the actual hand
+    // hierarchy. Some CS2 exports use ValveBiped bone names that do not
+    // contain the plain words "arm" or "hand"; following each hand's
+    // ancestors ensures the forearms, gloves and finger joints are retained.
     const armBoneIndices = new Set();
+    const boneIndex = new Map(node.skeleton.bones.map((bone, index) => [bone, index]));
+    const handBones = [];
     node.skeleton.bones.forEach((bone, index) => {
-      if (armName.test(normalizedBoneName(bone.name))) armBoneIndices.add(index);
+      const n = normalizedBoneName(bone.name);
+      if (armName.test(n)) armBoneIndices.add(index);
+      if (/(righthand|lefthand|handr$|handl$|rhand$|lhand$)/.test(n)) handBones.push(bone);
     });
+    for (const hand of handBones) {
+      let current = hand;
+      while (current && boneIndex.has(current)) {
+        const n = normalizedBoneName(current.name);
+        if (/(spine|chest|torso|pelvis|hip|root|neck|head)/.test(n)) break;
+        armBoneIndices.add(boneIndex.get(current));
+        current = current.parent;
+      }
+      hand.traverse?.((child) => {
+        if (child.isBone && boneIndex.has(child)) armBoneIndices.add(boneIndex.get(child));
+      });
+    }
     if (!armBoneIndices.size) return;
     const sourceIndex = geometry.index;
     const indices = sourceIndex
@@ -278,7 +298,10 @@ function buildFirstPersonArms(sourceScene) {
       // shoulder and forearm vertices blend heavily into torso weights, so
       // the old 0.30 / two-vertex cutoff discarded most of the visible arms.
       // Retain triangles with a meaningful arm influence at any corner.
-      if (Math.max(a, b, d) < 0.001 || (a + b + d) < 0.002) continue;
+      // Keep every triangle with any non-zero arm/hand/finger skin weight.
+      // The source CT mesh blends glove and sleeve vertices into the torso,
+      // so even a small weight is needed to avoid deleting the visible arms.
+      if (Math.max(a, b, d) <= 0.000001 || (a + b + d) <= 0.000003) continue;
       const sourceGroup = sourceGroups.find(group => i >= group.start && i < group.start + group.count);
       const materialIndex = sourceGroup?.materialIndex ?? 0;
       if (!armTrianglesByMaterial.has(materialIndex)) armTrianglesByMaterial.set(materialIndex, []);
@@ -300,6 +323,7 @@ function buildFirstPersonArms(sourceScene) {
     node.frustumCulled = false;
     node.renderOrder = 20;
     keptMeshes++;
+    console.info('First-person CT arm mesh extracted:', node.name, 'triangles:', armOnlyIndices.length / 3);
   });
   if (!keptMeshes) {
     console.warn('No arm-weighted soldier triangles found for first-person view.');
