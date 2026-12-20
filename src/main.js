@@ -401,70 +401,6 @@ let firstPersonArmsReady = false;
 let firstPersonArmTriangleCount = { left: 0, right: 0 };
 const animationFiles = [locomotionUrl, idlesUrl, jumpsUrl, actionsUrl, combatUrl];
 
-function buildFallbackFirstPersonArms() {
-  // Camera-relative CS2-style sleeves and gloves, parented to the same
-  // moving viewmodel socket as the AK so the hands cannot drift away from it.
-  const root = new THREE.Group();
-  root.name = 'FallbackFirstPersonCTArms';
-  // Camera-space fallback colors are deliberately lighter than the source
-  // CT textures so the sleeves and glove silhouette remain readable on phones.
-  const sleeve = new THREE.MeshBasicMaterial({ color: 0x788477, depthTest: false, depthWrite: false, toneMapped: false });
-  const cuff = new THREE.MeshBasicMaterial({ color: 0x465247, depthTest: false, depthWrite: false, toneMapped: false });
-  const glove = new THREE.MeshBasicMaterial({ color: 0x77766b, depthTest: false, depthWrite: false, toneMapped: false });
-  const axis = new THREE.Vector3(0, 1, 0);
-  const makeSegment = (a, b, radiusA, radiusB, material) => {
-    const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
-    const direction = end.clone().sub(start);
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusB, radiusA, direction.length(), 12), material);
-    mesh.position.copy(start).add(end).multiplyScalar(0.5);
-    mesh.quaternion.setFromUnitVectors(axis, direction.normalize());
-    // Sleeves stay behind the rifle; wrist cuffs sit just over it.
-    mesh.renderOrder = material === cuff ? 31 : 24;
-    mesh.frustumCulled = false;
-    root.add(mesh);
-  };
-  const makeHand = (x, y, z, flip) => {
-    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.068, 0.12), glove);
-    palm.position.set(x, y, z);
-    palm.rotation.set(-0.18, flip * 0.12, flip * 0.12);
-    palm.renderOrder = 32;
-    root.add(palm);
-    for (let finger = 0; finger < 4; finger++) {
-      const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.010, 0.050, 2, 6), glove);
-      f.position.set(x + (finger - 1.5) * 0.022, y - 0.010, z - 0.065);
-      f.rotation.set(Math.PI / 2, 0, flip * 0.06);
-      f.renderOrder = 32;
-      root.add(f);
-    }
-    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.050, 2, 6), glove);
-    thumb.position.set(x + flip * 0.060, y + 0.006, z - 0.005);
-    thumb.rotation.set(0.25, 0, flip * 0.95);
-    thumb.renderOrder = 32;
-    root.add(thumb);
-  };
-  // Wrist centers match the imported CT rig's AK-local two-hand IK sockets.
-  // Keep the forearms narrow and pushed toward the lower screen corners;
-  // only the hands approach the rifle so the center sightline stays clear.
-  makeSegment([0.43, -0.49, 0.12], [0.27, -0.29, -0.035], 0.060, 0.050, sleeve);
-  makeSegment([0.27, -0.29, -0.035], [0.015, -0.025, -0.205], 0.050, 0.040, sleeve);
-  makeSegment([0.015, -0.025, -0.205], [0.015, -0.025, -0.235], 0.043, 0.040, cuff);
-  makeSegment([-0.43, -0.49, 0.12], [-0.30, -0.29, -0.285], 0.060, 0.050, sleeve);
-  makeSegment([-0.30, -0.29, -0.285], [-0.105, -0.075, -0.425], 0.050, 0.040, sleeve);
-  makeSegment([-0.105, -0.075, -0.425], [-0.105, -0.075, -0.455], 0.043, 0.040, cuff);
-  makeHand(0.015, -0.025, -0.205, 1);
-  makeHand(-0.105, -0.075, -0.425, -1);
-  root.traverse((node) => {
-    if (node.isMesh) {
-      node.frustumCulled = false;
-      node.renderOrder = Math.max(node.renderOrder || 0, 19);
-    }
-  });
-  root.visible = true;
-  weaponViewModel.add(root);
-  setViewmodelLayer(root);
-  console.warn('Using AK-aligned procedural first-person CT gloves and sleeves.');
-  return root;
-}
 function buildFirstPersonArms(sourceScene) {
   const armsRoot = cloneSkinned(sourceScene);
   armsRoot.name = 'FirstPersonSoldierArms';
@@ -1075,14 +1011,8 @@ async function loadPlayableCharacter() {
       firstPersonArms = importedArms;
       console.info('Using extracted CS2 CT arms with both complete arm chains:', firstPersonArmTriangleCount);
     } else {
-      // Do not keep a partially extracted mesh: it can silently render only a
-      // shoulder/hand off-screen while the AK remains visible. Replace it with
-      // a guaranteed camera-space pair of sleeves and gloves.
       importedArms?.parent?.remove(importedArms);
-      firstPersonRightHandBone = firstPersonRightUpperArmBone = firstPersonRightForearmBone = null;
-      firstPersonLeftHandBone = firstPersonLeftUpperArmBone = firstPersonLeftForearmBone = null;
-      firstPersonArms = buildFallbackFirstPersonArms();
-      console.warn('Using complete procedural CT first-person fallback; imported arm rig failed validation.');
+      throw new Error('The repository CT model did not provide complete extractable left and right first-person arm chains.');
     }
     if (firstPersonArms) {
       // The CT arms are essential first-person viewmodel geometry. Ignore any
@@ -1095,30 +1025,6 @@ async function loadPlayableCharacter() {
     if (!firstPersonArms) {
       throw new Error('The CT model did not contain extractable first-person arms.');
     }
-    // Always add a high-contrast camera-space CT sleeve/glove layer as a
-    // visible safety layer. Some exported CT skinned meshes pass skeleton
-    // checks but their bind pose/retargeted transforms place the extracted
-    // polygons outside the view. This independent layer guarantees visible
-    // arms and hands around the AK even when that imported rig is malformed.
-    const guaranteedGripArms = buildFallbackFirstPersonArms();
-    guaranteedGripArms.name = 'GuaranteedVisibleCTGripArms';
-    // The imported arm rig may have shifted the shared viewmodel group while
-    // being framed. Cancel that parent offset for this independent camera-space
-    // safety layer so its sleeves stay in the intended on-screen grip position.
-    guaranteedGripArms.position.sub(weaponViewModel.position);
-    guaranteedGripArms.visible = true;
-    guaranteedGripArms.traverse((node) => {
-      if (!node.isMesh) return;
-      node.visible = true;
-      node.frustumCulled = false;
-      node.renderOrder = 40;
-      if (node.material) {
-        node.material.depthTest = false;
-        node.material.depthWrite = false;
-        node.material.toneMapped = false;
-        node.material.needsUpdate = true;
-      }
-    });
     camera.add(weaponViewModel);
     firstPersonWeaponAttached = Boolean(firstPersonRightHandBone);
     if (!firstPersonWeaponAttached) {
@@ -1170,14 +1076,9 @@ async function loadPlayableCharacter() {
     }
   } catch (error) {
     console.error('CS2 CT first-person arms / animation integration failed:', error);
-    // The rifle loads independently. Never leave it floating alone if the CT
-    // character asset or its skeleton fails to decode on a mobile browser.
-    if (!firstPersonArms) {
-      firstPersonArms = buildFallbackFirstPersonArms();
-      firstPersonArms.visible = true;
-      firstPersonArmsReady = true;
-      console.warn('Emergency first-person CT sleeves/gloves enabled after model load failure.');
-    }
+    // No procedural replacement is created: only the repository CT model
+    // may supply first-person arms. Keep the rifle independent if loading fails.
+    firstPersonArmsReady = false;
   }
 }
 loadPlayableCharacter();
