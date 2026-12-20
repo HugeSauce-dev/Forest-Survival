@@ -268,10 +268,6 @@ loadAKViewModel();
 // CS2 Counter-Terrorist playable rig. The source CT has a detailed tactical
 // uniform, gloves and finger joints. Retarget the shared animation packs onto
 // the CT skeleton while preserving its authored materials and proportions.
-let playerCharacter = null;
-let characterMixer = null;
-let characterActions = {};
-let activeCharacterAction = null;
 let firstPersonArms = null;
 let firstPersonArmsMixer = null;
 let firstPersonArmsActions = {};
@@ -279,14 +275,7 @@ let firstPersonArmsActiveAction = null;
 let firstPersonRightHandBone = null;
 let firstPersonWeaponAttached = false;
 let landingActionRemaining = 0;
-let rightHandBone = null;
-let leftHandBone = null;
-let rightFootBone = null;
-let leftFootBone = null;
-let headBone = null;
-let worldAK = null;
-let characterReady = false;
-let characterLoadFailed = false;
+let firstPersonArmsReady = false;
 const animationFiles = [locomotionUrl, idlesUrl, jumpsUrl, actionsUrl, combatUrl];
 
 function buildFirstPersonArms(sourceScene) {
@@ -632,10 +621,6 @@ function findActionEntry(actions, requested) {
   return result;
 }
 
-function findCharacterAction(requested) {
-  return findActionEntry(characterActions, requested);
-}
-
 // Prefer authored armed directional locomotion when the animation pack
 // contains it. A generic armed walk/run remains the safe fallback.
 function findDirectionalCharacterAction(side, forward, running) {
@@ -643,7 +628,7 @@ function findDirectionalCharacterAction(side, forward, running) {
     ? (side < 0 ? 'left' : 'right')
     : (forward < -0.35 ? 'back' : null);
   if (!direction) return null;
-  const names = Object.keys(characterActions);
+  const names = Object.keys(firstPersonArmsActions);
   const normalized = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
   const patterns = direction === 'left'
     ? [/strafeleft/, /leftstrafe/, /walkleft/, /leftwalk/, /runleft/, /left run/]
@@ -661,44 +646,6 @@ function findDirectionalCharacterAction(side, forward, running) {
     if (match) return match.name;
   }
   return null;
-}
-
-// Keep animated feet in contact with the actual Dust2 collision surface.
-// The previous frame's correction is removed before the mixer advances so
-// the IK offset never accumulates or fights the authored walk/run cycle.
-function applyFootGrounding(dt) {
-  if (!playerCharacter || !grounded) return;
-  const maxCorrection = 0.20;
-  for (const foot of [leftFootBone, rightFootBone]) {
-    if (!foot) continue;
-    const previous = foot.userData.groundingOffsetLocal;
-    if (previous) {
-      foot.position.sub(previous);
-      previous.set(0, 0, 0);
-    } else {
-      foot.userData.groundingOffsetLocal = new THREE.Vector3();
-    }
-    playerCharacter.updateMatrixWorld(true);
-    const footWorld = foot.getWorldPosition(new THREE.Vector3());
-    downRay.set(new THREE.Vector3(footWorld.x, footWorld.y + 0.22, footWorld.z), down);
-    downRay.far = 0.62;
-    const hits = downRay.intersectObjects(mapMeshes, false);
-    const floor = hits.find((hit) => {
-      if (!hit.face) return false;
-      normalMatrix.getNormalMatrix(hit.object.matrixWorld);
-      const normal = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
-      return normal.y >= Math.cos(55 * Math.PI / 180) &&
-        hit.point.y <= footWorld.y + 0.22 &&
-        hit.point.y >= footWorld.y - 0.40;
-    });
-    if (!floor) continue;
-    const correctionY = THREE.MathUtils.clamp(floor.point.y + 0.035 - footWorld.y, -maxCorrection, maxCorrection);
-    const parentQuaternion = foot.parent.getWorldQuaternion(new THREE.Quaternion());
-    const localCorrection = new THREE.Vector3(0, correctionY, 0)
-      .applyQuaternion(parentQuaternion.invert());
-    foot.position.add(localCorrection);
-    foot.userData.groundingOffsetLocal.copy(localCorrection);
-  }
 }
 
 // Add a small weapon-grip curl to the individual finger joints. The
@@ -751,10 +698,6 @@ function transitionAction(next, current, isLanding, fade) {
 function setCharacterAction(name, fade = 0.24) {
   const isLanding = name.toLowerCase().includes('land');
   const blend = isLanding ? Math.max(fade, 0.18) : Math.max(fade, 0.24);
-  const next = findCharacterAction(name);
-  if (next && activeCharacterAction !== next) {
-    activeCharacterAction = transitionAction(next, activeCharacterAction, isLanding, blend);
-  }
   const armNext = findActionEntry(firstPersonArmsActions, name);
   if (armNext && firstPersonArmsActiveAction !== armNext) {
     firstPersonArmsActiveAction = transitionAction(armNext, firstPersonArmsActiveAction, isLanding, blend);
@@ -765,134 +708,51 @@ async function loadPlayableCharacter() {
   try {
     const loader = new GLTFLoader();
     const soldierGltf = await loader.loadAsync(soldierModelUrl);
-    playerCharacter = cloneSkinned(soldierGltf.scene);
-    playerCharacter.updateMatrixWorld(true);
-    // Rebase the imported GLB around the feet and horizontal body center so
-    // the controller's x/z position is the character's actual center.
-    const bounds = new THREE.Box3().setFromObject(playerCharacter);
-    const size = bounds.getSize(new THREE.Vector3());
-    const center = bounds.getCenter(new THREE.Vector3());
-    const scale = size.y > 0 ? PLAYER_HEIGHT_METERS / size.y : 1;
-    playerCharacter.scale.setScalar(scale);
-    playerCharacter.userData.footOffset = bounds.min.y * scale;
-    playerCharacter.userData.centerOffsetX = center.x * scale;
-    playerCharacter.userData.centerOffsetZ = center.z * scale;
-    playerCharacter.position.set(
-      player.x - playerCharacter.userData.centerOffsetX,
-      player.y - playerCharacter.userData.footOffset,
-      player.z - playerCharacter.userData.centerOffsetZ
-    );
-    // The soldier asset faces local +Z; camera yaw faces local -Z.
-    playerCharacter.rotation.y = yaw + Math.PI;
-    playerCharacter.traverse((node) => {
-      if (node.isMesh) {
-        node.frustumCulled = false;
-        node.castShadow = false;
-        node.receiveShadow = true;
-        const mats = Array.isArray(node.material) ? node.material : [node.material];
-        mats.forEach((mat) => {
-          if (!mat) return;
-          if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace;
-          if (mat.emissiveMap) mat.emissiveMap.colorSpace = THREE.SRGBColorSpace;
-          // Keep authored PBR roughness/metalness values intact; only make
-          // thin uniform/gear surfaces render from either side.
-          mat.side = THREE.DoubleSide;
-          mat.needsUpdate = true;
-        });
-      }
-      if (node.isBone) {
-        const n = normalizedBoneName(node.name);
-        if (!rightHandBone && (n === 'righthand' || n === 'handr' || n === 'rhand' || /right.*hand/.test(n))) rightHandBone = node;
-        if (!leftHandBone && (n === 'lefthand' || n === 'handl' || n === 'lhand' || /left.*hand/.test(n) || /handl$/.test(n) || /hand_l/.test(n))) leftHandBone = node;
-        if (!rightFootBone && (/right.*foot/.test(n) || /footr$/.test(n) || n === 'rfoot' || n === 'ankler')) rightFootBone = node;
-        if (!leftFootBone && (/left.*foot/.test(n) || /footl$/.test(n) || n === 'lfoot' || n === 'anklel')) leftFootBone = node;
-        if (!headBone && (n === 'head' || n.startsWith('head'))) headBone = node;
-      }
-    });
-    scene.add(playerCharacter);
 
-    // Extract the actual soldier's arm/hand/finger triangles into a
-    // camera-space skinned viewmodel. Its original skeleton is kept intact.
+    // Build only the camera-space CT arms from the repository model. The
+    // hidden full-body clone and its duplicate world-space AK are unnecessary
+    // in this first-person-only game.
     firstPersonArms = buildFirstPersonArms(soldierGltf.scene);
-    // Drive the first-person AK from the extracted, animated CT right-hand
-    // bone. The old fixed camera socket left the weapon disconnected from the
-    // gloves, which made the hands visibly miss the rifle during idle/movement.
+    if (!firstPersonArms) {
+      throw new Error('The CT model did not contain extractable first-person arms.');
+    }
     camera.add(weaponViewModel);
-    firstPersonWeaponAttached = Boolean(firstPersonArms && firstPersonRightHandBone);
+    firstPersonWeaponAttached = Boolean(firstPersonRightHandBone);
     if (!firstPersonWeaponAttached) {
       console.warn('CT right-hand bone was not found; using fallback AK socket.');
     }
-    // This is a first-person controller. Hide the world-space body from the
-    // player's camera at every pitch angle so looking down cannot reveal the
-    // CT torso, legs, or feet intersecting the camera. The separately cloned
-    // camera-space arms and AK remain visible as the CS2-style viewmodel.
-    // Keep the full animated rig updating for its hand/weapon and movement data.
-    playerCharacter.visible = false;
 
-    // Attach a world-space copy of the repository AK to the soldier's right
-    // hand. The first-person AK remains a separate camera-space viewmodel.
-    const akGltf = await loader.loadAsync(akModelUrl);
-    worldAK = cloneSkinned(akGltf.scene);
-    worldAK.updateMatrixWorld(true);
-    const weaponBounds = new THREE.Box3().setFromObject(worldAK);
-    const weaponSize = weaponBounds.getSize(new THREE.Vector3());
-    const weaponLength = Math.max(weaponSize.x, weaponSize.y, weaponSize.z);
-    // Normalize the world rifle to a believable shoulder-to-muzzle length.
-    worldAK.scale.setScalar(weaponLength > 0 ? 0.78 / weaponLength : 0.24);
-    worldAK.position.set(0.055, 0.025, 0.04);
-    worldAK.rotation.set(0, Math.PI, 0);
-    if (rightHandBone) rightHandBone.add(worldAK);
-    else playerCharacter.add(worldAK);
-
-    characterMixer = new THREE.AnimationMixer(playerCharacter);
-    if (firstPersonArms) firstPersonArmsMixer = new THREE.AnimationMixer(firstPersonArms);
+    firstPersonArmsMixer = new THREE.AnimationMixer(firstPersonArms);
     for (const url of animationFiles) {
       const pack = await loader.loadAsync(url);
       for (const clip of pack.animations || []) {
-        const retargeted = retargetAnimationClip(clip, playerCharacter, url);
-        if (!retargeted) continue;
-        characterActions[clip.name] = characterMixer.clipAction(retargeted);
-        if (firstPersonArmsMixer) {
-          const armClip = retargetAnimationClip(clip, firstPersonArms, url, true);
-          if (armClip) firstPersonArmsActions[clip.name] = firstPersonArmsMixer.clipAction(armClip);
-        }
+        const armClip = retargetAnimationClip(clip, firstPersonArms, url, true);
+        if (armClip) firstPersonArmsActions[clip.name] = firstPersonArmsMixer.clipAction(armClip);
       }
     }
-    const availableActions = Object.keys(characterActions);
-    console.info('Playable CS2 CT animation clips loaded:', availableActions);
-    console.info('Retargeted CS2 CT action count:', availableActions.length,
-      'first-person arm action count:', Object.keys(firstPersonArmsActions).length);
+
+    const availableActions = Object.keys(firstPersonArmsActions);
+    console.info('First-person CS2 CT animation clips loaded:', availableActions);
+    console.info('First-person CT arm action count:', availableActions.length);
     if (!availableActions.length) {
-      console.error('No animation tracks could be retargeted to the CS2 CT rig. Check that the animation packs use the soldier skeleton.');
+      console.error('No animation tracks could be retargeted to the first-person CT arms.');
     }
-    characterReady = true;
-    // Start the body and camera-space arms in the same authored rifle-ready
-    // idle pose. Starting only the world rig leaves the first-person hands in
-    // their bind pose until the first movement-state transition.
-    const idleAction = findCharacterAction('Rifle Idle') || findCharacterAction('Idle')
-      || findCharacterAction('Stand') || (availableActions.length ? characterActions[availableActions[0]] : null);
+
+    firstPersonArmsReady = true;
     const armIdleAction = findActionEntry(firstPersonArmsActions, 'Rifle Idle')
       || findActionEntry(firstPersonArmsActions, 'Idle')
-      || findActionEntry(firstPersonArmsActions, 'Stand');
-    if (idleAction) {
-      idleAction.reset().setLoop(THREE.LoopRepeat, Infinity).play();
-      activeCharacterAction = idleAction;
-    } else {
-      console.error('CS2 CT character loaded without a usable animation action.');
-    }
+      || findActionEntry(firstPersonArmsActions, 'Stand')
+      || (availableActions.length ? firstPersonArmsActions[availableActions[0]] : null);
     if (armIdleAction) {
       armIdleAction.reset().setLoop(THREE.LoopRepeat, Infinity).play();
       firstPersonArmsActiveAction = armIdleAction;
     } else {
       console.warn('No matching first-person arm idle clip; the extracted CT arms will use their bind pose.');
     }
-    if (firstPersonArms) {
-      firstPersonArms.updateMatrixWorld(true);
-      applyWeaponFingerGrip(firstPersonArms);
-    }
+    firstPersonArms.updateMatrixWorld(true);
+    applyWeaponFingerGrip(firstPersonArms);
   } catch (error) {
-    characterLoadFailed = true;
-    console.error('CS2 CT soldier / animation integration failed:', error);
+    console.error('CS2 CT first-person arms / animation integration failed:', error);
   }
 }
 loadPlayableCharacter();
@@ -1302,20 +1162,13 @@ function update(dt) {
     jumpRequested = false;
   }
 
-  // Synchronize the complete soldier rig only after movement and floor
-  // resolution. This removes the one-frame body/camera offset on every move.
-  if (characterReady && playerCharacter) {
-    playerCharacter.position.set(
-      player.x - (playerCharacter.userData.centerOffsetX || 0),
-      player.y - (playerCharacter.userData.footOffset || 0),
-      player.z - (playerCharacter.userData.centerOffsetZ || 0)
-    );
-    playerCharacter.rotation.y = yaw + Math.PI;
+  // Advance only the visible first-person CT arms. Movement, floor collision,
+  // and camera positioning are owned by the player controller, not a hidden
+  // full-body character rig.
+  if (firstPersonArmsReady && firstPersonArms) {
     const movingNow = Math.hypot(sx, sy) > 0.12;
-    // A real landing transition gets its own one-shot clip before returning
-    // to the armed idle/walk state. Jump and fall remain separate phases.
     if (!wasGrounded && grounded) {
-      const landing = findCharacterAction('Landing');
+      const landing = findActionEntry(firstPersonArmsActions, 'Landing');
       landingActionRemaining = landing ? landing.getClip().duration : 0;
       if (landing) setCharacterAction('Landing');
       else setCharacterAction('Rifle Idle');
@@ -1327,27 +1180,17 @@ function update(dt) {
     } else if (movingNow) {
       const forwardInput = -sy;
       const sideInput = sx;
-      // CS2 has no sprint button: full stick travel is the normal armed
-      // movement pace; partial analog input selects the slower walk cycle.
       const running = inputMagnitude > 0.72;
       const directionalAction = findDirectionalCharacterAction(sideInput, forwardInput, running);
-      // Preserve rifle-ready poses during side/back movement whenever the
-      // pack supplies them; otherwise use the existing armed walk/run clips.
       if (directionalAction) setCharacterAction(directionalAction, 0.30);
       else setCharacterAction(running ? 'Run' : 'Walk', 0.30);
     } else {
       setCharacterAction('Rifle Idle', 0.32);
     }
-    // Remove last frame's procedural curl before the animation mixer runs,
-    // then reapply it afterward so animated finger tracks remain additive.
     applyWeaponFingerGrip(firstPersonArms, true);
-    // The full-body CT mesh and its world AK are intentionally hidden in
-    // first person. Only advance the visible camera-space arm rig.
-    if (firstPersonArmsMixer) firstPersonArmsMixer.update(dt);
+    firstPersonArmsMixer.update(dt);
     applyWeaponFingerGrip(firstPersonArms);
-    // Update only the visible camera-space rig; hidden full-body bones do not
-    // need per-frame matrix/foot-IK work in first-person mode.
-    if (firstPersonArms) firstPersonArms.updateMatrixWorld(true);
+    firstPersonArms.updateMatrixWorld(true);
   }
 
   const moving = playerVelocity.length() > 0.12;
