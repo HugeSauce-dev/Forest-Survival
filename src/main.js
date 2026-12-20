@@ -1741,7 +1741,30 @@ resizeGame();
 
 document.querySelector('#enter').addEventListener('click', () => {
   if (!mapReady) return;
+
+  // Android Chrome only permits reliable orientation locking from a
+  // fullscreen user gesture. Request both here, rather than merely changing
+  // the layout after the device has already rotated.
+  const orientation = screen.orientation;
+  const lockLandscape = () => {
+    try {
+      const lock = orientation?.lock?.('landscape');
+      if (lock && typeof lock.catch === 'function') lock.catch(() => {});
+    } catch (_) {}
+  };
+  try {
+    const fullscreen = document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
+    if (fullscreen && typeof fullscreen.then === 'function') {
+      fullscreen.then(lockLandscape).catch(lockLandscape);
+    } else {
+      lockLandscape();
+    }
+  } catch (_) {
+    lockLandscape();
+  }
+
   active = true;
   document.querySelector('#start-screen').classList.add('hidden');
   document.querySelector('#status').textContent = 'DUST2 · LIVE';
+  requestAnimationFrame(resizeGame);
 });
