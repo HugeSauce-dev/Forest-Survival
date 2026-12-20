@@ -21,7 +21,7 @@ camera.rotation.order = 'YXZ';
 // Camera-mounted weapon viewmodel renders in the first-person camera.
 scene.add(camera);
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
+renderer.setPixelRatio(Math.min(devicePixelRatio, graphicsQuality));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -176,6 +176,10 @@ let jumpRequested = false;
 let JUMP_SPEED = 8.2;
 let gravityStrength = 24;
 let terminalVelocity = 22;
+let lookSensitivity = 0.004;
+let pitchSensitivity = 0.003;
+let weaponOffsetX = 0.055, weaponOffsetY = -0.045, weaponOffsetZ = -0.13;
+let graphicsQuality = 1.35;
 let playerRadius = PLAYER_RADIUS_METERS;
 let cameraCollisionRadius = CAMERA_COLLISION_RADIUS_METERS;
 let cameraEyeHeight = CAMERA_EYE_HEIGHT_METERS;
@@ -184,9 +188,9 @@ let debugPaused = false;
 const player = { x: 0, y: 0, z: 0, speed: 4.65 };
 const playerVelocity = new THREE.Vector3();
 const desiredMoveVelocity = new THREE.Vector3();
-const moveAcceleration = 18.0;
-const airAcceleration = 4.0;
-const groundFriction = 15.0;
+let moveAcceleration = 18.0;
+let airAcceleration = 4.0;
+let groundFriction = 15.0;
 // Reused math objects keep the mobile frame loop allocation-light.
 const moveForward = new THREE.Vector3();
 const moveRight = new THREE.Vector3();
@@ -881,8 +885,8 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   if (e.pointerId !== lookId) return;
   const dx = e.clientX - lastX, dy = e.clientY - lastY;
   lastX = e.clientX; lastY = e.clientY;
-  yaw -= dx * 0.004;
-  pitch = THREE.MathUtils.clamp(pitch - dy * 0.003, -1.08, 1.08);
+  yaw -= dx * lookSensitivity;
+  pitch = THREE.MathUtils.clamp(pitch - dy * pitchSensitivity, -1.08, 1.08);
 });
 function stopLook(e) { if (e.pointerId === lookId) lookId = null; }
 renderer.domElement.addEventListener('pointerup', stopLook);
@@ -1306,7 +1310,7 @@ function update(dt) {
     handCameraPosition.copy(handWorldPosition);
     camera.worldToLocal(handCameraPosition);
     weaponViewModel.position.copy(handCameraPosition);
-    weaponPositionOffset.set(0.055 + weaponSwayX, -0.045 + weaponSwayY, -0.13);
+    weaponPositionOffset.set(weaponOffsetX + weaponSwayX, weaponOffsetY + weaponSwayY, weaponOffsetZ);
     weaponViewModel.position.add(weaponPositionOffset);
     // Follow the animated right wrist's orientation as well as its position.
     firstPersonRightHandBone.getWorldQuaternion(handWorldQuaternion);
@@ -1328,15 +1332,97 @@ function update(dt) {
   document.querySelector('#coords').textContent = Math.round(player.x) + ', ' + Math.round(player.z);
 }
 
+const debugSettings = {cameraFov:80,speed:4.65,jump:8.2,gravity:24,terminal:22,acceleration:18,airAcceleration:4,friction:15,eyeHeight:CAMERA_EYE_HEIGHT_METERS,playerRadius:PLAYER_RADIUS_METERS,cameraRadius:CAMERA_COLLISION_RADIUS_METERS,lookSensitivity:0.004,pitchSensitivity:0.003,weaponX:0.055,weaponY:-0.045,weaponZ:-0.13,fogNear:110,fogFar:245,sun:2.35,quality:1.35,collision:true,crosshair:true,mapVisible:true,armsVisible:true,akVisible:true};
+const debugDefaults={...debugSettings};
+function applyDebugSetting(key,value){
+ const numeric=Number(value), nums=new Set(['cameraFov','speed','jump','gravity','terminal','acceleration','airAcceleration','friction','eyeHeight','playerRadius','cameraRadius','lookSensitivity','pitchSensitivity','weaponX','weaponY','weaponZ','fogNear','fogFar','sun','quality']);
+ if(!(key in debugSettings)||(nums.has(key)&&!Number.isFinite(numeric)))return false;
+ if(nums.has(key))value=numeric;
+ switch(key){
+ case'cameraFov':camera.fov=THREE.MathUtils.clamp(value,55,110);camera.updateProjectionMatrix();break;
+ case'speed':player.speed=THREE.MathUtils.clamp(value,.5,15);break;
+ case'jump':JUMP_SPEED=THREE.MathUtils.clamp(value,1,16);break;
+ case'gravity':gravityStrength=THREE.MathUtils.clamp(value,2,50);break;
+ case'terminal':terminalVelocity=THREE.MathUtils.clamp(value,3,45);break;
+ case'acceleration':moveAcceleration=THREE.MathUtils.clamp(value,1,40);break;
+ case'airAcceleration':airAcceleration=THREE.MathUtils.clamp(value,0,20);break;
+ case'friction':groundFriction=THREE.MathUtils.clamp(value,0,35);break;
+ case'eyeHeight':cameraEyeHeight=THREE.MathUtils.clamp(value,.8,2.2);break;
+ case'playerRadius':playerRadius=THREE.MathUtils.clamp(value,.12,.8);break;
+ case'cameraRadius':cameraCollisionRadius=THREE.MathUtils.clamp(value,.05,.6);break;
+ case'lookSensitivity':lookSensitivity=THREE.MathUtils.clamp(value,.001,.02);break;
+ case'pitchSensitivity':pitchSensitivity=THREE.MathUtils.clamp(value,.001,.02);break;
+ case'weaponX':weaponOffsetX=THREE.MathUtils.clamp(value,-.6,.6);break;
+ case'weaponY':weaponOffsetY=THREE.MathUtils.clamp(value,-.8,.5);break;
+ case'weaponZ':weaponOffsetZ=THREE.MathUtils.clamp(value,-1.5,.2);break;
+ case'fogNear':scene.fog.near=THREE.MathUtils.clamp(value,1,400);break;
+ case'fogFar':scene.fog.far=Math.max(THREE.MathUtils.clamp(value,10,600),scene.fog.near+1);break;
+ case'sun':sun.intensity=THREE.MathUtils.clamp(value,0,5);break;
+ case'quality':graphicsQuality=THREE.MathUtils.clamp(value,.5,2);renderer.setPixelRatio(Math.min(devicePixelRatio,graphicsQuality));renderer.setSize(innerWidth,innerHeight);break;
+ case'collision':collisionEnabled=Boolean(value);break;
+ case'crosshair':document.querySelector('#crosshair').style.display=value?'block':'none';break;
+ case'mapVisible':mapRoot.visible=Boolean(value);break;
+ case'armsVisible':if(firstPersonArms)firstPersonArms.visible=Boolean(value);break;
+ case'akVisible':weaponViewModel.visible=Boolean(value);break;
+ }
+ debugSettings[key]=value;return true;
+}
 function createDebugMenu(){
-const trigger=document.createElement('button');trigger.id='debug-toggle';trigger.type='button';trigger.textContent='DEBUG';document.body.appendChild(trigger);
-const panel=document.createElement('section');panel.id='debug-panel';panel.className='hidden';panel.innerHTML="<header class='debug-header'><div><b>GAME DEBUG</b><small>LIVE SETTINGS</small></div><button id='debug-close' type='button'>×</button></header><div class='debug-actions'><button id='debug-pause' type='button'>PAUSE GAME</button><button id='debug-resume' type='button'>RESUME</button></div><details><summary>WORLD & GRAPHICS</summary><label>Fog near <output data-out='fogNear'></output><input data-key='fogNear' type='range' min='10' max='250' step='1'></label><label>Fog far <output data-out='fogFar'></output><input data-key='fogFar' type='range' min='50' max='500' step='1'></label><label>Sun intensity <output data-out='sun'></output><input data-key='sun' type='range' min='0' max='5' step='.1'></label></details><footer><button id='debug-reset' type='button'>RESET DEFAULTS</button></footer>";document.body.appendChild(panel);
-const defaults={crosshair:true,fogNear:110,fogFar:245,sun:2.35};const controls={};
-const apply=(k,v)=>{switch(k){case'crosshair':document.querySelector('#crosshair').style.display=v?'block':'none';break;case'fogNear':scene.fog.near=v;break;case'fogFar':scene.fog.far=Math.max(v,scene.fog.near+1);break;case'sun':sun.intensity=v;break;}};
-const fmt=v=>typeof v==='number'?(Math.abs(v)<1?v.toFixed(2):v.toFixed(1)):'';
-Object.entries(defaults).forEach(([k,v])=>{const el=panel.querySelector('[data-key="'+k+'"]');if(!el)return;controls[k]=el;if(el.type==='checkbox')el.checked=v;else el.value=v;const out=panel.querySelector('[data-out="'+k+'"]');if(out)out.textContent=fmt(v);el.addEventListener('input',()=>{const n=el.type==='checkbox'?el.checked:Number(el.value);apply(k,n);if(out)out.textContent=fmt(n);});});
-const reset=()=>Object.entries(defaults).forEach(([k,v])=>{const el=controls[k];if(!el)return;if(el.type==='checkbox')el.checked=v;else el.value=v;const out=panel.querySelector('[data-out="'+k+'"]');if(out)out.textContent=fmt(v);apply(k,v);});
-trigger.addEventListener('click',()=>panel.classList.toggle('hidden'));panel.querySelector('#debug-close').addEventListener('click',()=>panel.classList.add('hidden'));panel.querySelector('#debug-pause').addEventListener('click',()=>debugPaused=true);panel.querySelector('#debug-resume').addEventListener('click',()=>debugPaused=false);panel.querySelector('#debug-reset').addEventListener('click',reset);}
+ const trigger=document.createElement('button');trigger.id='debug-toggle';trigger.type='button';trigger.textContent='CONTROL';document.body.appendChild(trigger);
+ const panel=document.createElement('section');panel.id='debug-panel';panel.className='hidden';
+ panel.innerHTML='<header class="debug-header"><div><b>GAME CONTROL CENTER</b><small>LIVE SETTINGS · CHATGPT ASSISTANT</small></div><button id="debug-close" type="button">×</button></header><div class="debug-actions"><button id="debug-pause" type="button">PAUSE</button><button id="debug-resume" type="button">RESUME</button><button id="debug-reset" type="button">RESET</button></div><nav class="debug-tabs"><button data-tab="controls" class="selected">CONTROLS</button><button data-tab="assistant">CHATGPT</button></nav>'+
+ '<div id="debug-controls" class="debug-page">'+
+ '<details open><summary>PLAYER & MOVEMENT</summary>'+
+ '<label>Move speed <output data-out="speed"></output><input data-key="speed" type="range" min=".5" max="15" step=".1"></label>'+
+ '<label>Jump strength <output data-out="jump"></output><input data-key="jump" type="range" min="1" max="16" step=".1"></label>'+
+ '<label>Gravity <output data-out="gravity"></output><input data-key="gravity" type="range" min="2" max="50" step=".5"></label>'+
+ '<label>Terminal velocity <output data-out="terminal"></output><input data-key="terminal" type="range" min="3" max="45" step=".5"></label>'+
+ '<label>Ground acceleration <output data-out="acceleration"></output><input data-key="acceleration" type="range" min="1" max="40" step=".5"></label>'+
+ '<label>Air acceleration <output data-out="airAcceleration"></output><input data-key="airAcceleration" type="range" min="0" max="20" step=".5"></label>'+
+ '<label>Ground friction <output data-out="friction"></output><input data-key="friction" type="range" min="0" max="35" step=".5"></label>'+
+ '<label>Player radius <output data-out="playerRadius"></output><input data-key="playerRadius" type="range" min=".12" max=".8" step=".01"></label>'+
+ '<label class="debug-check">World collision <input data-key="collision" type="checkbox"></label></details>'+
+ '<details><summary>CAMERA & LOOK</summary>'+
+ '<label>Field of view <output data-out="cameraFov"></output><input data-key="cameraFov" type="range" min="55" max="110" step="1"></label>'+
+ '<label>Camera height <output data-out="eyeHeight"></output><input data-key="eyeHeight" type="range" min=".8" max="2.2" step=".01"></label>'+
+ '<label>Camera collision radius <output data-out="cameraRadius"></output><input data-key="cameraRadius" type="range" min=".05" max=".6" step=".01"></label>'+
+ '<label>Look sensitivity <output data-out="lookSensitivity"></output><input data-key="lookSensitivity" type="range" min=".001" max=".02" step=".0005"></label>'+
+ '<label>Vertical sensitivity <output data-out="pitchSensitivity"></output><input data-key="pitchSensitivity" type="range" min=".001" max=".02" step=".0005"></label></details>'+
+ '<details><summary>FIRST-PERSON ARMS & AK</summary>'+
+ '<label>AK horizontal <output data-out="weaponX"></output><input data-key="weaponX" type="range" min="-.6" max=".6" step=".005"></label>'+
+ '<label>AK vertical <output data-out="weaponY"></output><input data-key="weaponY" type="range" min="-.8" max=".5" step=".005"></label>'+
+ '<label>AK depth <output data-out="weaponZ"></output><input data-key="weaponZ" type="range" min="-1.5" max=".2" step=".005"></label>'+
+ '<label class="debug-check">Show CT arms <input data-key="armsVisible" type="checkbox"></label>'+
+ '<label class="debug-check">Show AK <input data-key="akVisible" type="checkbox"></label></details>'+
+ '<details><summary>WORLD & GRAPHICS</summary>'+
+ '<label>Fog near <output data-out="fogNear"></output><input data-key="fogNear" type="range" min="1" max="400" step="1"></label>'+
+ '<label>Fog far <output data-out="fogFar"></output><input data-key="fogFar" type="range" min="10" max="600" step="1"></label>'+
+ '<label>Sun intensity <output data-out="sun"></output><input data-key="sun" type="range" min="0" max="5" step=".1"></label>'+
+ '<label>Render quality <output data-out="quality"></output><input data-key="quality" type="range" min=".5" max="2" step=".05"></label>'+
+ '<label class="debug-check">Show map <input data-key="mapVisible" type="checkbox"></label>'+
+ '<label class="debug-check">Show crosshair <input data-key="crosshair" type="checkbox"></label></details>'+
+ '<div class="debug-actions"><button id="debug-spawn" type="button">RESET PLAYER POSITION</button><button id="debug-center" type="button">CENTER VIEW</button></div></div>'+
+ '<div id="debug-assistant" class="debug-page hidden"><div class="assistant-intro">Ask ChatGPT to tune game settings. Approved settings are applied live to this session.</div><div id="assistant-log" aria-live="polite"><div class="assistant-message assistant">Game assistant ready. Try “make movement faster” or “move the AK slightly lower”.</div></div><form id="assistant-form"><textarea id="assistant-input" rows="3" maxlength="1200" placeholder="Tell me what you want to change…"></textarea><button id="assistant-send" type="submit">SEND TO CHATGPT</button></form><small id="assistant-status">Requires OPENAI_API_KEY as a Cloudflare Worker secret.</small></div>';
+ document.body.appendChild(panel);
+ const fmt=v=>typeof v==='number'?(Math.abs(v)<.01?v.toFixed(3):v.toFixed(2)):(v?'ON':'OFF');
+ const sync=k=>{const el=panel.querySelector('[data-key="'+k+'"]');if(!el)return;const v=debugSettings[k];if(el.type==='checkbox')el.checked=!!v;else el.value=v;const out=panel.querySelector('[data-out="'+k+'"]');if(out)out.textContent=fmt(v);};
+ const set=(k,v)=>{if(!applyDebugSetting(k,v))return;sync(k);try{localStorage.setItem('dust2-debug-settings',JSON.stringify(debugSettings));}catch{}};
+ try{const saved=JSON.parse(localStorage.getItem('dust2-debug-settings')||'{}');Object.keys(debugSettings).forEach(k=>{if(Object.prototype.hasOwnProperty.call(saved,k))applyDebugSetting(k,saved[k]);});}catch{}
+ Object.keys(debugSettings).forEach(sync);
+ panel.querySelectorAll('[data-key]').forEach(el=>el.addEventListener('input',()=>set(el.dataset.key,el.type==='checkbox'?el.checked:Number(el.value))));
+ trigger.addEventListener('click',()=>panel.classList.toggle('hidden'));panel.querySelector('#debug-close').addEventListener('click',()=>panel.classList.add('hidden'));
+ panel.querySelector('#debug-pause').addEventListener('click',()=>debugPaused=true);panel.querySelector('#debug-resume').addEventListener('click',()=>debugPaused=false);
+ panel.querySelector('#debug-reset').addEventListener('click',()=>Object.entries(debugDefaults).forEach(([k,v])=>set(k,v)));
+ panel.querySelector('#debug-spawn').addEventListener('click',()=>{initializeSpawnZones();playerVelocity.set(0,0,0);verticalVelocity=0;grounded=true;});
+ panel.querySelector('#debug-center').addEventListener('click',()=>{yaw=Math.PI;pitch=0;});
+ panel.querySelectorAll('[data-tab]').forEach(tab=>tab.addEventListener('click',()=>{panel.querySelectorAll('[data-tab]').forEach(t=>t.classList.toggle('selected',t===tab));panel.querySelector('#debug-controls').classList.toggle('hidden',tab.dataset.tab!=='controls');panel.querySelector('#debug-assistant').classList.toggle('hidden',tab.dataset.tab!=='assistant');}));
+ const log=panel.querySelector('#assistant-log'),form=panel.querySelector('#assistant-form'),input=panel.querySelector('#assistant-input'),status=panel.querySelector('#assistant-status');
+ const add=(msg,role)=>{const el=document.createElement('div');el.className='assistant-message '+role;el.textContent=msg;log.appendChild(el);log.scrollTop=log.scrollHeight;};
+ form.addEventListener('submit',async e=>{e.preventDefault();const message=input.value.trim();if(!message)return;add(message,'user');input.value='';const send=panel.querySelector('#assistant-send');send.disabled=true;status.textContent='Connecting securely…';let response;
+ try{response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,settings:{...debugSettings}})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Assistant connection failed.');add(data.reply||'Settings updated.','assistant');if(data.settings&&typeof data.settings==='object')Object.entries(data.settings).forEach(([k,v])=>set(k,v));status.textContent='Connected · settings applied to this session.';}
+ catch(err){add(err.message,'assistant');status.textContent='Not connected. Configure OPENAI_API_KEY in Cloudflare Worker secrets.';}finally{send.disabled=false;}
+ });
+}
 createDebugMenu();
 
 let last = performance.now();
