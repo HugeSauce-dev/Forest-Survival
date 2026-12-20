@@ -276,15 +276,36 @@ async function loadAKViewModel() {
     // the trigger hand belongs toward the stock (+Z), support hand toward the
     // foregrip (-Z). This keeps the wrists attached if the GLB origin changes.
     weaponViewModel.updateWorldMatrix(true, true);
-    const akWorldBounds = new THREE.Box3().setFromObject(model);
-    const corners = [];
-    for (const x of [akWorldBounds.min.x, akWorldBounds.max.x])
-      for (const y of [akWorldBounds.min.y, akWorldBounds.max.y])
-        for (const z of [akWorldBounds.min.z, akWorldBounds.max.z])
-          corners.push(weaponViewModel.worldToLocal(new THREE.Vector3(x, y, z)));
-    const akLocalBounds = new THREE.Box3().setFromPoints(corners);
+    // Box3.setFromObject() reads the undeformed source position buffer for a
+    // SkinnedMesh. That is not the visible AK shape after its weapon bones and
+    // inverse-bind matrices are applied, so sample the actual skinned vertices
+    // once at load time and measure them in weaponViewModel-local coordinates.
+    const akLocalBounds = new THREE.Box3().makeEmpty();
+    const akSampleVertex = new THREE.Vector3();
+    let akSkinnedVertexCount = 0;
+    model.traverse((node) => {
+      if (!node.isSkinnedMesh || !node.skeleton || !node.getVertexPosition) return;
+      node.skeleton.update();
+      node.updateWorldMatrix(true, false);
+      const position = node.geometry.getAttribute('position');
+      for (let vertexIndex = 0; vertexIndex < position.count; vertexIndex++) {
+        node.getVertexPosition(vertexIndex, akSampleVertex);
+        node.localToWorld(akSampleVertex);
+        weaponViewModel.worldToLocal(akSampleVertex);
+        akLocalBounds.expandByPoint(akSampleVertex);
+        akSkinnedVertexCount++;
+      }
+    });
+    if (!akSkinnedVertexCount || akLocalBounds.isEmpty()) {
+      throw new Error('AK skinned geometry did not produce measurable vertices.');
+    }
     const akSize = akLocalBounds.getSize(new THREE.Vector3());
     const akCenter = akLocalBounds.getCenter(new THREE.Vector3());
+    console.info('AK skinned geometry measured for grip alignment:', {
+      vertices: akSkinnedVertexCount,
+      size: akSize.toArray(),
+      center: akCenter.toArray()
+    });
     // Position palms below the receiver, with modest lateral offsets so the
     // right hand wraps the pistol grip and the left hand supports the handguard.
     // The CS2 AK GLB contains its own authored weapon_hand_r_3 bone.
