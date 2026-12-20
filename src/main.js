@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import dust2Url from '../de_dust2_-_cs_map.glb?url';
 import akModelUrl from '../rifle__ak-47_ver.2_weapon_model_cs2.glb?url';
@@ -14,28 +13,12 @@ import './style.css';
 
 const root = document.querySelector('#game');
 const scene = new THREE.Scene();
-// CS2 Dust II uses a bright, clear desert midday sky. Use Three.js's
-// atmospheric sky shader rather than a flat background so the sky stays
-// continuous above the GLB map on mobile and across the full horizon.
-scene.background = null;
-const dust2Sky = new Sky();
-dust2Sky.name = 'CS2 Dust II Atmospheric Sky';
-// Keep the dome inside the camera's 600 m far clipping plane.
-dust2Sky.scale.setScalar(70);
-dust2Sky.material.depthWrite = false;
-dust2Sky.material.depthTest = false;
-dust2Sky.renderOrder = -1000;
-dust2Sky.frustumCulled = false;
-dust2Sky.material.uniforms.turbidity.value = 2.6;
-dust2Sky.material.uniforms.rayleigh.value = 2.0;
-dust2Sky.material.uniforms.mieCoefficient.value = 0.0032;
-dust2Sky.material.uniforms.mieDirectionalG.value = 0.82;
+// A fixed Dust II desert-blue sky background avoids the overexposed
+// white output the procedural Sky shader produced on some mobile GPUs.
+scene.background = new THREE.Color(0x78a9cf);
 const dust2Sun = new THREE.Vector3(-0.36, 0.88, 0.30).normalize();
-dust2Sky.material.uniforms.sunPosition.value.copy(dust2Sun);
-scene.add(dust2Sky);
-// Keep Dust II's long competitive sightlines clear with a subtle blue
-// atmospheric haze that blends into the lower part of the sky.
-scene.fog = new THREE.Fog(0xc4d4dc, 145, 310);
+// Match distant haze to the blue horizon so map edges blend into the sky.
+scene.fog = new THREE.Fog(0x9bbbd1, 145, 310);
 const camera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.08, 120);
 camera.rotation.order = 'YXZ';
 // Camera-mounted weapon viewmodel renders in the first-person camera.
@@ -143,7 +126,6 @@ new GLTFLoader().load(dust2Url, (gltf) => {
   const mapViewDistance = Math.hypot(scaledSize.x, scaledSize.z) + 2;
   camera.far = mapViewDistance;
   camera.updateProjectionMatrix();
-  dust2Sky.scale.setScalar(Math.min(WORLD_MAP_MAX_SPAN * 0.9, mapViewDistance * 0.65));
   scene.fog.near = mapViewDistance * 0.72;
   scene.fog.far = mapViewDistance;
   worldHalf = Math.max(scaledSize.x, scaledSize.z) * 0.5;
