@@ -382,7 +382,17 @@ function buildFirstPersonArms(sourceScene) {
 
 function normalizedBoneName(name) {
   return name.replace(/^.*:/, '').replace(/_\d+$/, '').replace(/[._\s-]/g, '').toLowerCase()
-    .replace(/^mixamorig/, '').replace(/^armature/, '');
+    .replace(/^mixamorig/, '').replace(/^armature/, '').replace(/^valvebipedbip01/, '');
+}
+
+function canonicalBoneKey(key) {
+  const valveBiped = {
+    lupperarm: 'armupperl', rupperarm: 'armupperr',
+    lforearm: 'armlowerl', rforearm: 'armlowerr',
+    lhand: 'handl', rhand: 'handr',
+    lshoulder: 'claviclel', rshoulder: 'clavicler'
+  };
+  return valveBiped[key] || key;
 }
 
 function mixamoToCs2BoneKey(key) {
@@ -436,11 +446,15 @@ function retargetAnimationClip(sourceClip, targetRoot, suffix, armsOnly = false)
   targetRoot.traverse((node) => {
     if (!node.isBone) return;
     const key = normalizedBoneName(node.name);
-    targetNames.push([key, node.name]);
+    targetNames.push([canonicalBoneKey(key), node.name]);
     targetBones.set(key, node.name);
+    targetBones.set(canonicalBoneKey(key), node.name);
     targetBones.set(key.replace(/^mixamorig/, ''), node.name);
     targetBones.set(key.replace(/^armature/, ''), node.name);
-    addAliases(key, node.name);
+    addAliases(canonicalBoneKey(key), node.name);
+    // ValveBiped exports use compact side-prefixed names (rhand,
+    // rupperarm, rforearm); expose the same Mixamo/CS2 aliases used by
+    // the animation packs so first-person arms receive the rifle-ready pose.
   });
   const tracks = [];
   for (const sourceTrack of sourceClip.tracks) {
@@ -451,7 +465,9 @@ function retargetAnimationClip(sourceClip, targetRoot, suffix, armsOnly = false)
     // "Armature|Bone", and namespaced Mixamo bone paths.
     const sourceBone = rawPath.split(/[|/]/).pop().split('.').pop().replace(/^.*:/, '');
     const key = normalizedBoneName(sourceBone);
-    let targetBone = targetBones.get(key) || targetBones.get(mixamoToCs2BoneKey(key));
+    let targetBone = targetBones.get(key)
+      || targetBones.get(canonicalBoneKey(key))
+      || targetBones.get(mixamoToCs2BoneKey(key));
     if (!targetBone) {
       const suffixMatches = targetNames.filter(([name]) =>
         name.endsWith(key) || key.endsWith(name)
