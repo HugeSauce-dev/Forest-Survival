@@ -1716,24 +1716,13 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 function resizeGame() {
-  // Use the layout viewport first. On some Android WebViews visualViewport
-  // retains portrait dimensions after the device rotates.
-  const rawWidth = Math.max(1, Math.round(window.innerWidth));
-  const rawHeight = Math.max(1, Math.round(window.innerHeight));
-  const orientationType = screen.orientation?.type || '';
-  const legacyAngle = Number(window.orientation || 0);
-  const deviceLandscape = orientationType.startsWith('landscape') || Math.abs(legacyAngle) === 90;
-  const rotateFallback = deviceLandscape && rawWidth < rawHeight;
-  const width = rotateFallback ? rawHeight : rawWidth;
-  const height = rotateFallback ? rawWidth : rawHeight;
-  const landscape = width > height;
-  document.body.classList.toggle('landscape-mode', landscape);
-  document.body.classList.toggle('rotate-landscape', rotateFallback);
+  const width = Math.max(1, Math.round(window.innerWidth));
+  const height = Math.max(1, Math.round(window.innerHeight));
   camera.aspect = width / height;
-  camera.fov = debugSettings.cameraFov ?? (landscape ? 72 : 80);
+  camera.fov = debugSettings.cameraFov ?? 80;
   camera.updateProjectionMatrix();
   viewmodelCamera.aspect = width / height;
-  viewmodelCamera.fov = landscape ? 64 : 70;
+  viewmodelCamera.fov = 70;
   viewmodelCamera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, graphicsQuality, 1.0));
   renderer.setSize(width, height, false);
@@ -1748,28 +1737,6 @@ resizeGame();
 
 document.querySelector('#enter').addEventListener('click', () => {
   if (!mapReady) return;
-
-  // Android Chrome only permits reliable orientation locking from a
-  // fullscreen user gesture. Request both here, rather than merely changing
-  // the layout after the device has already rotated.
-  const orientation = screen.orientation;
-  const lockLandscape = () => {
-    try {
-      const lock = orientation?.lock?.('landscape');
-      if (lock && typeof lock.catch === 'function') lock.catch(() => {});
-    } catch (_) {}
-  };
-  try {
-    const fullscreen = document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
-    if (fullscreen && typeof fullscreen.then === 'function') {
-      fullscreen.then(lockLandscape).catch(lockLandscape);
-    } else {
-      lockLandscape();
-    }
-  } catch (_) {
-    lockLandscape();
-  }
-
   active = true;
   document.querySelector('#start-screen').classList.add('hidden');
   document.querySelector('#status').textContent = 'DUST2 · LIVE';
