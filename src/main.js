@@ -278,7 +278,7 @@ function buildFirstPersonArms(sourceScene) {
       // shoulder and forearm vertices blend heavily into torso weights, so
       // the old 0.30 / two-vertex cutoff discarded most of the visible arms.
       // Retain triangles with a meaningful arm influence at any corner.
-      if (Math.max(a, b, d) < 0.055 || (a + b + d) < 0.16) continue;
+      if (Math.max(a, b, d) < 0.001 || (a + b + d) < 0.002) continue;
       const sourceGroup = sourceGroups.find(group => i >= group.start && i < group.start + group.count);
       const materialIndex = sourceGroup?.materialIndex ?? 0;
       if (!armTrianglesByMaterial.has(materialIndex)) armTrianglesByMaterial.set(materialIndex, []);
@@ -655,17 +655,13 @@ async function loadPlayableCharacter() {
     // Extract the actual soldier's arm/hand/finger triangles into a
     // camera-space skinned viewmodel. Its original skeleton is kept intact.
     firstPersonArms = buildFirstPersonArms(soldierGltf.scene);
-    // Parent the first-person rifle viewmodel to the actual animated right hand.
-    // Its world orientation is synchronized to the camera each frame, while its
-    // position follows the hand bone so the rifle cannot float independently.
-    if (firstPersonArms && firstPersonRightHandBone) {
-      camera.remove(weaponViewModel);
-      firstPersonRightHandBone.add(weaponViewModel);
-      weaponViewModel.position.set(0, 0, 0);
-      weaponViewModel.rotation.set(0, 0, 0);
-      weaponGrip.position.set(0, 0, 0);
-      firstPersonWeaponAttached = true;
-    }
+    // Keep the rifle as a camera-space viewmodel rather than parenting it
+    // beneath a skinned finger/hand bone. Bone-local transforms vary between
+    // the CT bind pose and retargeted clips and previously moved the AK out of
+    // the camera frustum. The hands animate independently around the stable gun.
+    camera.add(weaponViewModel);
+    weaponGrip.position.set(0.20, -0.035, -0.22);
+    firstPersonWeaponAttached = false;
     // This is a first-person controller. Hide the world-space body from the
     // player's camera at every pitch angle so looking down cannot reveal the
     // CT torso, legs, or feet intersecting the camera. The separately cloned
@@ -1234,9 +1230,9 @@ function update(dt) {
   camera.rotation.order = 'YXZ';
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
   camera.updateMatrixWorld(true);
-  // Keep the AK socket locked to the animated right-hand grip point. The
-  // socket's rotation cancels the hand's local orientation so the rifle stays
-  // aligned with the player's view while the hand position follows animation.
+  // The AK remains at a stable camera-space position. This avoids the
+  // large model-space offsets and animated bone rotations that could move it
+  // outside the view. The first-person hands continue to animate separately.
   if (firstPersonWeaponAttached && firstPersonRightHandBone) {
     firstPersonArms.updateMatrixWorld(true);
     const handPosition = firstPersonRightHandBone.getWorldPosition(new THREE.Vector3());
@@ -1251,7 +1247,7 @@ function update(dt) {
     weaponViewModel.rotateZ(weaponSwayRoll);
     weaponViewModel.rotateX(-pitch * 0.012);
   } else {
-    weaponViewModel.position.set(0.16 + weaponSwayX, -0.44 + weaponSwayY, -0.76);
+    weaponViewModel.position.set(0.12 + weaponSwayX, -0.34 + weaponSwayY, -0.48);
     weaponViewModel.rotation.set(-pitch * 0.012, 0, weaponSwayRoll);
   }
   weaponViewModel.visible = true;
