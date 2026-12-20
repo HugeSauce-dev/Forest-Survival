@@ -387,26 +387,40 @@ function buildFirstPersonArms(sourceScene) {
       rebuiltGroups.push({ start, count: triangleIndices.length, materialIndex });
     }
     if (!armOnlyIndices.length) return;
-    geometry.setIndex(armOnlyIndices);
-    geometry.clearGroups();
-    rebuiltGroups.forEach(group => geometry.addGroup(group.start, group.count, group.materialIndex));
-    // The cloned CT mesh still contains the full-body position attribute even
-    // though its index now references only arm triangles. Three.js otherwise
-    // keeps/recomputes bounds from every vertex (including the hidden torso
-    // and legs), shifting the camera-space arms far off-screen when framing.
-    // Rebuild bounds from vertices actually referenced by the extracted arms.
-    const armBounds = new THREE.Box3();
-    const armPosition = geometry.getAttribute('position');
-    for (const vertexIndex of armOnlyIndices) {
-      armBounds.expandByPoint(new THREE.Vector3(
-        armPosition.getX(vertexIndex),
-        armPosition.getY(vertexIndex),
-        armPosition.getZ(vertexIndex)
-      ));
+    // Compact the filtered geometry so it contains ONLY vertices referenced
+    // by arm/hand/finger triangles. Keeping the original full-body vertex
+    // buffers lets SkinnedMesh bounds and GPU skinning still see torso/legs,
+    // even when the index buffer contains only arm triangles.
+    const remap = new Map();
+    const compactSourceIndices = [];
+    const compactIndices = armOnlyIndices.map((sourceVertex) => {
+      if (!remap.has(sourceVertex)) {
+        remap.set(sourceVertex, compactSourceIndices.length);
+        compactSourceIndices.push(sourceVertex);
+      }
+      return remap.get(sourceVertex);
+    });
+    for (const [name, attribute] of Object.entries(geometry.attributes)) {
+      const itemSize = attribute.itemSize;
+      const compactArray = new attribute.array.constructor(compactSourceIndices.length * itemSize);
+      for (let i = 0; i < compactSourceIndices.length; i++) {
+        const sourceVertex = compactSourceIndices[i];
+        for (let component = 0; component < itemSize; component++) {
+          compactArray[i * itemSize + component] = attribute.getComponent(sourceVertex, component);
+        }
+      }
+      geometry.setAttribute(name, new THREE.BufferAttribute(compactArray, itemSize, attribute.normalized));
     }
-    geometry.boundingBox = armBounds;
-    geometry.boundingSphere = new THREE.Sphere();
-    armBounds.getBoundingSphere(geometry.boundingSphere);
+    geometry.setIndex(compactIndices);
+    geometry.clearGroups();
+    rebuiltGroups.forEach(group => geometry.addGroup(
+      compactIndices.length ? armOnlyIndices.indexOf(armOnlyIndices[group.start]) : 0,
+      group.count,
+      group.materialIndex
+    ));
+    // Recompute bounds from the compact arm-only position buffer.
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
     node.geometry = geometry;
     node.visible = true;
     node.frustumCulled = false;
