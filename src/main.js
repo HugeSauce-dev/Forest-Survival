@@ -338,6 +338,7 @@ const ikDeltaQuaternion = new THREE.Quaternion();
 const ikDesiredWorldQuaternion = new THREE.Quaternion();
 const ikEndPosition = new THREE.Vector3();
 const ikJointPosition = new THREE.Vector3();
+const ikTargetWorld = new THREE.Vector3();
 const ikToEnd = new THREE.Vector3();
 const ikToTarget = new THREE.Vector3();
 let landingActionRemaining = 0;
@@ -664,16 +665,19 @@ function rotateArmJointTowardTarget(joint, hand, targetWorld) {
   joint.updateMatrixWorld(true);
 }
 
-function applyHandToWeaponIK(upperArm, forearm, hand, target) {
+function applyHandToWeaponIK(upperArm, forearm, hand, targetLocal) {
   if (!upperArm || !forearm || !hand || !akModelReady) return;
-  weaponViewModel.localToWorld(target);
+  // Never transform the stored local socket in place. Mutating it here would
+  // apply the camera transform again every frame and send the hands flying.
+  ikTargetWorld.copy(targetLocal);
+  weaponViewModel.localToWorld(ikTargetWorld);
   upperArm.getWorldPosition(ikJointPosition);
   // Avoid extreme elbow flips if an animation frame puts the wrist beyond
   // the CT rig's reachable arm length.
-  if (ikJointPosition.distanceTo(target) > 0.78) return;
+  if (ikJointPosition.distanceTo(ikTargetWorld) > 0.78) return;
   for (let pass = 0; pass < 3; pass++) {
-    rotateArmJointTowardTarget(forearm, hand, target);
-    rotateArmJointTowardTarget(upperArm, hand, target);
+    rotateArmJointTowardTarget(forearm, hand, ikTargetWorld);
+    rotateArmJointTowardTarget(upperArm, hand, ikTargetWorld);
   }
 }
 
