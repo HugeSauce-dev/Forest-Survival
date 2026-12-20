@@ -383,19 +383,24 @@ function buildFirstPersonArms(sourceScene) {
   const sourceHeight = sourceSize.y || PLAYER_HEIGHT_METERS;
   const armsScale = PLAYER_HEIGHT_METERS / sourceHeight;
   armsRoot.scale.setScalar(armsScale);
-  // Place the extracted rig in camera space using the soldier's real bounds.
-  // Raise the arms slightly and bring them closer to the camera so the hands
-  // remain in the lower view on both landscape and narrow mobile screens.
-  // Keep the extracted CT sleeves, gloves and fingers in the actual
-  // mobile camera frustum. The source GLB is a full-body rig; its original
-  // shoulder-to-hand span sits too low and too far away when simply rebased
-  // from the full-body bounds. Raise and bring the viewmodel forward.
-  armsRoot.position.set(
-    -sourceCenter.x * armsScale,
-    -cameraEyeHeight - sourceBounds.min.y * armsScale + 0.84,
-    -sourceCenter.z * armsScale - 0.68
-  );
+  // Frame the extracted arm geometry itself, not the full-body bounds.
+  // Using the full CT model's floor/height to place this partial mesh can put
+  // the forearms below the mobile camera frustum even while the AK remains
+  // visible. Normalize the actual retained sleeves/gloves/fingers into a
+  // predictable lower-screen first-person socket.
+  armsRoot.scale.setScalar(armsScale);
+  armsRoot.position.set(0, 0, 0);
   armsRoot.rotation.y = Math.PI;
+  armsRoot.updateMatrixWorld(true);
+  const extractedArmBounds = new THREE.Box3().setFromObject(armsRoot);
+  if (!extractedArmBounds.isEmpty()) {
+    const armCenter = extractedArmBounds.getCenter(new THREE.Vector3());
+    armsRoot.position.set(
+      -armCenter.x,
+      -0.48 - extractedArmBounds.max.y,
+      -0.78 - armCenter.z
+    );
+  }
   armsRoot.visible = true;
   armsRoot.renderOrder = 20;
   armsRoot.traverse((node) => {
