@@ -413,11 +413,7 @@ function buildFirstPersonArms(sourceScene) {
     }
     geometry.setIndex(compactIndices);
     geometry.clearGroups();
-    rebuiltGroups.forEach(group => geometry.addGroup(
-      compactIndices.length ? armOnlyIndices.indexOf(armOnlyIndices[group.start]) : 0,
-      group.count,
-      group.materialIndex
-    ));
+    rebuiltGroups.forEach(group => geometry.addGroup(group.start, group.count, group.materialIndex));
     // Recompute bounds from the compact arm-only position buffer.
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
