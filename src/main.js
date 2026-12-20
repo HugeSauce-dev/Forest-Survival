@@ -1371,6 +1371,7 @@ function applyDebugSetting(key,value){
 function createDebugMenu(){
  const trigger=document.createElement('button');trigger.id='debug-toggle';trigger.type='button';trigger.textContent='CONTROL';document.body.appendChild(trigger);
  const panel=document.createElement('section');panel.id='debug-panel';panel.className='hidden';
+  panel.innerHTML='<header class="debug-header"><div><b>GAME CONTROL CENTER</b><small>LIVE GAME SETTINGS</small></div><button id="debug-close" type="button">×</button></header><div class="debug-actions"><button id="debug-pause" type="button">PAUSE</button><button id="debug-resume" type="button">RESUME</button><button id="debug-reset" type="button">RESET</button></div>'+
  '<div id="debug-controls" class="debug-page">'+
  '<details open><summary>PLAYER & MOVEMENT</summary>'+
  '<label>Move speed <output data-out="speed"></output><input data-key="speed" type="range" min=".5" max="15" step=".1"></label>'+
@@ -1401,7 +1402,7 @@ function createDebugMenu(){
  '<label>Render quality <output data-out="quality"></output><input data-key="quality" type="range" min=".5" max="2" step=".05"></label>'+
  '<label class="debug-check">Show map <input data-key="mapVisible" type="checkbox"></label>'+
  '<label class="debug-check">Show crosshair <input data-key="crosshair" type="checkbox"></label></details>'+
- '<div class="debug-actions"><button id="debug-spawn" type="button">RESET PLAYER POSITION</button><button id="debug-center" type="button">CENTER VIEW</button></div></div>'+
+ '<div class="debug-actions"><button id="debug-spawn" type="button">RESET PLAYER POSITION</button><button id="debug-center" type="button">CENTER VIEW</button></div></div>';
  document.body.appendChild(panel);
  const fmt=v=>typeof v==='number'?(Math.abs(v)<.01?v.toFixed(3):v.toFixed(2)):(v?'ON':'OFF');
  const sync=k=>{const el=panel.querySelector('[data-key="'+k+'"]');if(!el)return;const v=debugSettings[k];if(el.type==='checkbox')el.checked=!!v;else el.value=v;const out=panel.querySelector('[data-out="'+k+'"]');if(out)out.textContent=fmt(v);};
