@@ -726,7 +726,7 @@ function applyWeaponFingerGrip(root, remove = false) {
     }
     // Curl each phalanx slightly; use a gentler bend for the thumb so it
     // opposes the fingers instead of folding into the palm.
-    const amount = name.includes('thumb') ? 0.20 : 0.30;
+    const amount = name.includes('thumb') ? 0.34 : 0.48;
     const offset = new THREE.Quaternion().setFromAxisAngle(weaponFingerGripAxis, amount);
     bone.quaternion.multiply(offset);
     weaponFingerGripOffsets.set(bone, offset);
@@ -813,16 +813,15 @@ async function loadPlayableCharacter() {
     // Extract the actual soldier's arm/hand/finger triangles into a
     // camera-space skinned viewmodel. Its original skeleton is kept intact.
     firstPersonArms = buildFirstPersonArms(soldierGltf.scene);
-    // Keep the AK in camera space, but anchor its viewmodel position to the
-    // animated right hand every frame. This avoids fragile bone parenting
-    // while making the rifle follow the hand instead of floating independently.
+    // Drive the first-person AK from the extracted, animated CT right-hand
+    // bone. The old fixed camera socket left the weapon disconnected from the
+    // gloves, which made the hands visibly miss the rifle during idle/movement.
     camera.add(weaponViewModel);
-    weaponGrip.position.set(-0.10, 0.015, -0.25);
-    // Keep the rifle in a deterministic camera-space socket. The imported CT
-    // hand bone is part of a full-body rig and its world transform is not a
-    // reliable viewmodel anchor after extracting only arm-weighted triangles.
-    // Using it here can move the AK outside the mobile camera frustum.
-    firstPersonWeaponAttached = false;
+    weaponGrip.position.set(-0.015, 0.005, -0.075);
+    firstPersonWeaponAttached = Boolean(firstPersonArms && firstPersonRightHandBone);
+    if (!firstPersonWeaponAttached) {
+      console.warn('CT right-hand bone was not found; using fallback AK socket.');
+    }
     // This is a first-person controller. Hide the world-space body from the
     // player's camera at every pitch angle so looking down cannot reveal the
     // CT torso, legs, or feet intersecting the camera. The separately cloned
@@ -1387,7 +1386,10 @@ function update(dt) {
     handCameraPosition.copy(handWorldPosition);
     camera.worldToLocal(handCameraPosition);
     weaponViewModel.position.copy(handCameraPosition);
-    weaponPositionOffset.set(0.02 + weaponSwayX, -0.10 + weaponSwayY, -0.22);
+    // The weapon origin is the right wrist. Keep the trigger/grip just ahead
+    // of the palm while the muzzle extends forward; avoid the previous large
+    // offset that separated the glove from the rifle.
+    weaponPositionOffset.set(0.015 + weaponSwayX, -0.025 + weaponSwayY, -0.035);
     weaponViewModel.position.add(weaponPositionOffset);
     weaponViewModel.rotation.set(-pitch * 0.012, 0, weaponSwayRoll);
   } else {
