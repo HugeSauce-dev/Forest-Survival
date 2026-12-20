@@ -201,6 +201,7 @@ let ceilingProbeTimer = 0;
 let cachedCeilingY = Infinity;
 let cachedCeilingX = Infinity;
 let cachedCeilingZ = Infinity;
+let cachedCeilingPlayerY = Infinity;
 const weaponViewModel = new THREE.Group();
 camera.add(weaponViewModel);
 weaponViewModel.position.set(0, -0.46, -0.10);
@@ -1198,11 +1199,13 @@ function getWallSafeCameraPosition(x, y, z) {
   if (!collisionEnabled || !mapMeshes.length) return position;
   const minimumEyeY = player.y + 0.68;
   const desiredEyeY = Math.max(minimumEyeY, player.y + cameraEyeHeight);
-  const movedSinceProbe = Math.hypot(x - cachedCeilingX, z - cachedCeilingZ) > 0.22;
+  const movedSinceProbe = Math.hypot(x - cachedCeilingX, z - cachedCeilingZ) > 0.22
+    || Math.abs(player.y - cachedCeilingPlayerY) > 0.16;
   ceilingProbeTimer -= Math.min(frameDelta, 0.05);
   if (ceilingProbeTimer <= 0 || movedSinceProbe) {
     cachedCeilingX = x;
     cachedCeilingZ = z;
+    cachedCeilingPlayerY = player.y;
     cachedCeilingY = Infinity;
     position.y = desiredEyeY;
     ceilingRay.set(position, up);
