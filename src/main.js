@@ -479,7 +479,12 @@ function retargetAnimationClip(sourceClip, targetRoot, suffix, armsOnly = false)
     // skeleton hierarchy. Applying pelvis/leg/root tracks to this clone can
     // rotate the hands down toward the floor during locomotion. Retarget only
     // shoulder-to-finger tracks for the first-person viewmodel.
-    if (armsOnly && !/(clavicle|shoulder|armupper|armlower|upperarm|lowerarm|forearm|elbow|wrist|hand|finger|thumb|index|middle|ring|pinky|little|bip01[rl](?:upperarm|forearm|hand|finger))/.test(normalizedBoneName(targetBone))) continue;
+    // Test the canonicalized target name: ValveBiped bones normalize to
+    // compact forms such as "rhand" and "rupperarm", which the old
+    // descriptive-name filter rejected. That silently removed every arm
+    // track from the first-person mixer and left the hands in bind pose.
+    const targetKey = canonicalBoneKey(normalizedBoneName(targetBone));
+    if (armsOnly && !/(clavicle|shoulder|armupper|armlower|upperarm|lowerarm|forearm|elbow|wrist|hand|finger|thumb|index|middle|ring|pinky|little)/.test(targetKey)) continue;
     const track = sourceTrack.clone();
     track.name = targetBone + sourceTrack.name.slice(dot);
     tracks.push(track);
@@ -702,13 +707,12 @@ async function loadPlayableCharacter() {
     // Extract the actual soldier's arm/hand/finger triangles into a
     // camera-space skinned viewmodel. Its original skeleton is kept intact.
     firstPersonArms = buildFirstPersonArms(soldierGltf.scene);
-    // Keep the rifle as a camera-space viewmodel rather than parenting it
-    // beneath a skinned finger/hand bone. Bone-local transforms vary between
-    // the CT bind pose and retargeted clips and previously moved the AK out of
-    // the camera frustum. The hands animate independently around the stable gun.
+    // Keep the AK in camera space, but anchor its viewmodel position to the
+    // animated right hand every frame. This avoids fragile bone parenting
+    // while making the rifle follow the hand instead of floating independently.
     camera.add(weaponViewModel);
-    weaponGrip.position.set(0.20, -0.035, -0.22);
-    firstPersonWeaponAttached = false;
+    weaponGrip.position.set(-0.12, 0.015, -0.28);
+    firstPersonWeaponAttached = Boolean(firstPersonArms && firstPersonRightHandBone);
     // This is a first-person controller. Hide the world-space body from the
     // player's camera at every pitch angle so looking down cannot reveal the
     // CT torso, legs, or feet intersecting the camera. The separately cloned
@@ -1280,19 +1284,17 @@ function update(dt) {
   // The AK remains at a stable camera-space position. This avoids the
   // large model-space offsets and animated bone rotations that could move it
   // outside the view. The first-person hands continue to animate separately.
-  if (firstPersonWeaponAttached && firstPersonRightHandBone) {
+  if (firstPersonWeaponAttached && firstPersonArms && firstPersonRightHandBone) {
+    // The arm rig is parented to the camera, so convert the animated hand's
+    // world position back into camera-local space before positioning the AK.
+    // Keep the rifle camera-facing; the hand position supplies the follow
+    // motion while the authored rifle-ready arm clips pose both hands around it.
     firstPersonArms.updateMatrixWorld(true);
-    const handPosition = firstPersonRightHandBone.getWorldPosition(new THREE.Vector3());
-    const handQuaternion = firstPersonRightHandBone.getWorldQuaternion(new THREE.Quaternion());
-    const cameraQuaternion = camera.getWorldQuaternion(new THREE.Quaternion());
-    const forwardOffset = new THREE.Vector3(0, 0, -0.40).applyQuaternion(cameraQuaternion);
-    const swayOffset = new THREE.Vector3(weaponSwayX, weaponSwayY, 0).applyQuaternion(cameraQuaternion);
-    const rifleCenterWorld = handPosition.add(forwardOffset).add(swayOffset);
-    firstPersonRightHandBone.worldToLocal(rifleCenterWorld);
-    weaponViewModel.position.copy(rifleCenterWorld);
-    weaponViewModel.quaternion.copy(handQuaternion.invert().multiply(cameraQuaternion));
-    weaponViewModel.rotateZ(weaponSwayRoll);
-    weaponViewModel.rotateX(-pitch * 0.012);
+    const handWorld = firstPersonRightHandBone.getWorldPosition(new THREE.Vector3());
+    const handCameraLocal = camera.worldToLocal(handWorld);
+    weaponViewModel.position.copy(handCameraLocal);
+    weaponViewModel.position.add(new THREE.Vector3(0.02 + weaponSwayX, -0.10 + weaponSwayY, -0.22));
+    weaponViewModel.rotation.set(-pitch * 0.012, 0, weaponSwayRoll);
   } else {
     weaponViewModel.position.set(0.12 + weaponSwayX, -0.34 + weaponSwayY, -0.48);
     weaponViewModel.rotation.set(-pitch * 0.012, 0, weaponSwayRoll);
