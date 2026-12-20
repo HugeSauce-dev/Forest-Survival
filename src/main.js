@@ -1064,13 +1064,21 @@ function findSafeSpawn(centerX, centerZ) {
 }
 
 function addSpawnZone(spawn, color) {
+  if (!mapBounds) return;
+  // Keep even decorative spawn geometry fully inside the imported map bounds.
+  const edgeClearance = Math.min(
+    spawn.x - mapBounds.min.x, mapBounds.max.x - spawn.x,
+    spawn.z - mapBounds.min.z, mapBounds.max.z - spawn.z
+  );
+  const radius = Math.min(2.4, edgeClearance - 0.05);
+  if (radius < 0.15) return;
   const zone = new THREE.Group();
   zone.position.set(spawn.x, spawn.y + .035, spawn.z);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(2.4, 32),
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(radius, 32),
     new THREE.MeshBasicMaterial({color, transparent:true, opacity:.2, depthWrite:false, side:THREE.DoubleSide}));
   disc.rotation.x = -Math.PI/2;
   zone.add(disc);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(2.25, 2.38, 40),
+  const ring = new THREE.Mesh(new THREE.RingGeometry(radius * 0.94, radius * 0.99, 40),
     new THREE.MeshBasicMaterial({color, side:THREE.DoubleSide}));
   ring.rotation.x = -Math.PI/2;
   zone.add(ring);
