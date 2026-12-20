@@ -511,6 +511,12 @@ function retargetAnimationClip(sourceClip, targetRoot, suffix, armsOnly = false)
 function findActionEntry(actions, requested) {
   const key = requested.toLowerCase().replace(/[^a-z0-9]/g, '');
   const entries = Object.entries(actions);
+  // Directional selection can pass the exact authored clip name (for example
+  // "Rifle Walk Left"). Resolve that exact clip before the generic walk/run
+  // category rules below, otherwise a different walk clip may be selected
+  // and the arms/body can drift out of sync.
+  const exact = entries.find(([name]) => name.toLowerCase().replace(/[^a-z0-9]/g, '') === key);
+  if (exact) return exact[1];
   // Prefer weapon-ready clips even when the animation pack names the
   // action "Idle Rifle" / "Walk Armed" instead of "Rifle Idle" / "Armed Walk".
   // Generic locomotion is only a fallback so the hands stay in a rifle grip.
