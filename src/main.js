@@ -1371,7 +1371,6 @@ function applyDebugSetting(key,value){
 function createDebugMenu(){
  const trigger=document.createElement('button');trigger.id='debug-toggle';trigger.type='button';trigger.textContent='CONTROL';document.body.appendChild(trigger);
  const panel=document.createElement('section');panel.id='debug-panel';panel.className='hidden';
- panel.innerHTML='<header class="debug-header"><div><b>GAME CONTROL CENTER</b><small>LIVE SETTINGS · CHATGPT ASSISTANT</small></div><button id="debug-close" type="button">×</button></header><div class="debug-actions"><button id="debug-pause" type="button">PAUSE</button><button id="debug-resume" type="button">RESUME</button><button id="debug-reset" type="button">RESET</button></div><nav class="debug-tabs"><button data-tab="controls" class="selected">CONTROLS</button><button data-tab="assistant">CHATGPT</button></nav>'+
  '<div id="debug-controls" class="debug-page">'+
  '<details open><summary>PLAYER & MOVEMENT</summary>'+
  '<label>Move speed <output data-out="speed"></output><input data-key="speed" type="range" min=".5" max="15" step=".1"></label>'+
@@ -1403,7 +1402,6 @@ function createDebugMenu(){
  '<label class="debug-check">Show map <input data-key="mapVisible" type="checkbox"></label>'+
  '<label class="debug-check">Show crosshair <input data-key="crosshair" type="checkbox"></label></details>'+
  '<div class="debug-actions"><button id="debug-spawn" type="button">RESET PLAYER POSITION</button><button id="debug-center" type="button">CENTER VIEW</button></div></div>'+
- '<div id="debug-assistant" class="debug-page hidden"><div class="assistant-intro">Ask ChatGPT to tune game settings. Approved settings are applied live to this session.</div><div id="assistant-log" aria-live="polite"><div class="assistant-message assistant">Game assistant ready. Try “make movement faster” or “move the AK slightly lower”.</div></div><form id="assistant-form"><textarea id="assistant-input" rows="3" maxlength="1200" placeholder="Tell me what you want to change…"></textarea><button id="assistant-send" type="submit">SEND TO CHATGPT</button></form><small id="assistant-status">Requires OPENAI_API_KEY as a Cloudflare Worker secret.</small></div>';
  document.body.appendChild(panel);
  const fmt=v=>typeof v==='number'?(Math.abs(v)<.01?v.toFixed(3):v.toFixed(2)):(v?'ON':'OFF');
  const sync=k=>{const el=panel.querySelector('[data-key="'+k+'"]');if(!el)return;const v=debugSettings[k];if(el.type==='checkbox')el.checked=!!v;else el.value=v;const out=panel.querySelector('[data-out="'+k+'"]');if(out)out.textContent=fmt(v);};
@@ -1416,12 +1414,6 @@ function createDebugMenu(){
  panel.querySelector('#debug-reset').addEventListener('click',()=>Object.entries(debugDefaults).forEach(([k,v])=>set(k,v)));
  panel.querySelector('#debug-spawn').addEventListener('click',()=>{initializeSpawnZones();playerVelocity.set(0,0,0);verticalVelocity=0;grounded=true;});
  panel.querySelector('#debug-center').addEventListener('click',()=>{yaw=Math.PI;pitch=0;});
- panel.querySelectorAll('[data-tab]').forEach(tab=>tab.addEventListener('click',()=>{panel.querySelectorAll('[data-tab]').forEach(t=>t.classList.toggle('selected',t===tab));panel.querySelector('#debug-controls').classList.toggle('hidden',tab.dataset.tab!=='controls');panel.querySelector('#debug-assistant').classList.toggle('hidden',tab.dataset.tab!=='assistant');}));
- const log=panel.querySelector('#assistant-log'),form=panel.querySelector('#assistant-form'),input=panel.querySelector('#assistant-input'),status=panel.querySelector('#assistant-status');
- const add=(msg,role)=>{const el=document.createElement('div');el.className='assistant-message '+role;el.textContent=msg;log.appendChild(el);log.scrollTop=log.scrollHeight;};
- form.addEventListener('submit',async e=>{e.preventDefault();const message=input.value.trim();if(!message)return;add(message,'user');input.value='';const send=panel.querySelector('#assistant-send');send.disabled=true;status.textContent='Connecting securely…';let response;
- try{response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,settings:{...debugSettings}})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Assistant connection failed.');add(data.reply||'Settings updated.','assistant');if(data.settings&&typeof data.settings==='object')Object.entries(data.settings).forEach(([k,v])=>set(k,v));status.textContent='Connected · settings applied to this session.';}
- catch(err){add(err.message,'assistant');status.textContent='Not connected. Configure OPENAI_API_KEY in Cloudflare Worker secrets.';}finally{send.disabled=false;}
  });
 }
 createDebugMenu();
