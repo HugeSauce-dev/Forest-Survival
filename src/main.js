@@ -1705,7 +1705,13 @@ function frame(now) {
   renderer.clear();
   renderer.render(scene, camera);
   renderer.clearDepth();
+  // Do not redraw scene.background during the viewmodel pass: Three.js would
+  // paint the sky over the already-rendered Dust2 map. The world background
+  // is rendered only by the world camera.
+  const worldBackground = scene.background;
+  scene.background = null;
   renderer.render(scene, viewmodelCamera);
+  scene.background = worldBackground;
 }
 requestAnimationFrame(frame);
 
