@@ -307,9 +307,8 @@ let firstPersonArmTriangleCount = { left: 0, right: 0 };
 const animationFiles = [locomotionUrl, idlesUrl, jumpsUrl, actionsUrl, combatUrl];
 
 function buildFallbackFirstPersonArms() {
-  // Last-resort camera-space CT-style sleeves and gloves. This keeps a visible
-  // pair of hands on the rifle even if the imported agent GLB has an
-  // incompatible skin-weight layout and its arm triangles cannot be extracted.
+  // Camera-relative CS2-style sleeves and gloves, parented to the same
+  // moving viewmodel socket as the AK so the hands cannot drift away from it.
   const root = new THREE.Group();
   root.name = 'FallbackFirstPersonCTArms';
   const sleeve = new THREE.MeshStandardMaterial({ color: 0x343d3b, roughness: 0.92, metalness: 0.02, depthTest: false, depthWrite: false });
@@ -319,57 +318,52 @@ function buildFallbackFirstPersonArms() {
   const makeSegment = (a, b, radiusA, radiusB, material) => {
     const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
     const direction = end.clone().sub(start);
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusB, radiusA, direction.length(), 10), material);
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusB, radiusA, direction.length(), 12), material);
     mesh.position.copy(start).add(end).multiplyScalar(0.5);
     mesh.quaternion.setFromUnitVectors(axis, direction.normalize());
     mesh.renderOrder = 19;
     mesh.frustumCulled = false;
     root.add(mesh);
-    return mesh;
   };
   const makeHand = (x, y, z, flip) => {
-    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.058, 0.115), glove);
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.068, 0.12), glove);
     palm.position.set(x, y, z);
-    palm.rotation.x = -0.20;
-    palm.rotation.y = flip * 0.18;
+    palm.rotation.set(-0.18, flip * 0.12, flip * 0.12);
     palm.renderOrder = 20;
     root.add(palm);
     for (let finger = 0; finger < 4; finger++) {
-      const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.052, 2, 5), glove);
-      f.position.set(x + (finger - 1.5) * 0.020, y - 0.008, z - 0.075);
-      f.rotation.x = Math.PI / 2;
-      f.rotation.z = flip * 0.08;
+      const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.010, 0.050, 2, 6), glove);
+      f.position.set(x + (finger - 1.5) * 0.022, y - 0.010, z - 0.065);
+      f.rotation.set(Math.PI / 2, 0, flip * 0.06);
       f.renderOrder = 20;
       root.add(f);
     }
-    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.010, 0.045, 2, 5), glove);
-    thumb.position.set(x + flip * 0.058, y - 0.005, z - 0.005);
-    thumb.rotation.set(0.35, 0, flip * 0.9);
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.050, 2, 6), glove);
+    thumb.position.set(x + flip * 0.060, y + 0.006, z - 0.005);
+    thumb.rotation.set(0.25, 0, flip * 0.95);
     thumb.renderOrder = 20;
     root.add(thumb);
   };
-  // Right hand reaches the trigger grip; left hand reaches the foregrip.
-  makeSegment([0.34, -0.36, -0.34], [0.22, -0.31, -0.56], 0.080, 0.064, sleeve);
-  makeSegment([0.22, -0.31, -0.56], [0.09, -0.25, -0.72], 0.064, 0.052, sleeve);
-  makeSegment([0.09, -0.25, -0.70], [0.08, -0.25, -0.75], 0.055, 0.050, cuff);
-  makeSegment([-0.34, -0.37, -0.36], [-0.20, -0.34, -0.66], 0.080, 0.064, sleeve);
-  makeSegment([-0.20, -0.34, -0.66], [-0.07, -0.30, -0.91], 0.064, 0.052, sleeve);
-  makeSegment([-0.07, -0.30, -0.89], [-0.07, -0.30, -0.95], 0.055, 0.050, cuff);
-  makeHand(0.08, -0.25, -0.78, 1);
-  makeHand(-0.07, -0.30, -0.98, -1);
+  // Wrist centers match the imported CT rig's AK-local two-hand IK sockets.
+  makeSegment([0.36, -0.34, 0.10], [0.20, -0.15, -0.055], 0.090, 0.073, sleeve);
+  makeSegment([0.20, -0.15, -0.055], [0.015, -0.025, -0.205], 0.073, 0.058, sleeve);
+  makeSegment([0.015, -0.025, -0.205], [0.015, -0.025, -0.235], 0.060, 0.055, cuff);
+  makeSegment([-0.36, -0.35, 0.10], [-0.22, -0.17, -0.265], 0.090, 0.073, sleeve);
+  makeSegment([-0.22, -0.17, -0.265], [-0.105, -0.075, -0.425], 0.073, 0.058, sleeve);
+  makeSegment([-0.105, -0.075, -0.425], [-0.105, -0.075, -0.455], 0.060, 0.055, cuff);
+  makeHand(0.015, -0.025, -0.205, 1);
+  makeHand(-0.105, -0.075, -0.425, -1);
   root.traverse((node) => {
     if (node.isMesh) {
       node.frustumCulled = false;
       node.renderOrder = Math.max(node.renderOrder || 0, 19);
     }
   });
-  root.position.set(0, 0, 0);
   root.visible = true;
-  camera.add(root);
-  console.warn('Using visible procedural first-person CT arm fallback.');
+  weaponViewModel.add(root);
+  console.warn('Using AK-aligned procedural first-person CT gloves and sleeves.');
   return root;
 }
-
 function buildFirstPersonArms(sourceScene) {
   const armsRoot = cloneSkinned(sourceScene);
   armsRoot.name = 'FirstPersonSoldierArms';
@@ -389,14 +383,15 @@ function buildFirstPersonArms(sourceScene) {
   let keptMeshes = 0;
   let leftArmTriangleCount = 0;
   let rightArmTriangleCount = 0;
+  const discardedMeshes = [];
   armsRoot.traverse((node) => {
     if (!node.isMesh) return;
     node.visible = false;
-    if (!node.isSkinnedMesh || !node.skeleton) return;
+    if (!node.isSkinnedMesh || !node.skeleton) { discardedMeshes.push(node); return; }
     const geometry = node.geometry.clone();
     const skinIndex = geometry.getAttribute('skinIndex');
     const skinWeight = geometry.getAttribute('skinWeight');
-    if (!skinIndex || !skinWeight) return;
+    if (!skinIndex || !skinWeight) { discardedMeshes.push(node); return; }
     // Build the arm set from both semantic names and the actual hand
     // hierarchy. Some CS2 exports use ValveBiped bone names that do not
     // contain the plain words "arm" or "hand"; following each hand's
@@ -427,7 +422,7 @@ function buildFirstPersonArms(sourceScene) {
         if (child.isBone && boneIndex.has(child)) armBoneIndices.add(boneIndex.get(child));
       });
     }
-    if (!armBoneIndices.size) return;
+    if (!armBoneIndices.size) { discardedMeshes.push(node); return; }
     const sourceIndex = geometry.index;
     const indices = sourceIndex
       ? Array.from(sourceIndex.array)
@@ -488,7 +483,7 @@ function buildFirstPersonArms(sourceScene) {
       armOnlyIndices.push(...triangleIndices);
       rebuiltGroups.push({ start, count: triangleIndices.length, materialIndex });
     }
-    if (!armOnlyIndices.length) return;
+    if (!armOnlyIndices.length) { discardedMeshes.push(node); return; }
     // Compact the filtered geometry so it contains ONLY vertices referenced
     // by arm/hand/finger triangles. Keeping the original full-body vertex
     // buffers lets SkinnedMesh bounds and GPU skinning still see torso/legs,
@@ -540,6 +535,9 @@ function buildFirstPersonArms(sourceScene) {
     keptMeshes++;
     console.info('First-person CT arm mesh extracted:', node.name, 'triangles:', armOnlyIndices.length / 3);
   });
+  // Invisible rejected meshes still affect Box3 bounds in Three.js; remove
+  // them so only the retained sleeves/gloves determine first-person framing.
+  for (const mesh of discardedMeshes) mesh.parent?.remove(mesh);
   firstPersonArmTriangleCount = { left: leftArmTriangleCount, right: rightArmTriangleCount };
   if (!keptMeshes || leftArmTriangleCount < 8 || rightArmTriangleCount < 8) {
     console.warn('CT first-person extraction rejected: incomplete left/right arm geometry.', firstPersonArmTriangleCount);
@@ -596,7 +594,15 @@ function buildFirstPersonArms(sourceScene) {
       }
     }
   });
-  camera.add(armsRoot);
+  // The extracted rig was framed in camera space. Convert it once to the
+  // AK socket's local coordinates, then both follow identical sway/bob/offsets.
+  weaponViewModel.position.set(
+    THREE.MathUtils.clamp(0.06 + weaponOffsetX, -0.16, 0.24),
+    THREE.MathUtils.clamp(-0.24 + weaponOffsetY, -0.52, -0.04),
+    THREE.MathUtils.clamp(-0.58 + weaponOffsetZ, -0.95, -0.30)
+  );
+  armsRoot.position.sub(weaponViewModel.position);
+  weaponViewModel.add(armsRoot);
   return armsRoot;
 }
 
