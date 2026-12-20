@@ -772,6 +772,7 @@ function findDirectionalCharacterAction(side, forward, running) {
 const weaponFingerGripOffsets = new Map();
 const weaponFingerGripBones = new WeakMap();
 const weaponFingerGripAxis = new THREE.Vector3(1, 0, 0);
+const inverseGripOffset = new THREE.Quaternion();
 function applyWeaponFingerGrip(root, remove = false) {
   if (!root) return;
   let fingerBones = weaponFingerGripBones.get(root);
@@ -780,22 +781,22 @@ function applyWeaponFingerGrip(root, remove = false) {
     root.traverse((bone) => {
       if (!bone.isBone) return;
       const name = normalizedBoneName(bone.name);
-      if (/(thumb|index|middle|ring|pinky|little)/.test(name)) fingerBones.push({bone, name});
+      if (!/(thumb|index|middle|ring|pinky|little)/.test(name)) return;
+      const amount = name.includes('thumb') ? 0.34 : 0.48;
+      const offset = new THREE.Quaternion().setFromAxisAngle(weaponFingerGripAxis, amount);
+      fingerBones.push({bone, offset});
     });
     weaponFingerGripBones.set(root, fingerBones);
   }
-  for (const {bone, name} of fingerBones) {
+  // Reuse cached quaternions; allocating/cloning an offset for every finger
+  // twice per animation frame caused needless garbage collection on phones.
+  for (const {bone, offset} of fingerBones) {
     if (remove) {
-      const previous = weaponFingerGripOffsets.get(bone);
-      if (previous) bone.quaternion.multiply(previous.clone().invert());
-      continue;
+      inverseGripOffset.copy(offset).invert();
+      bone.quaternion.multiply(inverseGripOffset);
+    } else {
+      bone.quaternion.multiply(offset);
     }
-    // Curl each phalanx slightly; use a gentler bend for the thumb so it
-    // opposes the fingers instead of folding into the palm.
-    const amount = name.includes('thumb') ? 0.34 : 0.48;
-    const offset = new THREE.Quaternion().setFromAxisAngle(weaponFingerGripAxis, amount);
-    bone.quaternion.multiply(offset);
-    weaponFingerGripOffsets.set(bone, offset);
   }
 }
 
@@ -949,6 +950,8 @@ renderer.domElement.addEventListener('pointercancel', stopLook);
 // often against every GLB mesh, which stalled movement and jumping on phones.
 const collisionOrigin = new THREE.Vector3();
 const collisionNormal = new THREE.Vector3();
+const floorProbeOrigin = new THREE.Vector3();
+const floorProbeNormal = new THREE.Vector3();
 function isBlockingWall(hit) {
   if (!hit.face) return true;
   normalMatrix.getNormalMatrix(hit.object.matrixWorld);
@@ -989,15 +992,16 @@ function canMove(x, z, dx, dz) {
 }
 
 function findWalkableFloorAt(x, z, feetY, maxRise = STEP_HEIGHT) {
-  downRay.set(new THREE.Vector3(x, feetY + maxRise + 0.18, z), down);
+  floorProbeOrigin.set(x, feetY + maxRise + 0.18, z);
+  downRay.set(floorProbeOrigin, down);
   downRay.far = maxRise + 2.2;
   const hits = downRay.intersectObjects(mapMeshes, false);
   for (const hit of hits) {
     if (!hit.face) continue;
     normalMatrix.getNormalMatrix(hit.object.matrixWorld);
-    const n = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
+    floorProbeNormal.copy(hit.face.normal).applyMatrix3(normalMatrix).normalize();
     const rise = hit.point.y - feetY;
-    if (n.y >= Math.cos(55 * Math.PI / 180) && rise <= maxRise && rise >= -1.9) return hit;
+    if (floorProbeNormal.y >= Math.cos(55 * Math.PI / 180) && rise <= maxRise && rise >= -1.9) return hit;
   }
   return null;
 }
