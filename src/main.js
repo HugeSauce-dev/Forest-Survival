@@ -204,7 +204,6 @@ let cachedCeilingZ = Infinity;
 let cachedCeilingPlayerY = Infinity;
 const weaponViewModel = new THREE.Group();
 camera.add(weaponViewModel);
-weaponViewModel.position.set(0, -0.46, -0.10);
 weaponViewModel.visible = true;
 let akModelReady = false;
 let viewBobTime = 0;
@@ -819,7 +818,6 @@ async function loadPlayableCharacter() {
     // bone. The old fixed camera socket left the weapon disconnected from the
     // gloves, which made the hands visibly miss the rifle during idle/movement.
     camera.add(weaponViewModel);
-    weaponGrip.position.set(-0.015, 0.005, -0.075);
     firstPersonWeaponAttached = Boolean(firstPersonArms && firstPersonRightHandBone);
     if (!firstPersonWeaponAttached) {
       console.warn('CT right-hand bone was not found; using fallback AK socket.');
@@ -1404,9 +1402,9 @@ function update(dt) {
 
 function createDebugMenu(){
 const trigger=document.createElement('button');trigger.id='debug-toggle';trigger.type='button';trigger.textContent='DEBUG';document.body.appendChild(trigger);
-const panel=document.createElement('section');panel.id='debug-panel';panel.className='hidden';panel.innerHTML="<header class='debug-header'><div><b>GAME DEBUG</b><small>LIVE SETTINGS</small></div><button id='debug-close' type='button'>×</button></header><div class='debug-actions'><button id='debug-pause' type='button'>PAUSE GAME</button><button id='debug-resume' type='button'>RESUME</button></div><details open><summary>AK / VIEWMODEL</summary><label>Gun left / right <output data-out='gunX'></output><input data-key='gunX' type='range' min='-.8' max='.8' step='.01'></label><label>Gun up / down <output data-out='gunY'></output><input data-key='gunY' type='range' min='-.6' max='.6' step='.01'></label><label>Gun near / far <output data-out='gunZ'></output><input data-key='gunZ' type='range' min='-1.5' max='-.2' step='.01'></label><label>Gun pitch <output data-out='gunPitch'></output><input data-key='gunPitch' type='range' min='-1.5' max='1.5' step='.01'></label><label>Gun yaw <output data-out='gunYaw'></output><input data-key='gunYaw' type='range' min='-3.14' max='3.14' step='.01'></label><label>Gun roll <output data-out='gunRoll'></output><input data-key='gunRoll' type='range' min='-1.5' max='1.5' step='.01'></label><label>Weapon height <output data-out='weaponY'></output><input data-key='weaponY' type='range' min='-.9' max='-.1' step='.01'></label></details><details><summary>WORLD & GRAPHICS</summary><label>Fog near <output data-out='fogNear'></output><input data-key='fogNear' type='range' min='10' max='250' step='1'></label><label>Fog far <output data-out='fogFar'></output><input data-key='fogFar' type='range' min='50' max='500' step='1'></label><label>Sun intensity <output data-out='sun'></output><input data-key='sun' type='range' min='0' max='5' step='.1'></label></details><footer><button id='debug-reset' type='button'>RESET DEFAULTS</button></footer>";document.body.appendChild(panel);
-const defaults={crosshair:true,gunX:0,gunY:-.015,gunZ:-.22,gunPitch:0,gunYaw:0,gunRoll:0,weaponY:-.46,fogNear:110,fogFar:245,sun:2.35};const controls={};
-const apply=(k,v)=>{switch(k){case'crosshair':document.querySelector('#crosshair').style.display=v?'block':'none';break;case'gunX':rifle.position.x=v;break;case'gunY':rifle.position.y=v;break;case'gunZ':rifle.position.z=v;break;case'gunPitch':rifle.rotation.x=v;break;case'gunYaw':rifle.rotation.y=v;break;case'gunRoll':rifle.rotation.z=v;break;case'weaponY':weaponViewModel.position.y=v;break;case'fogNear':scene.fog.near=v;break;case'fogFar':scene.fog.far=Math.max(v,scene.fog.near+1);break;case'sun':sun.intensity=v;break;}};
+const panel=document.createElement('section');panel.id='debug-panel';panel.className='hidden';panel.innerHTML="<header class='debug-header'><div><b>GAME DEBUG</b><small>LIVE SETTINGS</small></div><button id='debug-close' type='button'>×</button></header><div class='debug-actions'><button id='debug-pause' type='button'>PAUSE GAME</button><button id='debug-resume' type='button'>RESUME</button></div><details><summary>WORLD & GRAPHICS</summary><label>Fog near <output data-out='fogNear'></output><input data-key='fogNear' type='range' min='10' max='250' step='1'></label><label>Fog far <output data-out='fogFar'></output><input data-key='fogFar' type='range' min='50' max='500' step='1'></label><label>Sun intensity <output data-out='sun'></output><input data-key='sun' type='range' min='0' max='5' step='.1'></label></details><footer><button id='debug-reset' type='button'>RESET DEFAULTS</button></footer>";document.body.appendChild(panel);
+const defaults={crosshair:true,fogNear:110,fogFar:245,sun:2.35};const controls={};
+const apply=(k,v)=>{switch(k){case'crosshair':document.querySelector('#crosshair').style.display=v?'block':'none';break;case'fogNear':scene.fog.near=v;break;case'fogFar':scene.fog.far=Math.max(v,scene.fog.near+1);break;case'sun':sun.intensity=v;break;}};
 const fmt=v=>typeof v==='number'?(Math.abs(v)<1?v.toFixed(2):v.toFixed(1)):'';
 Object.entries(defaults).forEach(([k,v])=>{const el=panel.querySelector('[data-key="'+k+'"]');if(!el)return;controls[k]=el;if(el.type==='checkbox')el.checked=v;else el.value=v;const out=panel.querySelector('[data-out="'+k+'"]');if(out)out.textContent=fmt(v);el.addEventListener('input',()=>{const n=el.type==='checkbox'?el.checked:Number(el.value);apply(k,n);if(out)out.textContent=fmt(n);});});
 const reset=()=>Object.entries(defaults).forEach(([k,v])=>{const el=controls[k];if(!el)return;if(el.type==='checkbox')el.checked=v;else el.value=v;const out=panel.querySelector('[data-out="'+k+'"]');if(out)out.textContent=fmt(v);apply(k,v);});
