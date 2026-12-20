@@ -390,6 +390,23 @@ function buildFirstPersonArms(sourceScene) {
     geometry.setIndex(armOnlyIndices);
     geometry.clearGroups();
     rebuiltGroups.forEach(group => geometry.addGroup(group.start, group.count, group.materialIndex));
+    // The cloned CT mesh still contains the full-body position attribute even
+    // though its index now references only arm triangles. Three.js otherwise
+    // keeps/recomputes bounds from every vertex (including the hidden torso
+    // and legs), shifting the camera-space arms far off-screen when framing.
+    // Rebuild bounds from vertices actually referenced by the extracted arms.
+    const armBounds = new THREE.Box3();
+    const armPosition = geometry.getAttribute('position');
+    for (const vertexIndex of armOnlyIndices) {
+      armBounds.expandByPoint(new THREE.Vector3(
+        armPosition.getX(vertexIndex),
+        armPosition.getY(vertexIndex),
+        armPosition.getZ(vertexIndex)
+      ));
+    }
+    geometry.boundingBox = armBounds;
+    geometry.boundingSphere = new THREE.Sphere();
+    armBounds.getBoundingSphere(geometry.boundingSphere);
     node.geometry = geometry;
     node.visible = true;
     node.frustumCulled = false;
