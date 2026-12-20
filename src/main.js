@@ -593,7 +593,23 @@ function buildFirstPersonArms(sourceScene) {
   armsRoot.position.set(0, 0, 0);
   armsRoot.rotation.y = Math.PI;
   armsRoot.updateMatrixWorld(true);
-  const extractedArmBounds = new THREE.Box3().setFromObject(armsRoot);
+  // Box3.setFromObject() only sees the undeformed source vertex buffer for a
+  // SkinnedMesh. Measure the actual posed CT arm vertices after skinning so
+  // the camera-space framing follows the real sleeves and gloves, not the
+  // original full-body bind-pose bounds.
+  const extractedArmBounds = new THREE.Box3().makeEmpty();
+  const skinnedArmVertex = new THREE.Vector3();
+  armsRoot.traverse((node) => {
+    if (!node.isSkinnedMesh || !node.visible || !node.skeleton) return;
+    node.skeleton.update();
+    const positions = node.geometry.getAttribute('position');
+    for (let vertexIndex = 0; vertexIndex < positions.count; vertexIndex++) {
+      node.getVertexPosition(vertexIndex, skinnedArmVertex);
+      node.localToWorld(skinnedArmVertex);
+      armsRoot.worldToLocal(skinnedArmVertex);
+      extractedArmBounds.expandByPoint(skinnedArmVertex);
+    }
+  });
   if (!extractedArmBounds.isEmpty()) {
     const armCenter = extractedArmBounds.getCenter(new THREE.Vector3());
     // Frame the extracted forearms as a compact, centered lower-screen
@@ -619,8 +635,9 @@ function buildFirstPersonArms(sourceScene) {
         ? node.material.map((material) => {
             const viewMaterial = material.clone();
             // First-person arms are a camera-space viewmodel, like CS2:
-            // draw them over the world so nearby map geometry cannot hide them.
-            viewMaterial.depthTest = false;
+            // Keep real depth ordering against the AK so the imported sleeves
+            // sit behind the rifle while the actual hands can wrap the grips.
+            viewMaterial.depthTest = true;
             viewMaterial.depthWrite = false;
             viewMaterial.side = THREE.DoubleSide;
             viewMaterial.needsUpdate = true;
@@ -628,7 +645,7 @@ function buildFirstPersonArms(sourceScene) {
           })
         : node.material.clone();
       if (!Array.isArray(node.material)) {
-        node.material.depthTest = false;
+        node.material.depthTest = true;
         node.material.depthWrite = false;
         node.material.side = THREE.DoubleSide;
         node.material.needsUpdate = true;
