@@ -817,7 +817,18 @@ function transitionAction(next, current, isLanding, fade) {
 function setCharacterAction(name, fade = 0.24) {
   const isLanding = name.toLowerCase().includes('land');
   const blend = isLanding ? Math.max(fade, 0.18) : Math.max(fade, 0.24);
-  const armNext = findActionEntry(firstPersonArmsActions, name);
+  let armNext = findActionEntry(firstPersonArmsActions, name);
+
+  // Animation packs are not guaranteed to contain every state (especially
+  // rifle-specific jump/fall/landing clips). Never leave a stale walk/run pose
+  // playing just because a requested clip is absent: return to a stable
+  // weapon-ready pose, then let the hand IK keep both gloves on the AK.
+  if (!armNext) {
+    armNext = findActionEntry(firstPersonArmsActions, 'Rifle Idle')
+      || findActionEntry(firstPersonArmsActions, 'Idle')
+      || findActionEntry(firstPersonArmsActions, 'Stand');
+  }
+
   if (armNext && firstPersonArmsActiveAction !== armNext) {
     firstPersonArmsActiveAction = transitionAction(armNext, firstPersonArmsActiveAction, isLanding, blend);
   }
