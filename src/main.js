@@ -305,6 +305,70 @@ let landingActionRemaining = 0;
 let firstPersonArmsReady = false;
 const animationFiles = [locomotionUrl, idlesUrl, jumpsUrl, actionsUrl, combatUrl];
 
+function buildFallbackFirstPersonArms() {
+  // Last-resort camera-space CT-style sleeves and gloves. This keeps a visible
+  // pair of hands on the rifle even if the imported agent GLB has an
+  // incompatible skin-weight layout and its arm triangles cannot be extracted.
+  const root = new THREE.Group();
+  root.name = 'FallbackFirstPersonCTArms';
+  const sleeve = new THREE.MeshStandardMaterial({ color: 0x343d3b, roughness: 0.92, metalness: 0.02, depthTest: false, depthWrite: false });
+  const cuff = new THREE.MeshStandardMaterial({ color: 0x202725, roughness: 0.95, depthTest: false, depthWrite: false });
+  const glove = new THREE.MeshStandardMaterial({ color: 0x252a28, roughness: 0.88, depthTest: false, depthWrite: false });
+  const axis = new THREE.Vector3(0, 1, 0);
+  const makeSegment = (a, b, radiusA, radiusB, material) => {
+    const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
+    const direction = end.clone().sub(start);
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusB, radiusA, direction.length(), 10), material);
+    mesh.position.copy(start).add(end).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(axis, direction.normalize());
+    mesh.renderOrder = 19;
+    mesh.frustumCulled = false;
+    root.add(mesh);
+    return mesh;
+  };
+  const makeHand = (x, y, z, flip) => {
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.058, 0.115), glove);
+    palm.position.set(x, y, z);
+    palm.rotation.x = -0.20;
+    palm.rotation.y = flip * 0.18;
+    palm.renderOrder = 20;
+    root.add(palm);
+    for (let finger = 0; finger < 4; finger++) {
+      const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.052, 2, 5), glove);
+      f.position.set(x + (finger - 1.5) * 0.020, y - 0.008, z - 0.075);
+      f.rotation.x = Math.PI / 2;
+      f.rotation.z = flip * 0.08;
+      f.renderOrder = 20;
+      root.add(f);
+    }
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.010, 0.045, 2, 5), glove);
+    thumb.position.set(x + flip * 0.058, y - 0.005, z - 0.005);
+    thumb.rotation.set(0.35, 0, flip * 0.9);
+    thumb.renderOrder = 20;
+    root.add(thumb);
+  };
+  // Right hand reaches the trigger grip; left hand reaches the foregrip.
+  makeSegment([0.34, -0.36, -0.34], [0.22, -0.31, -0.56], 0.080, 0.064, sleeve);
+  makeSegment([0.22, -0.31, -0.56], [0.09, -0.25, -0.72], 0.064, 0.052, sleeve);
+  makeSegment([0.09, -0.25, -0.70], [0.08, -0.25, -0.75], 0.055, 0.050, cuff);
+  makeSegment([-0.34, -0.37, -0.36], [-0.20, -0.34, -0.66], 0.080, 0.064, sleeve);
+  makeSegment([-0.20, -0.34, -0.66], [-0.07, -0.30, -0.91], 0.064, 0.052, sleeve);
+  makeSegment([-0.07, -0.30, -0.89], [-0.07, -0.30, -0.95], 0.055, 0.050, cuff);
+  makeHand(0.08, -0.25, -0.78, 1);
+  makeHand(-0.07, -0.30, -0.98, -1);
+  root.traverse((node) => {
+    if (node.isMesh) {
+      node.frustumCulled = false;
+      node.renderOrder = Math.max(node.renderOrder || 0, 19);
+    }
+  });
+  root.position.set(0, 0, 0);
+  root.visible = true;
+  camera.add(root);
+  console.warn('Using visible procedural first-person CT arm fallback.');
+  return root;
+}
+
 function buildFirstPersonArms(sourceScene) {
   const armsRoot = cloneSkinned(sourceScene);
   armsRoot.name = 'FirstPersonSoldierArms';
@@ -843,6 +907,7 @@ async function loadPlayableCharacter() {
     // hidden full-body clone and its duplicate world-space AK are unnecessary
     // in this first-person-only game.
     firstPersonArms = buildFirstPersonArms(soldierGltf.scene);
+    if (!firstPersonArms) firstPersonArms = buildFallbackFirstPersonArms();
     if (firstPersonArms) {
       // The CT arms are essential first-person viewmodel geometry. Ignore any
       // stale saved debug preference that could hide them while leaving the AK visible.
