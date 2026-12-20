@@ -1716,20 +1716,28 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 function resizeGame() {
-  const width = Math.max(1, window.innerWidth);
-  const height = Math.max(1, window.innerHeight);
+  // Android browser chrome and display cut-outs can change the usable viewport
+  // after rotation. Prefer VisualViewport dimensions when available.
+  const viewport = window.visualViewport;
+  const width = Math.max(1, Math.round(viewport?.width || window.innerWidth));
+  const height = Math.max(1, Math.round(viewport?.height || window.innerHeight));
+  const landscape = width > height;
   camera.aspect = width / height;
-  camera.fov = debugSettings.cameraFov ?? 80;
+  camera.fov = debugSettings.cameraFov ?? (landscape ? 72 : 80);
   camera.updateProjectionMatrix();
   viewmodelCamera.aspect = width / height;
+  viewmodelCamera.fov = landscape ? 64 : 70;
   viewmodelCamera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, graphicsQuality, 1.0));
   renderer.setSize(width, height, false);
 }
 window.addEventListener('resize', resizeGame, { passive: true });
+window.addEventListener('orientationchange', () => requestAnimationFrame(resizeGame), { passive: true });
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', resizeGame, { passive: true });
+  window.visualViewport.addEventListener('scroll', resizeGame, { passive: true });
 }
+resizeGame();
 
 document.querySelector('#enter').addEventListener('click', () => {
   if (!mapReady) return;
