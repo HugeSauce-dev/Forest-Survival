@@ -21,7 +21,7 @@ scene.background = null;
 const dust2Sky = new Sky();
 dust2Sky.name = 'CS2 Dust II Atmospheric Sky';
 // Keep the dome inside the camera's 600 m far clipping plane.
-dust2Sky.scale.setScalar(500);
+dust2Sky.scale.setScalar(70);
 dust2Sky.material.depthWrite = false;
 dust2Sky.material.depthTest = false;
 dust2Sky.renderOrder = -1000;
@@ -36,7 +36,7 @@ scene.add(dust2Sky);
 // Keep Dust II's long competitive sightlines clear with a subtle blue
 // atmospheric haze that blends into the lower part of the sky.
 scene.fog = new THREE.Fog(0xc4d4dc, 145, 310);
-const camera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.08, 600);
+const camera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.08, 120);
 camera.rotation.order = 'YXZ';
 // Camera-mounted weapon viewmodel renders in the first-person camera.
 scene.add(camera);
@@ -138,7 +138,15 @@ new GLTFLoader().load(dust2Url, (gltf) => {
   const bounds = new THREE.Box3().setFromObject(model);
   mapBounds = bounds.clone();
   const scaledSize = bounds.getSize(new THREE.Vector3());
-  worldHalf = Math.max(scaledSize.x, scaledSize.z) * 0.52; // small edge margin for spawn searches
+  // Derive every world-view limit from the imported GLB bounds. No distant
+  // procedural world or geometry beyond this map is rendered or generated.
+  const mapViewDistance = Math.hypot(scaledSize.x, scaledSize.z) + 2;
+  camera.far = mapViewDistance;
+  camera.updateProjectionMatrix();
+  dust2Sky.scale.setScalar(Math.min(WORLD_MAP_MAX_SPAN * 0.9, mapViewDistance * 0.65));
+  scene.fog.near = mapViewDistance * 0.72;
+  scene.fog.far = mapViewDistance;
+  worldHalf = Math.max(scaledSize.x, scaledSize.z) * 0.5;
   downRay.set(new THREE.Vector3(0, Math.max(30, scaledSize.y + 20), 0), down);
   downRay.far = 500;
   const floorHits = downRay.intersectObjects(mapMeshes, true);
@@ -149,48 +157,13 @@ new GLTFLoader().load(dust2Url, (gltf) => {
   finishLoading('DUST2 READY');
 }, undefined, (error) => {
   console.error('Dust2 map failed to load:', error);
-  // Never leave a black/empty scene when a mobile browser cannot fetch or
-  // decode the large GLB. Keep a clearly visible fallback training area so
-  // the player can still enter, see the CT, and inspect the AK while the map
-  // asset/deployment problem is diagnosed.
-  const fallbackFloor = new THREE.Mesh(
-    new THREE.PlaneGeometry(78, 78),
-    new THREE.MeshStandardMaterial({ color: 0xb99a70, roughness: 1, side: THREE.DoubleSide })
-  );
-  fallbackFloor.rotation.x = -Math.PI / 2;
-  fallbackFloor.position.y = 0;
-  fallbackFloor.receiveShadow = true;
-  mapRoot.add(fallbackFloor);
-  mapMeshes.push(fallbackFloor);
-  const fallbackGrid = new THREE.GridHelper(78, 39, 0x66533e, 0x8c7658);
-  fallbackGrid.position.y = 0.012;
-  mapRoot.add(fallbackGrid);
-  const fallbackBlock = (x, z, w, h, d, color) => {
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(w, h, d),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.95 })
-    );
-    mesh.position.set(x, h / 2, z);
-    mapRoot.add(mesh);
-    mapMeshes.push(mesh);
-  };
-  fallbackBlock(0, -9, 10, 3, 2, 0x9c805e);
-  fallbackBlock(-12, 4, 3, 2, 7, 0x887153);
-  fallbackBlock(12, 4, 3, 2, 7, 0x887153);
-  mapBounds = new THREE.Box3(
-    new THREE.Vector3(-39, 0, -39),
-    new THREE.Vector3(39, 8, 39)
-  );
-  worldHalf = 39;
-  mapFloorY = 0;
-  player.x = 0;
-  player.y = 0;
-  player.z = 18;
-  camera.position.set(0, cameraEyeHeight || 1.6, 18);
-  yaw = Math.PI;
-  mapReady = true;
-  grounded = true;
-  finishLoading('DUST2 ASSET FAILED — FALLBACK AREA');
+  // Do not synthesize a replacement floor, blocks, or training map.
+  // The Dust II GLB is the sole source of world geometry and boundaries.
+  mapRoot.clear();
+  mapMeshes = [];
+  mapBounds = null;
+  mapReady = false;
+  finishLoading('DUST2 MAP FAILED TO LOAD');
 });
 
 let yaw = Math.PI;
@@ -959,11 +932,12 @@ renderer.domElement.addEventListener('pointerup', stopLook);
 renderer.domElement.addEventListener('pointercancel', stopLook);
 
 function canMove(x, z, dx, dz) {
-  if (!collisionEnabled) return true;
+  // The GLB boundary is a hard limit and cannot be disabled from debug controls.
+  if (!mapBounds) return false;
   const edgeMargin = playerRadius * 0.75;
-  if (mapBounds && (x < mapBounds.min.x + edgeMargin || x > mapBounds.max.x - edgeMargin ||
-      z < mapBounds.min.z + edgeMargin || z > mapBounds.max.z - edgeMargin)) return false;
-  if (!mapBounds && (Math.abs(x) > worldHalf || Math.abs(z) > worldHalf)) return false;
+  if (x < mapBounds.min.x + edgeMargin || x > mapBounds.max.x - edgeMargin ||
+      z < mapBounds.min.z + edgeMargin || z > mapBounds.max.z - edgeMargin) return false;
+  if (!collisionEnabled) return true;
   const len = Math.hypot(dx, dz);
   if (len < 0.0001) return true;
 
