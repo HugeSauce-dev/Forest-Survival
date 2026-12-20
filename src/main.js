@@ -387,13 +387,11 @@ function buildFirstPersonArms(sourceScene) {
   const sourceCenter = sourceBounds.getCenter(new THREE.Vector3());
   const sourceHeight = sourceSize.y || PLAYER_HEIGHT_METERS;
   const armsScale = PLAYER_HEIGHT_METERS / sourceHeight;
-  armsRoot.scale.setScalar(armsScale);
-  // Frame the extracted arm geometry itself, not the full-body bounds.
-  // Using the full CT model's floor/height to place this partial mesh can put
-  // the forearms below the mobile camera frustum even while the AK remains
-  // visible. Normalize the actual retained sleeves/gloves/fingers into a
-  // predictable lower-screen first-person socket.
-  armsRoot.scale.setScalar(armsScale);
+  // A first-person viewmodel must fit comfortably inside a narrow phone
+  // viewport. The extracted shoulders are wider than the visible forearms,
+  // so reduce the rig slightly before framing its actual geometry.
+  const viewmodelScale = armsScale * 0.78;
+  armsRoot.scale.setScalar(viewmodelScale);
   armsRoot.position.set(0, 0, 0);
   armsRoot.rotation.y = Math.PI;
   armsRoot.updateMatrixWorld(true);
@@ -402,8 +400,8 @@ function buildFirstPersonArms(sourceScene) {
     const armCenter = extractedArmBounds.getCenter(new THREE.Vector3());
     armsRoot.position.set(
       -armCenter.x,
-      -0.48 - extractedArmBounds.max.y,
-      -0.78 - armCenter.z
+      -0.40 - extractedArmBounds.max.y,
+      -0.90 - armCenter.z
     );
   }
   armsRoot.visible = true;
@@ -1232,7 +1230,9 @@ function update(dt) {
     // The weapon origin is the right wrist. Keep the trigger/grip just ahead
     // of the palm while the muzzle extends forward; avoid the previous large
     // offset that separated the glove from the rifle.
-    weaponPositionOffset.set(0.015 + weaponSwayX, -0.025 + weaponSwayY, -0.035);
+    // Offset the rifle's model origin from the wrist so the trigger/grip
+    // sits in the right glove instead of leaving the AK floating beside it.
+    weaponPositionOffset.set(0.055 + weaponSwayX, -0.045 + weaponSwayY, -0.13);
     weaponViewModel.position.add(weaponPositionOffset);
     weaponViewModel.rotation.set(-pitch * 0.012, 0, weaponSwayRoll);
   } else {
