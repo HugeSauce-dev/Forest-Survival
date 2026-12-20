@@ -352,9 +352,12 @@ const ikDeltaQuaternion = new THREE.Quaternion();
 const ikDesiredWorldQuaternion = new THREE.Quaternion();
 const ikEndPosition = new THREE.Vector3();
 const ikJointPosition = new THREE.Vector3();
+const ikForearmPosition = new THREE.Vector3();
+const ikHandPosition = new THREE.Vector3();
 const ikTargetWorld = new THREE.Vector3();
 const ikToEnd = new THREE.Vector3();
 const ikToTarget = new THREE.Vector3();
+let ikReachWarningLogged = false;
 let landingActionRemaining = 0;
 let firstPersonArmsReady = false;
 let firstPersonArmTriangleCount = { left: 0, right: 0 };
@@ -691,10 +694,30 @@ function applyHandToWeaponIK(upperArm, forearm, hand, targetLocal) {
   ikTargetWorld.copy(targetLocal);
   weaponViewModel.localToWorld(ikTargetWorld);
   upperArm.getWorldPosition(ikJointPosition);
-  // Avoid extreme elbow flips if an animation frame puts the wrist beyond
-  // the CT rig's reachable arm length.
-  if (ikJointPosition.distanceTo(ikTargetWorld) > 0.78) return;
-  for (let pass = 0; pass < 3; pass++) {
+  forearm.getWorldPosition(ikForearmPosition);
+  hand.getWorldPosition(ikHandPosition);
+  const upperLength = ikJointPosition.distanceTo(ikForearmPosition);
+  const forearmLength = ikForearmPosition.distanceTo(ikHandPosition);
+  const maxReach = Math.max(0.02, upperLength + forearmLength - 0.012);
+  const minReach = Math.abs(upperLength - forearmLength) + 0.008;
+  ikToTarget.copy(ikTargetWorld).sub(ikJointPosition);
+  const requestedReach = ikToTarget.length();
+  if (requestedReach < 1e-5 || upperLength < 1e-4 || forearmLength < 1e-4) return;
+  // The imported CT arm lengths differ from generic Mixamo proportions.
+  // Clamp the wrist target to this specific rig's measured reachable range
+  // instead of using a broad fixed 0.78m cutoff that permits overextension.
+  const solvedReach = THREE.MathUtils.clamp(requestedReach, minReach, maxReach);
+  if (Math.abs(solvedReach - requestedReach) > 0.015) {
+    if (!ikReachWarningLogged) {
+      console.warn('CT/AK grip target adjusted to the imported CT arm reach:', {
+        requested: requestedReach, solved: solvedReach,
+        upperArm: upperLength, forearm: forearmLength
+      });
+      ikReachWarningLogged = true;
+    }
+    ikTargetWorld.copy(ikJointPosition).addScaledVector(ikToTarget.normalize(), solvedReach);
+  }
+  for (let pass = 0; pass < 4; pass++) {
     rotateArmJointTowardTarget(forearm, hand, ikTargetWorld);
     rotateArmJointTowardTarget(upperArm, hand, ikTargetWorld);
   }
