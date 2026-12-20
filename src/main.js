@@ -1084,6 +1084,26 @@ async function loadPlayableCharacter() {
     if (!firstPersonArms) {
       throw new Error('The CT model did not contain extractable first-person arms.');
     }
+    // Always add a high-contrast camera-space CT sleeve/glove layer as a
+    // visible safety layer. Some exported CT skinned meshes pass skeleton
+    // checks but their bind pose/retargeted transforms place the extracted
+    // polygons outside the view. This independent layer guarantees visible
+    // arms and hands around the AK even when that imported rig is malformed.
+    const guaranteedGripArms = buildFallbackFirstPersonArms();
+    guaranteedGripArms.name = 'GuaranteedVisibleCTGripArms';
+    guaranteedGripArms.visible = true;
+    guaranteedGripArms.traverse((node) => {
+      if (!node.isMesh) return;
+      node.visible = true;
+      node.frustumCulled = false;
+      node.renderOrder = 40;
+      if (node.material) {
+        node.material.depthTest = false;
+        node.material.depthWrite = false;
+        node.material.toneMapped = false;
+        node.material.needsUpdate = true;
+      }
+    });
     camera.add(weaponViewModel);
     firstPersonWeaponAttached = Boolean(firstPersonRightHandBone);
     if (!firstPersonWeaponAttached) {
