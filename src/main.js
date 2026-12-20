@@ -1091,6 +1091,10 @@ async function loadPlayableCharacter() {
     // arms and hands around the AK even when that imported rig is malformed.
     const guaranteedGripArms = buildFallbackFirstPersonArms();
     guaranteedGripArms.name = 'GuaranteedVisibleCTGripArms';
+    // The imported arm rig may have shifted the shared viewmodel group while
+    // being framed. Cancel that parent offset for this independent camera-space
+    // safety layer so its sleeves stay in the intended on-screen grip position.
+    guaranteedGripArms.position.sub(weaponViewModel.position);
     guaranteedGripArms.visible = true;
     guaranteedGripArms.traverse((node) => {
       if (!node.isMesh) return;
