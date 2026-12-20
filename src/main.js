@@ -404,11 +404,25 @@ function buildFirstPersonArms(sourceScene) {
     });
     for (const [name, attribute] of Object.entries(geometry.attributes)) {
       const itemSize = attribute.itemSize;
-      const compactArray = new attribute.array.constructor(compactSourceIndices.length * itemSize);
+      // BufferAttribute in Three.js r160 has getX/getY/getZ/getW, not
+      // getComponent(). Copy the underlying typed-array values directly so
+      // normalized integer attributes (for example packed colors/joints)
+      // retain their original byte representation and normalization flag.
+      const sourceArray = attribute.isInterleavedBufferAttribute
+        ? attribute.data.array
+        : attribute.array;
+      const sourceStride = attribute.isInterleavedBufferAttribute
+        ? attribute.data.stride
+        : itemSize;
+      const sourceOffset = attribute.isInterleavedBufferAttribute
+        ? attribute.offset
+        : 0;
+      const compactArray = new sourceArray.constructor(compactSourceIndices.length * itemSize);
       for (let i = 0; i < compactSourceIndices.length; i++) {
         const sourceVertex = compactSourceIndices[i];
+        const sourceStart = sourceVertex * sourceStride + sourceOffset;
         for (let component = 0; component < itemSize; component++) {
-          compactArray[i * itemSize + component] = attribute.getComponent(sourceVertex, component);
+          compactArray[i * itemSize + component] = sourceArray[sourceStart + component];
         }
       }
       geometry.setAttribute(name, new THREE.BufferAttribute(compactArray, itemSize, attribute.normalized));
