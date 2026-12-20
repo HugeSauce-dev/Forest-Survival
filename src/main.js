@@ -16,7 +16,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xd7e3e6);
 // Keep Dust2's long competitive sightlines clear; use only distant desert haze.
 scene.fog = new THREE.Fog(0xd7e3e6, 110, 245);
-const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.05, 600);
+const camera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.08, 600);
 camera.rotation.order = 'YXZ';
 // Camera-mounted weapon viewmodel renders in the first-person camera.
 scene.add(camera);
@@ -905,7 +905,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   const dx = e.clientX - lastX, dy = e.clientY - lastY;
   lastX = e.clientX; lastY = e.clientY;
   yaw -= dx * 0.004;
-  pitch = THREE.MathUtils.clamp(pitch - dy * 0.003, -1.25, 1.25);
+  pitch = THREE.MathUtils.clamp(pitch - dy * 0.003, -1.08, 1.08);
 });
 function stopLook(e) { if (e.pointerId === lookId) lookId = null; }
 renderer.domElement.addEventListener('pointerup', stopLook);
@@ -1151,37 +1151,24 @@ function moveAxis(dx, dz) {
 }
 
 function getWallSafeCameraPosition(x, y, z) {
-  if (!collisionEnabled) return new THREE.Vector3(x, y, z);
+  // The player capsule owns horizontal wall collision. Pushing the eye point
+  // sideways with independent radial rays caused camera drift at corners and
+  // could place the view outside the animated player's head position.
+  // Keep the eye centered over the controller and only resolve overhead
+  // clearance here; this keeps looking/turning stable in narrow Dust2 spaces.
   const position = new THREE.Vector3(x, y, z);
-  const radius = cameraCollisionRadius;
-  const directions = [
-    new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0),
-    new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1),
-    new THREE.Vector3(0.707, 0, 0.707), new THREE.Vector3(-0.707, 0, 0.707),
-    new THREE.Vector3(0.707, 0, -0.707), new THREE.Vector3(-0.707, 0, -0.707),
-    new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0),
-    new THREE.Vector3(0.5, 0.707, 0.5), new THREE.Vector3(-0.5, 0.707, 0.5),
-    new THREE.Vector3(0.5, 0.707, -0.5), new THREE.Vector3(-0.5, 0.707, -0.5),
-    new THREE.Vector3(0.5, -0.707, 0.5), new THREE.Vector3(-0.5, -0.707, 0.5),
-    new THREE.Vector3(0.5, -0.707, -0.5), new THREE.Vector3(-0.5, -0.707, -0.5)
-  ];
-  // A small camera collision sphere prevents the eye point entering walls,
-  // ceilings, or floors even if a narrow map seam bypasses player collision.
-  for (let pass = 0; pass < 3; pass++) {
-    let corrected = false;
-    for (const direction of directions) {
-      raycaster.set(position, direction);
-      raycaster.far = radius;
-      const hits = raycaster.intersectObjects(mapMeshes, false);
-      if (!hits.length || hits[0].distance >= radius) continue;
-      const hit = hits[0];
-      const away = position.clone().sub(hit.point);
-      if (away.lengthSq() < 0.000001) away.copy(direction).negate();
-      else away.normalize();
-      position.addScaledVector(away, radius - hit.distance + 0.012);
-      corrected = true;
-    }
-    if (!corrected) break;
+  if (!collisionEnabled || !mapMeshes.length) return position;
+
+  const minimumEyeY = player.y + 0.68;
+  const desiredEyeY = Math.max(minimumEyeY, player.y + cameraEyeHeight);
+  position.y = desiredEyeY;
+
+  ceilingRay.set(position, up);
+  ceilingRay.far = Math.max(0.16, cameraCollisionRadius + 0.08);
+  const ceilingHits = ceilingRay.intersectObjects(mapMeshes, false);
+  if (ceilingHits.length) {
+    const safeCeilingY = ceilingHits[0].point.y - 0.12;
+    position.y = Math.max(minimumEyeY, Math.min(position.y, safeCeilingY));
   }
   return position;
 }
@@ -1412,7 +1399,7 @@ requestAnimationFrame(frame);
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
-  camera.fov = 76;
+  camera.fov = 80;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
