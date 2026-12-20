@@ -770,6 +770,7 @@ async function loadPlayableCharacter() {
     // hidden full-body clone and its duplicate world-space AK are unnecessary
     // in this first-person-only game.
     firstPersonArms = buildFirstPersonArms(soldierGltf.scene);
+    if (firstPersonArms && typeof debugSettings !== 'undefined') firstPersonArms.visible = debugSettings.armsVisible;
     if (!firstPersonArms) {
       throw new Error('The CT model did not contain extractable first-person arms.');
     }
@@ -1441,7 +1442,7 @@ addEventListener('resize', () => {
   camera.fov = debugSettings.cameraFov ?? 80;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, graphicsQuality));
 });
 
 document.querySelector('#enter').addEventListener('click', () => {
