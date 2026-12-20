@@ -277,6 +277,8 @@ let firstPersonArmsMixer = null;
 let firstPersonArmsActions = {};
 let firstPersonArmsActiveAction = null;
 let firstPersonRightHandBone = null;
+let firstPersonRightUpperArmBone = null;
+let firstPersonRightForearmBone = null;
 let firstPersonLeftUpperArmBone = null;
 let firstPersonLeftForearmBone = null;
 let firstPersonLeftHandBone = null;
@@ -306,6 +308,8 @@ function buildFirstPersonArms(sourceScene) {
     const n = normalizedBoneName(node.name);
     if (!firstPersonRightHandBone && (n === 'righthand' || n === 'handr' || n === 'rhand' || /right.*hand/.test(n) || /handr$/.test(n) || /hand_r/.test(n))) firstPersonRightHandBone = node;
     if (!firstPersonLeftHandBone && (n === 'lefthand' || n === 'handl' || n === 'lhand' || /left.*hand/.test(n) || /handl$/.test(n) || /hand_l/.test(n))) firstPersonLeftHandBone = node;
+    if (!firstPersonRightForearmBone && /(rightforearm|rightlowerarm|armlowerr|rforearm|forearmr)/.test(n)) firstPersonRightForearmBone = node;
+    if (!firstPersonRightUpperArmBone && /(rightarm|rightupperarm|armupperr|rupperarm|upperarmr)/.test(n)) firstPersonRightUpperArmBone = node;
     if (!firstPersonLeftForearmBone && /(leftforearm|leftlowerarm|armlowerl|lforearm|forearml)/.test(n)) firstPersonLeftForearmBone = node;
     if (!firstPersonLeftUpperArmBone && /(leftarm|leftupperarm|armupperl|lupperarm|upperarml)/.test(n)) firstPersonLeftUpperArmBone = node;
   });
@@ -421,10 +425,13 @@ function buildFirstPersonArms(sourceScene) {
   const extractedArmBounds = new THREE.Box3().setFromObject(armsRoot);
   if (!extractedArmBounds.isEmpty()) {
     const armCenter = extractedArmBounds.getCenter(new THREE.Vector3());
+    // Frame the extracted forearms as a compact, centered lower-screen
+    // viewmodel. Centering the filtered arm geometry (rather than the full
+    // soldier body bounds) prevents the gloves from drifting to the edges.
     armsRoot.position.set(
       -armCenter.x,
-      -0.40 - extractedArmBounds.max.y,
-      -0.90 - armCenter.z
+      -0.30 - armCenter.y,
+      -0.66 - armCenter.z
     );
   }
   armsRoot.visible = true;
@@ -476,21 +483,27 @@ function rotateArmJointTowardTarget(joint, hand, targetWorld) {
   joint.updateMatrixWorld(true);
 }
 
-function applyLeftHandWeaponIK() {
-  if (!firstPersonLeftUpperArmBone || !firstPersonLeftForearmBone || !firstPersonLeftHandBone || !akModelReady) return;
-  // The foregrip sits forward of the rifle receiver and slightly left of the
-  // right-hand trigger grip. This target is in the camera/weapon socket frame.
-  leftGripTarget.set(-0.105, -0.075, -0.425);
-  weaponViewModel.localToWorld(leftGripTarget);
-  firstPersonLeftUpperArmBone.getWorldPosition(ikJointPosition);
-  if (ikJointPosition.distanceTo(leftGripTarget) > 0.78) return;
-  // Two-bone CCD: solve the wrist from the elbow, then bring the elbow in
-  // with the upper arm. Repeating once improves convergence without a rig
-  // dependency or per-frame allocations.
-  for (let pass = 0; pass < 2; pass++) {
-    rotateArmJointTowardTarget(firstPersonLeftForearmBone, firstPersonLeftHandBone, leftGripTarget);
-    rotateArmJointTowardTarget(firstPersonLeftUpperArmBone, firstPersonLeftHandBone, leftGripTarget);
+function applyHandToWeaponIK(upperArm, forearm, hand, target) {
+  if (!upperArm || !forearm || !hand || !akModelReady) return;
+  weaponViewModel.localToWorld(target);
+  upperArm.getWorldPosition(ikJointPosition);
+  // Avoid extreme elbow flips if an animation frame puts the wrist beyond
+  // the CT rig's reachable arm length.
+  if (ikJointPosition.distanceTo(target) > 0.78) return;
+  for (let pass = 0; pass < 3; pass++) {
+    rotateArmJointTowardTarget(forearm, hand, target);
+    rotateArmJointTowardTarget(upperArm, hand, target);
   }
+}
+
+function applyLeftHandWeaponIK() {
+  if (!akModelReady) return;
+  // Fixed camera-space rifle socket; solve both wrists onto the actual
+  // trigger grip and foregrip so the weapon no longer follows a hand offscreen.
+  leftGripTarget.set(0.015, -0.025, -0.205);
+  applyHandToWeaponIK(firstPersonRightUpperArmBone, firstPersonRightForearmBone, firstPersonRightHandBone, leftGripTarget);
+  leftGripTarget.set(-0.105, -0.075, -0.425);
+  applyHandToWeaponIK(firstPersonLeftUpperArmBone, firstPersonLeftForearmBone, firstPersonLeftHandBone, leftGripTarget);
 }
 
 function normalizedBoneName(name) {
@@ -1276,7 +1289,7 @@ function update(dt) {
   }
 
   const moving = playerVelocity.length() > 0.12;
-  // CS2-style first-person presentation: compact lower-right weapon,
+  // CS2-style first-person presentation: centered lower-screen rifle,
   // restrained movement bob, and subtle counter-sway.
   viewBobTime += dt * (moving ? 8.2 : 2.1);
   const bobAmount = moving ? Math.abs(Math.sin(viewBobTime)) * 0.014 : Math.sin(viewBobTime) * 0.002;
@@ -1298,32 +1311,15 @@ function update(dt) {
   camera.rotation.order = 'YXZ';
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
   camera.updateMatrixWorld(true);
-  // The AK remains at a stable camera-space position. This avoids the
-  // large model-space offsets and animated bone rotations that could move it
-  // outside the view. The first-person hands continue to animate separately.
-  if (firstPersonWeaponAttached && firstPersonArms && firstPersonRightHandBone) {
-    // The arm rig is parented to the camera, so convert the animated hand's
-    // world position back into camera-local space before positioning the AK.
-    // Keep the rifle camera-facing; the hand position supplies the follow
-    // motion while the authored rifle-ready arm clips pose both hands around it.
-    firstPersonArms.updateMatrixWorld(true);
-    firstPersonRightHandBone.getWorldPosition(handWorldPosition);
-    handCameraPosition.copy(handWorldPosition);
-    camera.worldToLocal(handCameraPosition);
-    weaponViewModel.position.copy(handCameraPosition);
-    weaponPositionOffset.set(weaponOffsetX + weaponSwayX, weaponOffsetY + weaponSwayY, weaponOffsetZ);
-    weaponViewModel.position.add(weaponPositionOffset);
-    // Follow the animated right wrist's orientation as well as its position.
-    firstPersonRightHandBone.getWorldQuaternion(handWorldQuaternion);
-    camera.getWorldQuaternion(cameraWorldQuaternion).invert();
-    handCameraQuaternion.copy(cameraWorldQuaternion).multiply(handWorldQuaternion);
-    weaponViewModel.quaternion.copy(handCameraQuaternion).multiply(weaponHandRotationOffset);
-    weaponViewModel.rotateZ(weaponSwayRoll);
-    weaponViewModel.rotateX(-pitch * 0.012);
-  } else {
-    weaponViewModel.position.set(0.16 + weaponSwayX, -0.34 + weaponSwayY, -0.66);
-    weaponViewModel.rotation.set(-pitch * 0.012, 0, weaponSwayRoll);
-  }
+  // Keep the AK in a predictable, centered camera-space socket. The hands
+  // are solved onto the rifle below; never let the animated wrist drag the
+  // entire weapon toward the screen edge.
+  weaponViewModel.position.set(
+    THREE.MathUtils.clamp(0.06 + weaponOffsetX + weaponSwayX, -0.16, 0.24),
+    THREE.MathUtils.clamp(-0.24 + weaponOffsetY + weaponSwayY, -0.52, -0.04),
+    THREE.MathUtils.clamp(-0.58 + weaponOffsetZ, -0.95, -0.30)
+  );
+  weaponViewModel.rotation.set(-pitch * 0.012, 0, weaponSwayRoll);
   // Solve the left wrist onto the AK foregrip after the weapon socket has
   // reached its animated right-hand position.
   camera.updateMatrixWorld(true);
