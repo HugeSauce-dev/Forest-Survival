@@ -21,8 +21,14 @@ const dust2Sun = new THREE.Vector3(-0.36, 0.88, 0.30).normalize();
 scene.fog = new THREE.Fog(0x9bbbd1, 145, 310);
 const camera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.08, 120);
 camera.rotation.order = 'YXZ';
-// Camera-mounted weapon viewmodel renders in the first-person camera.
+camera.layers.set(0);
 scene.add(camera);
+// Dedicated FPS viewmodel camera shares the exact eye pose but has its own
+// projection and clipping range, independent from the Dust2 world camera.
+const viewmodelCamera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 8);
+viewmodelCamera.layers.set(1);
+camera.add(viewmodelCamera);
+const setViewmodelLayer = (object) => object.traverse((node) => node.layers.set(1));
 // Three.js r160 requires WebGL 2. Fail visibly instead of leaving a blank
 // canvas on older browsers or devices whose graphics driver cannot initialize.
 let renderer;
@@ -45,6 +51,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 renderer.shadowMap.enabled = false;
+renderer.autoClear = false;
 root.appendChild(renderer.domElement);
 
 // Keep the game recoverable when Android/iOS suspends the GPU context.
@@ -267,6 +274,7 @@ async function loadAKViewModel() {
     });
     rifle.clear();
     rifle.add(model);
+    setViewmodelLayer(model);
     model.rotation.y += Math.PI;
     model.position.x += 0.02;
     model.position.y -= 0.02;
@@ -442,6 +450,7 @@ function buildFallbackFirstPersonArms() {
   });
   root.visible = true;
   weaponViewModel.add(root);
+  setViewmodelLayer(root);
   console.warn('Using AK-aligned procedural first-person CT gloves and sleeves.');
   return root;
 }
@@ -688,6 +697,7 @@ function buildFirstPersonArms(sourceScene) {
   );
   armsRoot.position.sub(weaponViewModel.position);
   weaponViewModel.add(armsRoot);
+  setViewmodelLayer(armsRoot);
   return armsRoot;
 }
 
@@ -1692,7 +1702,10 @@ function frame(now) {
   last = now;
   frameDelta = dt;
   update(dt);
+  renderer.clear();
   renderer.render(scene, camera);
+  renderer.clearDepth();
+  renderer.render(scene, viewmodelCamera);
 }
 requestAnimationFrame(frame);
 
@@ -1702,6 +1715,8 @@ function resizeGame() {
   camera.aspect = width / height;
   camera.fov = debugSettings.cameraFov ?? 80;
   camera.updateProjectionMatrix();
+  viewmodelCamera.aspect = width / height;
+  viewmodelCamera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, graphicsQuality, 1.0));
   renderer.setSize(width, height, false);
 }
