@@ -23,14 +23,45 @@ const camera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.08, 1
 camera.rotation.order = 'YXZ';
 // Camera-mounted weapon viewmodel renders in the first-person camera.
 scene.add(camera);
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
-renderer.setSize(innerWidth, innerHeight);
+// Three.js r160 requires WebGL 2. Fail visibly instead of leaving a blank
+// canvas on older browsers or devices whose graphics driver cannot initialize.
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({
+    antialias: false,
+    alpha: false,
+    powerPreference: 'high-performance',
+    failIfMajorPerformanceCaveat: false
+  });
+} catch (error) {
+  console.error('Dust II graphics initialization failed. This browser needs WebGL 2.', error);
+  root.innerHTML = '<div role="alert" style="position:fixed;inset:0;display:grid;place-content:center;gap:12px;padding:28px;background:#172b3a;color:#fff;text-align:center;font:600 16px system-ui"><strong>GRAPHICS NOT SUPPORTED</strong><span style="font-size:13px;line-height:1.5;font-weight:400">This game requires a browser with WebGL 2 enabled. Update Chrome and your device software, then reopen the game.</span></div>';
+  throw error;
+}
+const getSafePixelRatio = () => Math.min(window.devicePixelRatio || 1, 1.25);
+renderer.setPixelRatio(getSafePixelRatio());
+renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 renderer.shadowMap.enabled = false;
 root.appendChild(renderer.domElement);
+
+// Keep the game recoverable when Android/iOS suspends the GPU context.
+let wasActiveBeforeContextLoss = false;
+renderer.domElement.addEventListener('webglcontextlost', (event) => {
+  event.preventDefault();
+  wasActiveBeforeContextLoss = active;
+  active = false;
+  finishLoading('GRAPHICS PAUSED · RESTORING');
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  renderer.setPixelRatio(getSafePixelRatio());
+  renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
+  camera.updateProjectionMatrix();
+  active = wasActiveBeforeContextLoss && mapReady;
+  finishLoading(active ? 'DUST2 READY' : 'GRAPHICS RESTORED');
+});
 
 scene.add(new THREE.HemisphereLight(0xf2f5f4, 0x8a6848, 1.85));
 const sun = new THREE.DirectionalLight(0xffe8ca, 2.35);
@@ -1444,13 +1475,19 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
+function resizeGame() {
+  const width = Math.max(1, window.innerWidth);
+  const height = Math.max(1, window.innerHeight);
+  camera.aspect = width / height;
   camera.fov = debugSettings.cameraFov ?? 80;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, graphicsQuality));
-});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, graphicsQuality, 1.5));
+  renderer.setSize(width, height, false);
+}
+window.addEventListener('resize', resizeGame, { passive: true });
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', resizeGame, { passive: true });
+}
 
 document.querySelector('#enter').addEventListener('click', () => {
   if (!mapReady) return;
