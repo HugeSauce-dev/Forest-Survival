@@ -235,7 +235,9 @@ function buildFirstPersonArms(sourceScene) {
     const n = normalizedBoneName(node.name);
     if (n === 'righthand' || n === 'handr' || n === 'rhand' || /right.*hand/.test(n) || /handr$/.test(n) || /hand_r/.test(n)) firstPersonRightHandBone = node;
   });
-  const armName = /(arm|shoulder|clavicle|forearm|elbow|wrist|hand|finger|thumb|index|middle|ring|pinky)/i;
+  // Cover both descriptive Mixamo names and ValveBiped-style CS2 exports.
+  // In particular, ValveBiped.Bip01_L_Forearm does not contain "lowerarm".
+  const armName = /(arm|shoulder|clavicle|forearm|upperarm|elbow|wrist|hand|finger|thumb|index|middle|ring|pinky|little)/i;
   let keptMeshes = 0;
   armsRoot.traverse((node) => {
     if (!node.isMesh) return;
@@ -255,7 +257,7 @@ function buildFirstPersonArms(sourceScene) {
     node.skeleton.bones.forEach((bone, index) => {
       const n = normalizedBoneName(bone.name);
       if (armName.test(n)) armBoneIndices.add(index);
-      if (/(righthand|lefthand|handr$|handl$|rhand$|lhand$)/.test(n)) handBones.push(bone);
+      if (/(righthand|lefthand|handr$|handl$|rhand$|lhand$|bip01[rl]hand$)/.test(n)) handBones.push(bone);
     });
     for (const hand of handBones) {
       let current = hand;
@@ -461,7 +463,7 @@ function retargetAnimationClip(sourceClip, targetRoot, suffix, armsOnly = false)
     // skeleton hierarchy. Applying pelvis/leg/root tracks to this clone can
     // rotate the hands down toward the floor during locomotion. Retarget only
     // shoulder-to-finger tracks for the first-person viewmodel.
-    if (armsOnly && !/(clavicle|shoulder|armupper|armlower|upperarm|lowerarm|elbow|wrist|hand|finger|thumb|index|middle|ring|pinky|little)/.test(normalizedBoneName(targetBone))) continue;
+    if (armsOnly && !/(clavicle|shoulder|armupper|armlower|upperarm|lowerarm|forearm|elbow|wrist|hand|finger|thumb|index|middle|ring|pinky|little|bip01[rl](?:upperarm|forearm|hand|finger))/.test(normalizedBoneName(targetBone))) continue;
     const track = sourceTrack.clone();
     track.name = targetBone + sourceTrack.name.slice(dot);
     tracks.push(track);
