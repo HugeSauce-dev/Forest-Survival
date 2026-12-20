@@ -255,7 +255,9 @@ async function loadAKViewModel() {
     model.position.y -= 0.02;
     model.position.z -= 0.02;
     akModelReady = true;
-    weaponGrip.position.set(-0.10, 0.015, -0.25);
+    // Keep the AK child socket at the animated hand anchor; a second fixed offset
+    // here would move the rifle away from the wrist after its model finishes loading.
+    weaponGrip.position.set(0, 0, 0);
   } catch (error) {
     console.error('Repository AK-47 model failed to load:', error);
   }
