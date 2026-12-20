@@ -338,12 +338,17 @@ function buildFirstPersonArms(sourceScene) {
   // Place the extracted rig in camera space using the soldier's real bounds.
   // Raise the arms slightly and bring them closer to the camera so the hands
   // remain in the lower view on both landscape and narrow mobile screens.
+  // Keep the extracted CT sleeves, gloves and fingers in the actual
+  // mobile camera frustum. The source GLB is a full-body rig; its original
+  // shoulder-to-hand span sits too low and too far away when simply rebased
+  // from the full-body bounds. Raise and bring the viewmodel forward.
   armsRoot.position.set(
     -sourceCenter.x * armsScale,
-    -cameraEyeHeight - sourceBounds.min.y * armsScale + 0.44,
-    -sourceCenter.z * armsScale - 0.62
+    -cameraEyeHeight - sourceBounds.min.y * armsScale + 0.72,
+    -sourceCenter.z * armsScale - 0.92
   );
   armsRoot.rotation.y = Math.PI;
+  armsRoot.visible = true;
   armsRoot.renderOrder = 20;
   armsRoot.traverse((node) => {
     if (node.isSkinnedMesh && node.visible) {
