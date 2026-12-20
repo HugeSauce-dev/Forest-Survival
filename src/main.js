@@ -220,6 +220,11 @@ camera.add(weaponViewModel);
 weaponViewModel.visible = true;
 let akModelReady = false;
 let viewBobTime = 0;
+// Grip sockets are calculated from the imported AK's actual transformed bounds,
+// rather than guessed screen-space coordinates. Both CT wrists use these sockets.
+const rightGripTarget = new THREE.Vector3();
+const leftGripTarget = new THREE.Vector3();
+let akGripSocketsReady = false;
 
 // Standalone camera-space socket for the AK viewmodel.
 const weaponGrip = new THREE.Group();
@@ -266,6 +271,41 @@ async function loadAKViewModel() {
     model.position.x += 0.02;
     model.position.y -= 0.02;
     model.position.z -= 0.02;
+    // Derive hand sockets from the AK after all source-axis corrections and
+    // the rifle's camera-space offset have been applied. The muzzle points -Z:
+    // the trigger hand belongs toward the stock (+Z), support hand toward the
+    // foregrip (-Z). This keeps the wrists attached if the GLB origin changes.
+    weaponViewModel.updateWorldMatrix(true, true);
+    const akWorldBounds = new THREE.Box3().setFromObject(model);
+    const corners = [];
+    for (const x of [akWorldBounds.min.x, akWorldBounds.max.x])
+      for (const y of [akWorldBounds.min.y, akWorldBounds.max.y])
+        for (const z of [akWorldBounds.min.z, akWorldBounds.max.z])
+          corners.push(weaponViewModel.worldToLocal(new THREE.Vector3(x, y, z)));
+    const akLocalBounds = new THREE.Box3().setFromPoints(corners);
+    const akSize = akLocalBounds.getSize(new THREE.Vector3());
+    const akCenter = akLocalBounds.getCenter(new THREE.Vector3());
+    // Position palms below the receiver, with modest lateral offsets so the
+    // right hand wraps the pistol grip and the left hand supports the handguard.
+    rightGripTarget.set(
+      akCenter.x + akSize.x * 0.10,
+      akLocalBounds.min.y + akSize.y * 0.27,
+      akLocalBounds.max.z - akSize.z * 0.24
+    );
+    leftGripTarget.set(
+      akCenter.x - akSize.x * 0.08,
+      akLocalBounds.min.y + akSize.y * 0.31,
+      akLocalBounds.min.z + akSize.z * 0.37
+    );
+    akGripSocketsReady = akSize.z > 0.2 && akSize.z >= akSize.x && akSize.z >= akSize.y;
+    if (!akGripSocketsReady) {
+      // A malformed axis/origin must not make IK pull both arms across the view.
+      rightGripTarget.set(0.015, -0.025, -0.205);
+      leftGripTarget.set(-0.105, -0.075, -0.425);
+      console.warn('AK bounds did not resolve to a forward Z-axis; using safe grip sockets.', akSize);
+    } else {
+      console.info('AK-derived CT hand grip sockets ready:', {right: rightGripTarget.toArray(), left: leftGripTarget.toArray()});
+    }
     akModelReady = true;
     // Keep the AK child socket at the animated hand anchor; a second fixed offset
     // here would move the rifle away from the wrist after its model finishes loading.
@@ -300,7 +340,6 @@ const ikEndPosition = new THREE.Vector3();
 const ikJointPosition = new THREE.Vector3();
 const ikToEnd = new THREE.Vector3();
 const ikToTarget = new THREE.Vector3();
-const leftGripTarget = new THREE.Vector3();
 let landingActionRemaining = 0;
 let firstPersonArmsReady = false;
 let firstPersonArmTriangleCount = { left: 0, right: 0 };
@@ -640,11 +679,9 @@ function applyHandToWeaponIK(upperArm, forearm, hand, target) {
 
 function applyLeftHandWeaponIK() {
   if (!akModelReady) return;
-  // Fixed camera-space rifle socket; solve both wrists onto the actual
-  // trigger grip and foregrip so the weapon no longer follows a hand offscreen.
-  leftGripTarget.set(0.015, -0.025, -0.205);
-  applyHandToWeaponIK(firstPersonRightUpperArmBone, firstPersonRightForearmBone, firstPersonRightHandBone, leftGripTarget);
-  leftGripTarget.set(-0.105, -0.075, -0.425);
+  // Solve the dominant hand onto the AK's stock-side pistol grip, then the
+  // support hand onto the foregrip. Targets come from the loaded AK geometry.
+  applyHandToWeaponIK(firstPersonRightUpperArmBone, firstPersonRightForearmBone, firstPersonRightHandBone, rightGripTarget);
   applyHandToWeaponIK(firstPersonLeftUpperArmBone, firstPersonLeftForearmBone, firstPersonLeftHandBone, leftGripTarget);
 }
 
