@@ -1288,13 +1288,17 @@ function update(dt) {
   if (firstPersonArmsReady && firstPersonArms) {
     const movingNow = Math.hypot(sx, sy) > 0.12;
     if (!wasGrounded && grounded) {
-      const landing = findActionEntry(firstPersonArmsActions, 'Landing');
-      landingActionRemaining = landing ? landing.getClip().duration : 0;
-      if (landing) setCharacterAction('Landing');
-      else setCharacterAction('Rifle Idle');
+      // A landing is an impact event, not a locomotion state. Resolve the
+      // authored one-shot explicitly and give it a short, decisive blend so
+      // the jump/fall pose cannot visually swallow the landing recoil.
+      const landing = findActionEntry(firstPersonArmsActions, 'Landing')
+        || findActionEntry(firstPersonArmsActions, 'Land');
+      landingActionRemaining = landing ? Math.max(landing.getClip().duration, 0.25) : 0;
+      if (landing) setCharacterAction('Landing', 0.08);
+      else setCharacterAction('Rifle Idle', 0.08);
     } else if (landingActionRemaining > 0) {
       landingActionRemaining = Math.max(0, landingActionRemaining - dt);
-      if (landingActionRemaining === 0) setCharacterAction('Rifle Idle');
+      if (landingActionRemaining === 0) setCharacterAction('Rifle Idle', 0.12);
     } else if (!grounded) {
       setCharacterAction(verticalVelocity > 0 ? 'Jump' : 'Fall');
     } else if (movingNow) {
