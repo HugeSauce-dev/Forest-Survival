@@ -1716,12 +1716,19 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 function resizeGame() {
-  // Android browser chrome and display cut-outs can change the usable viewport
-  // after rotation. Prefer VisualViewport dimensions when available.
-  const viewport = window.visualViewport;
-  const width = Math.max(1, Math.round(viewport?.width || window.innerWidth));
-  const height = Math.max(1, Math.round(viewport?.height || window.innerHeight));
+  // Use the layout viewport first. On some Android WebViews visualViewport
+  // retains portrait dimensions after the device rotates.
+  const rawWidth = Math.max(1, Math.round(window.innerWidth));
+  const rawHeight = Math.max(1, Math.round(window.innerHeight));
+  const orientationType = screen.orientation?.type || '';
+  const legacyAngle = Number(window.orientation || 0);
+  const deviceLandscape = orientationType.startsWith('landscape') || Math.abs(legacyAngle) === 90;
+  const rotateFallback = deviceLandscape && rawWidth < rawHeight;
+  const width = rotateFallback ? rawHeight : rawWidth;
+  const height = rotateFallback ? rawWidth : rawHeight;
   const landscape = width > height;
+  document.body.classList.toggle('landscape-mode', landscape);
+  document.body.classList.toggle('rotate-landscape', rotateFallback);
   camera.aspect = width / height;
   camera.fov = debugSettings.cameraFov ?? (landscape ? 72 : 80);
   camera.updateProjectionMatrix();
