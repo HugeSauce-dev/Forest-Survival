@@ -361,7 +361,8 @@ function buildFallbackFirstPersonArms() {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusB, radiusA, direction.length(), 12), material);
     mesh.position.copy(start).add(end).multiplyScalar(0.5);
     mesh.quaternion.setFromUnitVectors(axis, direction.normalize());
-    mesh.renderOrder = 19;
+    // Sleeves stay behind the rifle; wrist cuffs sit just over it.
+    mesh.renderOrder = material === cuff ? 31 : 24;
     mesh.frustumCulled = false;
     root.add(mesh);
   };
@@ -369,19 +370,19 @@ function buildFallbackFirstPersonArms() {
     const palm = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.068, 0.12), glove);
     palm.position.set(x, y, z);
     palm.rotation.set(-0.18, flip * 0.12, flip * 0.12);
-    palm.renderOrder = 20;
+    palm.renderOrder = 32;
     root.add(palm);
     for (let finger = 0; finger < 4; finger++) {
       const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.010, 0.050, 2, 6), glove);
       f.position.set(x + (finger - 1.5) * 0.022, y - 0.010, z - 0.065);
       f.rotation.set(Math.PI / 2, 0, flip * 0.06);
-      f.renderOrder = 20;
+      f.renderOrder = 32;
       root.add(f);
     }
     const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.050, 2, 6), glove);
     thumb.position.set(x + flip * 0.060, y + 0.006, z - 0.005);
     thumb.rotation.set(0.25, 0, flip * 0.95);
-    thumb.renderOrder = 20;
+    thumb.renderOrder = 32;
     root.add(thumb);
   };
   // Wrist centers match the imported CT rig's AK-local two-hand IK sockets.
@@ -571,7 +572,7 @@ function buildFirstPersonArms(sourceScene) {
     node.geometry = geometry;
     node.visible = true;
     node.frustumCulled = false;
-    node.renderOrder = 20;
+    node.renderOrder = 24;
     keptMeshes++;
     console.info('First-person CT arm mesh extracted:', node.name, 'triangles:', armOnlyIndices.length / 3);
   });
@@ -609,11 +610,15 @@ function buildFirstPersonArms(sourceScene) {
     );
   }
   armsRoot.visible = true;
-  armsRoot.renderOrder = 20;
+  // Leave the group at render order 0 so each mesh can layer independently:
+  // sleeves behind the AK, CT gloves/fingers in front of the AK.
+  armsRoot.renderOrder = 0;
   armsRoot.traverse((node) => {
     if (node.isSkinnedMesh && node.visible) {
       node.frustumCulled = false;
-      node.renderOrder = 20;
+      const sourceMaterials = Array.isArray(node.material) ? node.material : [node.material];
+      const isGloveMesh = sourceMaterials.some((material) => /glove|hand/i.test(material?.name || ''));
+      node.renderOrder = isGloveMesh ? 32 : 24;
       node.material = Array.isArray(node.material)
         ? node.material.map((material) => {
             const viewMaterial = material.clone();
