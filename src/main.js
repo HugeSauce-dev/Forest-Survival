@@ -44,6 +44,13 @@ const down = new THREE.Vector3(0, -1, 0);
 const up = new THREE.Vector3(0, 1, 0);
 const normalMatrix = new THREE.Matrix3();
 const forward = new THREE.Vector3();
+const collisionSide = new THREE.Vector3();
+const collisionRadialDirs = Array.from({length: 8}, (_, i) => {
+  const angle = i * Math.PI / 4;
+  return new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+});
+const collisionHeightFractions = [0.12, 0.52, 0.92];
+const collisionOffsets = [-1, 0, 1];
 // World scale is expressed in metres: Dust2's longest horizontal span is
 // normalized to 78 m, and the soldier is normalized to 1.78 m tall.
 const WORLD_MAP_MAX_SPAN = 78;
@@ -940,29 +947,24 @@ function canMove(x, z, dx, dz) {
   const len = Math.hypot(dx, dz);
   if (len < 0.0001) return true;
 
-  // Reject destinations whose player capsule overlaps nearby wall/box faces.
-  // This occupancy test also catches the case where movement starts inside a
-  // box: a forward-only sweep can otherwise point away from the nearest face.
+  // Reuse preallocated samples and vectors. The old implementation created
+  // 16 Vector3s, several arrays, and a new side vector for every axis move,
+  // then performed 64 radial raycasts per call. Jumping while steering called
+  // this twice per frame and caused avoidable garbage collection on phones.
   const feetY = player.y;
   const radius = playerRadius;
-  // Four capsule sample heights cover feet, torso, shoulders, and head.
-  const heights = [0.10, 0.38, 0.68, 0.94].map(fraction => PLAYER_HEIGHT_METERS * fraction);
-  const offsets = [-radius, 0, radius];
-  // Sixteen radial samples prevent the capsule slipping through diagonal corners.
-  const radialDirs = Array.from({length:16}, (_,i) => {
-    const angle = i * Math.PI / 8;
-    return new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
-  });
   const isBlockingWall = (hit) => {
     if (!hit.face) return true;
     normalMatrix.getNormalMatrix(hit.object.matrixWorld);
     const n = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
-    // Walkable floors, stair treads, and ramps must not stop horizontal movement.
     return Math.abs(n.y) < Math.cos(55 * Math.PI / 180);
   };
-  for (const height of heights) {
-    const origin = new THREE.Vector3(x, feetY + height, z);
-    for (const dir of radialDirs) {
+
+  // Three vertical samples and eight radial directions retain capsule-like
+  // wall coverage with less than half the previous raycast workload.
+  for (const fraction of collisionHeightFractions) {
+    const origin = new THREE.Vector3(x, feetY + PLAYER_HEIGHT_METERS * fraction, z);
+    for (const dir of collisionRadialDirs) {
       raycaster.set(origin, dir);
       raycaster.far = radius;
       const nearby = raycaster.intersectObjects(mapMeshes, false);
@@ -970,17 +972,16 @@ function canMove(x, z, dx, dz) {
     }
   }
 
-  // Sweep the full capsule forward at each height and side offset.
   forward.set(dx / len, 0, dz / len);
-  const side = new THREE.Vector3(-forward.z, 0, forward.x);
+  collisionSide.set(-forward.z, 0, forward.x);
   raycaster.far = len + radius + 0.08;
-
-  for (const height of heights) {
-    for (const offset of offsets) {
+  for (const fraction of collisionHeightFractions) {
+    const height = PLAYER_HEIGHT_METERS * fraction;
+    for (const offset of collisionOffsets) {
       const origin = new THREE.Vector3(
-        player.x + side.x * offset,
+        player.x + collisionSide.x * radius * offset,
         feetY + height,
-        player.z + side.z * offset
+        player.z + collisionSide.z * radius * offset
       );
       raycaster.set(origin, forward);
       const hits = raycaster.intersectObjects(mapMeshes, false);
@@ -988,18 +989,17 @@ function canMove(x, z, dx, dz) {
     }
   }
 
-  // Check overhead clearance along the whole move, not just at the player
-  // center. This prevents the camera/player capsule entering low ceilings.
+  // Keep overhead protection, but reuse the same side vector and sample list.
   const steps = Math.max(1, Math.ceil(len / 0.18));
   for (let step = 1; step <= steps; step++) {
     const t = step / steps;
     const px = player.x + dx * t;
     const pz = player.z + dz * t;
-    for (const offset of offsets) {
+    for (const offset of collisionOffsets) {
       const origin = new THREE.Vector3(
-        px + side.x * offset,
+        px + collisionSide.x * radius * offset,
         feetY + 0.12,
-        pz + side.z * offset
+        pz + collisionSide.z * radius * offset
       );
       ceilingRay.set(origin, up);
       ceilingRay.far = PLAYER_HEADROOM_METERS;
