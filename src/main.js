@@ -194,7 +194,7 @@ async function loadAKViewModel() {
     model.position.y -= 0.02;
     model.position.z -= 0.02;
     akModelReady = true;
-    weaponGrip.position.set(0.20, -0.035, -0.72);
+    weaponGrip.position.set(-0.12, 0.015, -0.28);
   } catch (error) {
     console.error('Repository AK-47 model failed to load:', error);
   }
