@@ -1411,7 +1411,6 @@ function createDebugMenu(){
  panel.querySelector('#debug-reset').addEventListener('click',()=>Object.entries(debugDefaults).forEach(([k,v])=>set(k,v)));
  panel.querySelector('#debug-spawn').addEventListener('click',()=>{initializeSpawnZones();playerVelocity.set(0,0,0);verticalVelocity=0;grounded=true;});
  panel.querySelector('#debug-center').addEventListener('click',()=>{yaw=Math.PI;pitch=0;});
- });
 }
 createDebugMenu();
 
