@@ -36,7 +36,6 @@ scene.add(sun);
 
 const mapRoot = new THREE.Group();
 scene.add(mapRoot);
-const colliders = [];
 const raycaster = new THREE.Raycaster();
 raycaster.far = 2.1;
 const downRay = new THREE.Raycaster();
@@ -196,9 +195,6 @@ const moveForward = new THREE.Vector3();
 const moveRight = new THREE.Vector3();
 const velocityDelta = new THREE.Vector3();
 const cameraEyePosition = new THREE.Vector3();
-const handWorldPosition = new THREE.Vector3();
-const handCameraPosition = new THREE.Vector3();
-const weaponPositionOffset = new THREE.Vector3(0.02, -0.10, -0.22);
 const actionLookupCache = new WeakMap();
 let frameDelta = 0.016;
 let ceilingProbeTimer = 0;
@@ -283,10 +279,6 @@ let firstPersonLeftUpperArmBone = null;
 let firstPersonLeftForearmBone = null;
 let firstPersonLeftHandBone = null;
 let firstPersonWeaponAttached = false;
-let weaponHandRotationOffset = new THREE.Quaternion();
-const handWorldQuaternion = new THREE.Quaternion();
-const handCameraQuaternion = new THREE.Quaternion();
-const cameraWorldQuaternion = new THREE.Quaternion();
 const ikWorldQuaternion = new THREE.Quaternion();
 const ikParentQuaternion = new THREE.Quaternion();
 const ikDeltaQuaternion = new THREE.Quaternion();
@@ -833,16 +825,6 @@ async function loadPlayableCharacter() {
     }
     firstPersonArms.updateMatrixWorld(true);
     applyWeaponFingerGrip(firstPersonArms);
-    // Calibrate the AK's resting orientation against the CT right wrist once.
-    // Subsequent wrist animation can then rotate the rifle with the hand
-    // without changing its neutral camera-facing direction.
-    if (firstPersonRightHandBone) {
-      camera.updateMatrixWorld(true);
-      firstPersonRightHandBone.getWorldQuaternion(handWorldQuaternion);
-      camera.getWorldQuaternion(cameraWorldQuaternion).invert();
-      handCameraQuaternion.copy(cameraWorldQuaternion).multiply(handWorldQuaternion);
-      weaponHandRotationOffset.copy(handCameraQuaternion).invert();
-    }
     if (!firstPersonLeftUpperArmBone || !firstPersonLeftForearmBone || !firstPersonLeftHandBone) {
       console.warn('CT left-arm IK bones are incomplete; using authored left-arm animation.');
     }
