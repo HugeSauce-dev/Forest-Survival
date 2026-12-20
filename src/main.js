@@ -273,7 +273,23 @@ let firstPersonArmsMixer = null;
 let firstPersonArmsActions = {};
 let firstPersonArmsActiveAction = null;
 let firstPersonRightHandBone = null;
+let firstPersonLeftUpperArmBone = null;
+let firstPersonLeftForearmBone = null;
+let firstPersonLeftHandBone = null;
 let firstPersonWeaponAttached = false;
+let weaponHandRotationOffset = new THREE.Quaternion();
+const handWorldQuaternion = new THREE.Quaternion();
+const handCameraQuaternion = new THREE.Quaternion();
+const cameraWorldQuaternion = new THREE.Quaternion();
+const ikWorldQuaternion = new THREE.Quaternion();
+const ikParentQuaternion = new THREE.Quaternion();
+const ikDeltaQuaternion = new THREE.Quaternion();
+const ikDesiredWorldQuaternion = new THREE.Quaternion();
+const ikEndPosition = new THREE.Vector3();
+const ikJointPosition = new THREE.Vector3();
+const ikToEnd = new THREE.Vector3();
+const ikToTarget = new THREE.Vector3();
+const leftGripTarget = new THREE.Vector3();
 let landingActionRemaining = 0;
 let firstPersonArmsReady = false;
 const animationFiles = [locomotionUrl, idlesUrl, jumpsUrl, actionsUrl, combatUrl];
@@ -282,9 +298,12 @@ function buildFirstPersonArms(sourceScene) {
   const armsRoot = cloneSkinned(sourceScene);
   armsRoot.name = 'FirstPersonSoldierArms';
   armsRoot.traverse((node) => {
-    if (!node.isBone || firstPersonRightHandBone) return;
+    if (!node.isBone) return;
     const n = normalizedBoneName(node.name);
-    if (n === 'righthand' || n === 'handr' || n === 'rhand' || /right.*hand/.test(n) || /handr$/.test(n) || /hand_r/.test(n)) firstPersonRightHandBone = node;
+    if (!firstPersonRightHandBone && (n === 'righthand' || n === 'handr' || n === 'rhand' || /right.*hand/.test(n) || /handr$/.test(n) || /hand_r/.test(n))) firstPersonRightHandBone = node;
+    if (!firstPersonLeftHandBone && (n === 'lefthand' || n === 'handl' || n === 'lhand' || /left.*hand/.test(n) || /handl$/.test(n) || /hand_l/.test(n))) firstPersonLeftHandBone = node;
+    if (!firstPersonLeftForearmBone && /(leftforearm|leftlowerarm|armlowerl|lforearm|forearml)/.test(n)) firstPersonLeftForearmBone = node;
+    if (!firstPersonLeftUpperArmBone && /(leftarm|leftupperarm|armupperl|lupperarm|upperarml)/.test(n)) firstPersonLeftUpperArmBone = node;
   });
   // Cover both descriptive Mixamo names and ValveBiped-style CS2 exports.
   // In particular, ValveBiped.Bip01_L_Forearm does not contain "lowerarm".
@@ -432,6 +451,42 @@ function buildFirstPersonArms(sourceScene) {
   });
   camera.add(armsRoot);
   return armsRoot;
+}
+
+function rotateArmJointTowardTarget(joint, hand, targetWorld) {
+  joint.updateWorldMatrix(true, false);
+  hand.getWorldPosition(ikEndPosition);
+  joint.getWorldPosition(ikJointPosition);
+  ikToEnd.copy(ikEndPosition).sub(ikJointPosition);
+  ikToTarget.copy(targetWorld).sub(ikJointPosition);
+  if (ikToEnd.lengthSq() < 1e-7 || ikToTarget.lengthSq() < 1e-7) return;
+  ikDeltaQuaternion.setFromUnitVectors(ikToEnd.normalize(), ikToTarget.normalize());
+  joint.getWorldQuaternion(ikWorldQuaternion);
+  ikDesiredWorldQuaternion.copy(ikDeltaQuaternion).multiply(ikWorldQuaternion);
+  if (joint.parent) {
+    joint.parent.getWorldQuaternion(ikParentQuaternion).invert();
+    joint.quaternion.copy(ikParentQuaternion.multiply(ikDesiredWorldQuaternion));
+  } else {
+    joint.quaternion.copy(ikDesiredWorldQuaternion);
+  }
+  joint.updateMatrixWorld(true);
+}
+
+function applyLeftHandWeaponIK() {
+  if (!firstPersonLeftUpperArmBone || !firstPersonLeftForearmBone || !firstPersonLeftHandBone || !akModelReady) return;
+  // The foregrip sits forward of the rifle receiver and slightly left of the
+  // right-hand trigger grip. This target is in the camera/weapon socket frame.
+  leftGripTarget.set(-0.105, -0.075, -0.425);
+  weaponViewModel.localToWorld(leftGripTarget);
+  firstPersonLeftUpperArmBone.getWorldPosition(ikJointPosition);
+  if (ikJointPosition.distanceTo(leftGripTarget) > 0.78) return;
+  // Two-bone CCD: solve the wrist from the elbow, then bring the elbow in
+  // with the upper arm. Repeating once improves convergence without a rig
+  // dependency or per-frame allocations.
+  for (let pass = 0; pass < 2; pass++) {
+    rotateArmJointTowardTarget(firstPersonLeftForearmBone, firstPersonLeftHandBone, leftGripTarget);
+    rotateArmJointTowardTarget(firstPersonLeftUpperArmBone, firstPersonLeftHandBone, leftGripTarget);
+  }
 }
 
 function normalizedBoneName(name) {
@@ -721,11 +776,22 @@ async function loadPlayableCharacter() {
     }
 
     firstPersonArmsMixer = new THREE.AnimationMixer(firstPersonArms);
-    for (const url of animationFiles) {
-      const pack = await loader.loadAsync(url);
-      for (const clip of pack.animations || []) {
-        const armClip = retargetAnimationClip(clip, firstPersonArms, url, true);
-        if (armClip) firstPersonArmsActions[clip.name] = firstPersonArmsMixer.clipAction(armClip);
+    // The character must remain visible even if one optional animation pack
+    // is missing or fails to decode. Load each pack independently so one bad
+    // asset cannot disable every first-person animation.
+    firstPersonArmsReady = true;
+    const packResults = await Promise.allSettled(animationFiles.map(url => loader.loadAsync(url)));
+    for (let i = 0; i < packResults.length; i++) {
+      const result = packResults[i];
+      if (result.status !== 'fulfilled') {
+        console.warn('Optional CT animation pack failed:', animationFiles[i], result.reason);
+        continue;
+      }
+      for (const clip of result.value.animations || []) {
+        const armClip = retargetAnimationClip(clip, firstPersonArms, animationFiles[i], true);
+        if (armClip && !firstPersonArmsActions[clip.name]) {
+          firstPersonArmsActions[clip.name] = firstPersonArmsMixer.clipAction(armClip);
+        }
       }
     }
 
@@ -749,6 +815,19 @@ async function loadPlayableCharacter() {
     }
     firstPersonArms.updateMatrixWorld(true);
     applyWeaponFingerGrip(firstPersonArms);
+    // Calibrate the AK's resting orientation against the CT right wrist once.
+    // Subsequent wrist animation can then rotate the rifle with the hand
+    // without changing its neutral camera-facing direction.
+    if (firstPersonRightHandBone) {
+      camera.updateMatrixWorld(true);
+      firstPersonRightHandBone.getWorldQuaternion(handWorldQuaternion);
+      camera.getWorldQuaternion(cameraWorldQuaternion).invert();
+      handCameraQuaternion.copy(cameraWorldQuaternion).multiply(handWorldQuaternion);
+      weaponHandRotationOffset.copy(handCameraQuaternion).invert();
+    }
+    if (!firstPersonLeftUpperArmBone || !firstPersonLeftForearmBone || !firstPersonLeftHandBone) {
+      console.warn('CT left-arm IK bones are incomplete; using authored left-arm animation.');
+    }
   } catch (error) {
     console.error('CS2 CT first-person arms / animation integration failed:', error);
   }
@@ -1227,18 +1306,24 @@ function update(dt) {
     handCameraPosition.copy(handWorldPosition);
     camera.worldToLocal(handCameraPosition);
     weaponViewModel.position.copy(handCameraPosition);
-    // The weapon origin is the right wrist. Keep the trigger/grip just ahead
-    // of the palm while the muzzle extends forward; avoid the previous large
-    // offset that separated the glove from the rifle.
-    // Offset the rifle's model origin from the wrist so the trigger/grip
-    // sits in the right glove instead of leaving the AK floating beside it.
     weaponPositionOffset.set(0.055 + weaponSwayX, -0.045 + weaponSwayY, -0.13);
     weaponViewModel.position.add(weaponPositionOffset);
-    weaponViewModel.rotation.set(-pitch * 0.012, 0, weaponSwayRoll);
+    // Follow the animated right wrist's orientation as well as its position.
+    firstPersonRightHandBone.getWorldQuaternion(handWorldQuaternion);
+    camera.getWorldQuaternion(cameraWorldQuaternion).invert();
+    handCameraQuaternion.copy(cameraWorldQuaternion).multiply(handWorldQuaternion);
+    weaponViewModel.quaternion.copy(handCameraQuaternion).multiply(weaponHandRotationOffset);
+    weaponViewModel.rotateZ(weaponSwayRoll);
+    weaponViewModel.rotateX(-pitch * 0.012);
   } else {
     weaponViewModel.position.set(0.16 + weaponSwayX, -0.34 + weaponSwayY, -0.66);
     weaponViewModel.rotation.set(-pitch * 0.012, 0, weaponSwayRoll);
   }
+  // Solve the left wrist onto the AK foregrip after the weapon socket has
+  // reached its animated right-hand position.
+  camera.updateMatrixWorld(true);
+  weaponViewModel.updateMatrixWorld(true);
+  applyLeftHandWeaponIK();
   // Viewmodel visibility/material flags are configured once when assets load.
   document.querySelector('#coords').textContent = Math.round(player.x) + ', ' + Math.round(player.z);
 }
