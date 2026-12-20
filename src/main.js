@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import dust2Url from '../de_dust2_-_cs_map.glb?url';
 import akModelUrl from '../rifle__ak-47_ver.2_weapon_model_cs2.glb?url';
@@ -13,9 +14,27 @@ import './style.css';
 
 const root = document.querySelector('#game');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xd7e3e6);
-// Keep Dust2's long competitive sightlines clear; use only distant desert haze.
-scene.fog = new THREE.Fog(0xd7e3e6, 110, 245);
+// CS2 Dust II uses a bright, clear desert midday sky. Use Three.js's
+// atmospheric sky shader rather than a flat background so the sky stays
+// continuous above the GLB map on mobile and across the full horizon.
+scene.background = null;
+const dust2Sky = new Sky();
+dust2Sky.name = 'CS2 Dust II Atmospheric Sky';
+dust2Sky.scale.setScalar(450000);
+dust2Sky.material.depthWrite = false;
+dust2Sky.material.depthTest = false;
+dust2Sky.renderOrder = -1000;
+dust2Sky.frustumCulled = false;
+dust2Sky.material.uniforms.turbidity.value = 2.6;
+dust2Sky.material.uniforms.rayleigh.value = 2.0;
+dust2Sky.material.uniforms.mieCoefficient.value = 0.0032;
+dust2Sky.material.uniforms.mieDirectionalG.value = 0.82;
+const dust2Sun = new THREE.Vector3(-0.36, 0.88, 0.30).normalize();
+dust2Sky.material.uniforms.sunPosition.value.copy(dust2Sun);
+scene.add(dust2Sky);
+// Keep Dust II's long competitive sightlines clear with a subtle blue
+// atmospheric haze that blends into the lower part of the sky.
+scene.fog = new THREE.Fog(0xc4d4dc, 145, 310);
 const camera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.08, 600);
 camera.rotation.order = 'YXZ';
 // Camera-mounted weapon viewmodel renders in the first-person camera.
@@ -31,7 +50,7 @@ root.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xf2f5f4, 0x8a6848, 1.85));
 const sun = new THREE.DirectionalLight(0xffe8ca, 2.35);
-sun.position.set(-50, 100, 35);
+sun.position.copy(dust2Sun).multiplyScalar(120);
 scene.add(sun);
 
 const mapRoot = new THREE.Group();
