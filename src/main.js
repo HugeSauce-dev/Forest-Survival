@@ -187,6 +187,20 @@ const desiredMoveVelocity = new THREE.Vector3();
 const moveAcceleration = 18.0;
 const airAcceleration = 4.0;
 const groundFriction = 15.0;
+// Reused math objects keep the mobile frame loop allocation-light.
+const moveForward = new THREE.Vector3();
+const moveRight = new THREE.Vector3();
+const velocityDelta = new THREE.Vector3();
+const cameraEyePosition = new THREE.Vector3();
+const handWorldPosition = new THREE.Vector3();
+const handCameraPosition = new THREE.Vector3();
+const weaponPositionOffset = new THREE.Vector3(0.02, -0.10, -0.22);
+const actionLookupCache = new WeakMap();
+let frameDelta = 0.016;
+let ceilingProbeTimer = 0;
+let cachedCeilingY = Infinity;
+let cachedCeilingX = Infinity;
+let cachedCeilingZ = Infinity;
 const weaponViewModel = new THREE.Group();
 camera.add(weaponViewModel);
 weaponViewModel.position.set(0, -0.46, -0.10);
@@ -559,7 +573,7 @@ function retargetAnimationClip(sourceClip, targetRoot, suffix, armsOnly = false)
   return clip;
 }
 
-function findActionEntry(actions, requested) {
+function findActionEntryUncached(actions, requested) {
   const key = requested.toLowerCase().replace(/[^a-z0-9]/g, '');
   const entries = Object.entries(actions);
   // Directional selection can pass the exact authored clip name (for example
@@ -600,6 +614,20 @@ function findActionEntry(actions, requested) {
   }
   const match = entries.find(([name]) => name.toLowerCase().replace(/[^a-z0-9]/g, '').includes(key));
   return match ? match[1] : null;
+}
+
+function findActionEntry(actions, requested) {
+  if (!actions) return null;
+  let cache = actionLookupCache.get(actions);
+  if (!cache) {
+    cache = new Map();
+    actionLookupCache.set(actions, cache);
+  }
+  const key = requested.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (cache.has(key)) return cache.get(key);
+  const result = findActionEntryUncached(actions, requested);
+  cache.set(key, result);
+  return result;
 }
 
 function findCharacterAction(requested) {
@@ -1163,25 +1191,27 @@ function moveAxis(dx, dz) {
 }
 
 function getWallSafeCameraPosition(x, y, z) {
-  // The player capsule owns horizontal wall collision. Pushing the eye point
-  // sideways with independent radial rays caused camera drift at corners and
-  // could place the view outside the animated player's head position.
-  // Keep the eye centered over the controller and only resolve overhead
-  // clearance here; this keeps looking/turning stable in narrow Dust2 spaces.
-  const position = new THREE.Vector3(x, y, z);
+  // Reuse the camera vector and throttle ceiling probes. The controller
+  // already resolves horizontal capsule collision; a full map raycast every
+  // rendered frame is wasteful on mobile and can cause visible frame spikes.
+  const position = cameraEyePosition.set(x, y, z);
   if (!collisionEnabled || !mapMeshes.length) return position;
-
   const minimumEyeY = player.y + 0.68;
   const desiredEyeY = Math.max(minimumEyeY, player.y + cameraEyeHeight);
-  position.y = desiredEyeY;
-
-  ceilingRay.set(position, up);
-  ceilingRay.far = Math.max(0.16, cameraCollisionRadius + 0.08);
-  const ceilingHits = ceilingRay.intersectObjects(mapMeshes, false);
-  if (ceilingHits.length) {
-    const safeCeilingY = ceilingHits[0].point.y - 0.12;
-    position.y = Math.max(minimumEyeY, Math.min(position.y, safeCeilingY));
+  const movedSinceProbe = Math.hypot(x - cachedCeilingX, z - cachedCeilingZ) > 0.22;
+  ceilingProbeTimer -= Math.min(frameDelta, 0.05);
+  if (ceilingProbeTimer <= 0 || movedSinceProbe) {
+    cachedCeilingX = x;
+    cachedCeilingZ = z;
+    cachedCeilingY = Infinity;
+    position.y = desiredEyeY;
+    ceilingRay.set(position, up);
+    ceilingRay.far = Math.max(0.16, cameraCollisionRadius + 0.08);
+    const ceilingHits = ceilingRay.intersectObjects(mapMeshes, false);
+    if (ceilingHits.length) cachedCeilingY = ceilingHits[0].point.y - 0.12;
+    ceilingProbeTimer = 0.12;
   }
+  position.y = Math.max(minimumEyeY, Math.min(desiredEyeY, cachedCeilingY));
   return position;
 }
 
@@ -1196,19 +1226,19 @@ function update(dt) {
   const inputLength = Math.hypot(sx, sy);
   const inputMagnitude = Math.min(1, inputLength);
   if (inputLength > 1) { sx /= inputLength; sy /= inputLength; }
-  const f = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-  const r = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  moveForward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+  moveRight.set(Math.cos(yaw), 0, -Math.sin(yaw));
   desiredMoveVelocity.set(
-    (r.x * sx + f.x * (-sy)) * player.speed * inputMagnitude,
+    (moveRight.x * sx + moveForward.x * (-sy)) * player.speed * inputMagnitude,
     0,
-    (r.z * sx + f.z * (-sy)) * player.speed * inputMagnitude
+    (moveRight.z * sx + moveForward.z * (-sy)) * player.speed * inputMagnitude
   );
   if (inputMagnitude > 0.015) {
     const acceleration = grounded ? moveAcceleration : airAcceleration;
-    const deltaVelocity = desiredMoveVelocity.clone().sub(playerVelocity);
+    velocityDelta.copy(desiredMoveVelocity).sub(playerVelocity);
     const maxChange = acceleration * dt;
-    if (deltaVelocity.length() > maxChange) deltaVelocity.setLength(maxChange);
-    playerVelocity.add(deltaVelocity);
+    if (velocityDelta.length() > maxChange) velocityDelta.setLength(maxChange);
+    playerVelocity.add(velocityDelta);
   } else if (grounded) {
     const speed = playerVelocity.length();
     const drop = groundFriction * dt;
@@ -1310,14 +1340,14 @@ function update(dt) {
     // then reapply it afterward so animated finger tracks remain additive.
     applyWeaponFingerGrip(playerCharacter, true);
     applyWeaponFingerGrip(firstPersonArms, true);
-    if (characterMixer) characterMixer.update(dt);
+    // The full-body CT mesh and its world AK are intentionally hidden in
+    // first person. Only advance the visible camera-space arm rig.
     if (firstPersonArmsMixer) firstPersonArmsMixer.update(dt);
     applyWeaponFingerGrip(playerCharacter);
     applyWeaponFingerGrip(firstPersonArms);
-    // Reconcile each animated foot with the real map surface after the
-    // locomotion pose has advanced, then refresh the skinned rig matrices.
-    applyFootGrounding(dt);
-    playerCharacter.updateMatrixWorld(true);
+    // Update only the visible camera-space rig; hidden full-body bones do not
+    // need per-frame matrix/foot-IK work in first-person mode.
+    if (firstPersonArms) firstPersonArms.updateMatrixWorld(true);
   }
 
   const moving = playerVelocity.length() > 0.12;
@@ -1329,11 +1359,6 @@ function update(dt) {
   const weaponSwayY = bobAmount;
   const weaponSwayRoll = Math.sin(viewBobTime * 0.5) * (moving ? 0.012 : 0.003);
   // First-person eye-level camera; yaw and pitch remain driven by touch-look.
-  const viewDirection = new THREE.Vector3(
-    -Math.sin(yaw) * Math.cos(pitch),
-    Math.sin(pitch),
-    -Math.cos(yaw) * Math.cos(pitch)
-  );
   // Keep the camera on the controller's stable eye point, not the animated
   // head bone. Head clips can rotate/translate that bone and cause camera
   // bobbing, sideways drift, clipping, and view changes unrelated to look input.
@@ -1357,32 +1382,17 @@ function update(dt) {
     // Keep the rifle camera-facing; the hand position supplies the follow
     // motion while the authored rifle-ready arm clips pose both hands around it.
     firstPersonArms.updateMatrixWorld(true);
-    const handWorld = firstPersonRightHandBone.getWorldPosition(new THREE.Vector3());
-    const handCameraLocal = camera.worldToLocal(handWorld);
-    weaponViewModel.position.copy(handCameraLocal);
-    weaponViewModel.position.add(new THREE.Vector3(0.02 + weaponSwayX, -0.10 + weaponSwayY, -0.22));
+    firstPersonRightHandBone.getWorldPosition(handWorldPosition);
+    camera.worldToLocal(handWorldPosition, handCameraPosition);
+    weaponViewModel.position.copy(handCameraPosition);
+    weaponPositionOffset.set(0.02 + weaponSwayX, -0.10 + weaponSwayY, -0.22);
+    weaponViewModel.position.add(weaponPositionOffset);
     weaponViewModel.rotation.set(-pitch * 0.012, 0, weaponSwayRoll);
   } else {
     weaponViewModel.position.set(0.16 + weaponSwayX, -0.34 + weaponSwayY, -0.66);
     weaponViewModel.rotation.set(-pitch * 0.012, 0, weaponSwayRoll);
   }
-  weaponViewModel.visible = true;
-  // Explicitly keep the camera-space viewmodels enabled after every update.
-  if (firstPersonArms) firstPersonArms.visible = true;
-  weaponViewModel.traverse((node) => {
-    if (node.isMesh) {
-      node.visible = true;
-      node.frustumCulled = false;
-      node.renderOrder = 999;
-      const materials = Array.isArray(node.material) ? node.material : [node.material];
-      materials.forEach((material) => {
-        if (!material) return;
-        material.depthTest = false;
-        material.depthWrite = false;
-        material.side = THREE.DoubleSide;
-      });
-    }
-  });
+  // Viewmodel visibility/material flags are configured once when assets load.
   document.querySelector('#coords').textContent = Math.round(player.x) + ', ' + Math.round(player.z);
 }
 
@@ -1400,8 +1410,9 @@ createDebugMenu();
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min((now - last) / 1000, 0.04);
+  const dt = Math.min((now - last) / 1000, 0.033);
   last = now;
+  frameDelta = dt;
   update(dt);
   renderer.render(scene, camera);
 }
