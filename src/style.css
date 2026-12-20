@@ -60,3 +60,22 @@ html,body,#game{height:100%;height:100dvh;width:100%;width:100vw}
   #enter{padding:9px}
   .start-card small{margin-top:6px}
 }
+
+/* A portrait-sized Android WebView can keep reporting portrait after the
+   handset rotates. In that case rotate the complete game surface and size
+   the renderer to the corresponding landscape dimensions. */
+#app{position:relative;width:100%;height:100%;overflow:hidden}
+body.rotate-landscape #app{position:fixed;left:50%;top:50%;width:100dvh;height:100vw;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center}
+body.landscape-mode #hud{padding:7px 14px;font-size:10px}
+body.landscape-mode #stick-zone{left:14px;bottom:12px;width:104px;height:104px}
+body.landscape-mode #stick{left:31px;top:31px;width:42px;height:42px}
+body.landscape-mode #jump-button{right:18px;bottom:14px;width:60px;height:60px;font-size:11px}
+body.landscape-mode #look-hint{right:18px;bottom:82px;font-size:9px}
+body.landscape-mode #start-screen{padding:8px 16px;overflow-y:auto;place-items:center}
+body.landscape-mode .start-card{width:min(560px,calc(100vw - 32px));padding:14px 22px;border-radius:12px}
+body.landscape-mode .eyebrow{font-size:9px;letter-spacing:2px}
+body.landscape-mode h1{font-size:clamp(25px,6vh,38px);line-height:.9;margin:7px 0}
+body.landscape-mode p{font-size:12px;line-height:1.3;margin:7px auto 11px}
+body.landscape-mode #enter{padding:11px;font-size:12px}
+body.landscape-mode .start-card small{margin-top:8px;font-size:8px}
+body.landscape-mode #map-loading{top:calc(50% + 52px);font-size:10px}
