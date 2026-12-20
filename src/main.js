@@ -675,18 +675,25 @@ function applyFootGrounding(dt) {
 // animation packs do not consistently include finger posing, so this keeps
 // the fingers wrapped around the rifle without replacing arm animations.
 const weaponFingerGripOffsets = new Map();
+const weaponFingerGripBones = new WeakMap();
 const weaponFingerGripAxis = new THREE.Vector3(1, 0, 0);
 function applyWeaponFingerGrip(root, remove = false) {
   if (!root) return;
-  root.traverse((bone) => {
-    if (!bone.isBone) return;
-    const name = normalizedBoneName(bone.name);
-    const finger = /(thumb|index|middle|ring|pinky|little)/.test(name);
-    if (!finger) return;
+  let fingerBones = weaponFingerGripBones.get(root);
+  if (!fingerBones) {
+    fingerBones = [];
+    root.traverse((bone) => {
+      if (!bone.isBone) return;
+      const name = normalizedBoneName(bone.name);
+      if (/(thumb|index|middle|ring|pinky|little)/.test(name)) fingerBones.push({bone, name});
+    });
+    weaponFingerGripBones.set(root, fingerBones);
+  }
+  for (const {bone, name} of fingerBones) {
     if (remove) {
       const previous = weaponFingerGripOffsets.get(bone);
       if (previous) bone.quaternion.multiply(previous.clone().invert());
-      return;
+      continue;
     }
     // Curl each phalanx slightly; use a gentler bend for the thumb so it
     // opposes the fingers instead of folding into the palm.
@@ -694,7 +701,7 @@ function applyWeaponFingerGrip(root, remove = false) {
     const offset = new THREE.Quaternion().setFromAxisAngle(weaponFingerGripAxis, amount);
     bone.quaternion.multiply(offset);
     weaponFingerGripOffsets.set(bone, offset);
-  });
+  }
 }
 
 function transitionAction(next, current, isLanding, fade) {
@@ -1220,30 +1227,28 @@ function update(dt) {
   // Jumping raises the floor probe so elevated box tops can be detected.
   // A higher probe prevents small gaps in the GLB floor triangulation
   // from making the player fall through stairs and uneven floor sections.
-  downRay.set(new THREE.Vector3(player.x, feetY + (grounded ? 1.25 : 2.25), player.z), down);
-  downRay.far = grounded ? 3.2 : 4.8;
-  const floorHits = downRay.intersectObjects(mapMeshes, false);
+  // While rising, the player cannot land yet. Skip the expensive full-map
+  // raycast until grounded or descending; this avoids a large per-frame cost
+  // during jumps on mobile GPUs/CPUs.
   let floor = null;
-  for (const hit of floorHits) {
-    if (!hit.face) continue;
-    // Use the inverse-transpose normal matrix so rotated/scaled GLB
-    // geometry cannot make vertical wall triangles look like walkable floor.
-    normalMatrix.getNormalMatrix(hit.object.matrixWorld);
-    const worldNormal = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
-    const heightDelta = hit.point.y - feetY;
-    const maxWalkableSlopeY = Math.cos(55 * Math.PI / 180);
-    const maxStepUp = STEP_HEIGHT;
-    const canLandFromAbove = !grounded && verticalVelocity <= 0;
-    const withinStepHeight = grounded ? heightDelta <= maxStepUp : heightDelta <= 1.65;
-    const reachableBelow = heightDelta >= -1.85;
-    if (
-      worldNormal.y >= maxWalkableSlopeY &&
-      withinStepHeight &&
-      reachableBelow &&
-      (grounded || canLandFromAbove)
-    ) {
-      floor = hit;
-      break;
+  if (grounded || verticalVelocity <= 0) {
+    downRay.set(new THREE.Vector3(player.x, feetY + (grounded ? 1.25 : 2.25), player.z), down);
+    downRay.far = grounded ? 3.2 : 4.8;
+    const floorHits = downRay.intersectObjects(mapMeshes, false);
+    for (const hit of floorHits) {
+      if (!hit.face) continue;
+      // Use the inverse-transpose normal matrix so rotated/scaled GLB
+      // geometry cannot make vertical wall triangles look like walkable floor.
+      normalMatrix.getNormalMatrix(hit.object.matrixWorld);
+      const worldNormal = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
+      const heightDelta = hit.point.y - feetY;
+      const maxWalkableSlopeY = Math.cos(55 * Math.PI / 180);
+      const withinStepHeight = grounded ? heightDelta <= STEP_HEIGHT : heightDelta <= 1.65;
+      const reachableBelow = heightDelta >= -1.85;
+      if (worldNormal.y >= maxWalkableSlopeY && withinStepHeight && reachableBelow) {
+        floor = hit;
+        break;
+      }
     }
   }
 
