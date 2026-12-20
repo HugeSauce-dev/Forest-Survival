@@ -269,6 +269,13 @@ async function loadAKViewModel() {
         mat.depthTest = false;
         mat.depthWrite = false;
         mat.side = THREE.DoubleSide;
+        // The source rifle's albedo is unusually underexposed on mobile.
+        // Lift its base tint without replacing its texture/detail maps.
+        if (mat.color) mat.color.multiplyScalar(1.32);
+        if (mat.emissive) {
+          mat.emissive.setRGB(0.025, 0.025, 0.025);
+          mat.emissiveIntensity = Math.max(mat.emissiveIntensity || 1, 0.45);
+        }
         mat.needsUpdate = true;
       });
     });
@@ -399,9 +406,11 @@ function buildFallbackFirstPersonArms() {
   // moving viewmodel socket as the AK so the hands cannot drift away from it.
   const root = new THREE.Group();
   root.name = 'FallbackFirstPersonCTArms';
-  const sleeve = new THREE.MeshStandardMaterial({ color: 0x343d3b, roughness: 0.92, metalness: 0.02, depthTest: false, depthWrite: false });
-  const cuff = new THREE.MeshStandardMaterial({ color: 0x202725, roughness: 0.95, depthTest: false, depthWrite: false });
-  const glove = new THREE.MeshStandardMaterial({ color: 0x252a28, roughness: 0.88, depthTest: false, depthWrite: false });
+  // Camera-space fallback colors are deliberately lighter than the source
+  // CT textures so the sleeves and glove silhouette remain readable on phones.
+  const sleeve = new THREE.MeshBasicMaterial({ color: 0x788477, depthTest: false, depthWrite: false, toneMapped: false });
+  const cuff = new THREE.MeshBasicMaterial({ color: 0x465247, depthTest: false, depthWrite: false, toneMapped: false });
+  const glove = new THREE.MeshBasicMaterial({ color: 0x77766b, depthTest: false, depthWrite: false, toneMapped: false });
   const axis = new THREE.Vector3(0, 1, 0);
   const makeSegment = (a, b, radiusA, radiusB, material) => {
     const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
