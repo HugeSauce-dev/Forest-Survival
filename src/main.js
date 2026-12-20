@@ -303,6 +303,7 @@ const ikToTarget = new THREE.Vector3();
 const leftGripTarget = new THREE.Vector3();
 let landingActionRemaining = 0;
 let firstPersonArmsReady = false;
+let firstPersonArmTriangleCount = { left: 0, right: 0 };
 const animationFiles = [locomotionUrl, idlesUrl, jumpsUrl, actionsUrl, combatUrl];
 
 function buildFallbackFirstPersonArms() {
@@ -386,6 +387,8 @@ function buildFirstPersonArms(sourceScene) {
   // In particular, ValveBiped.Bip01_L_Forearm does not contain "lowerarm".
   const armName = /(arm|shoulder|clavicle|forearm|upperarm|elbow|wrist|hand|finger|thumb|index|middle|ring|pinky|little)/i;
   let keptMeshes = 0;
+  let leftArmTriangleCount = 0;
+  let rightArmTriangleCount = 0;
   armsRoot.traverse((node) => {
     if (!node.isMesh) return;
     node.visible = false;
@@ -399,11 +402,17 @@ function buildFirstPersonArms(sourceScene) {
     // contain the plain words "arm" or "hand"; following each hand's
     // ancestors ensures the forearms, gloves and finger joints are retained.
     const armBoneIndices = new Set();
+    const leftArmBoneIndices = new Set();
+    const rightArmBoneIndices = new Set();
     const boneIndex = new Map(node.skeleton.bones.map((bone, index) => [bone, index]));
     const handBones = [];
     node.skeleton.bones.forEach((bone, index) => {
       const n = normalizedBoneName(bone.name);
       if (armName.test(n)) armBoneIndices.add(index);
+      // This CT asset uses names such as arm_upper_l_28 and hand_r_49.
+      // Normalize the numeric export suffix before assigning each side.
+      if (/(claviclel|armupperl|armlowerl|handl|finger.*l$)/.test(n)) leftArmBoneIndices.add(index);
+      if (/(clavicler|armupperr|armlowerr|handr|finger.*r$)/.test(n)) rightArmBoneIndices.add(index);
       if (/(righthand|lefthand|handr$|handl$|rhand$|lhand$|bip01[rl]hand$)/.test(n)) handBones.push(bone);
     });
     for (const hand of handBones) {
@@ -423,17 +432,17 @@ function buildFirstPersonArms(sourceScene) {
     const indices = sourceIndex
       ? Array.from(sourceIndex.array)
       : Array.from({ length: geometry.getAttribute('position').count }, (_, i) => i);
-    const armInfluence = (vertex) => {
+    const influenceForBones = (vertex, boneSet) => {
       let total = 0;
       for (let slot = 0; slot < 4; slot++) {
-        // Three.js r160 uses getX/getY/getZ/getW; getComponent is not
-        // available in this version and throws before any arm mesh is built.
+        // Three.js r160 BufferAttribute exposes getX/getY/getZ/getW.
         const joint = slot === 0 ? skinIndex.getX(vertex) : slot === 1 ? skinIndex.getY(vertex) : slot === 2 ? skinIndex.getZ(vertex) : skinIndex.getW(vertex);
         const weight = slot === 0 ? skinWeight.getX(vertex) : slot === 1 ? skinWeight.getY(vertex) : slot === 2 ? skinWeight.getZ(vertex) : skinWeight.getW(vertex);
-        if (armBoneIndices.has(joint)) total += weight;
+        if (boneSet.has(joint)) total += weight;
       }
       return total;
     };
+    const armInfluence = (vertex) => influenceForBones(vertex, armBoneIndices);
     // Preserve the source material assignment while extracting arm triangles.
     // The soldier uses separate materials for cloth, skin and gloves; assigning
     // only material[0] makes the first-person hands visibly lose their textures.
@@ -445,6 +454,20 @@ function buildFirstPersonArms(sourceScene) {
       const a = armInfluence(indices[i]);
       const b = armInfluence(indices[i + 1]);
       const d = armInfluence(indices[i + 2]);
+      const leftWeight = Math.max(
+        influenceForBones(indices[i], leftArmBoneIndices),
+        influenceForBones(indices[i + 1], leftArmBoneIndices),
+        influenceForBones(indices[i + 2], leftArmBoneIndices)
+      );
+      const rightWeight = Math.max(
+        influenceForBones(indices[i], rightArmBoneIndices),
+        influenceForBones(indices[i + 1], rightArmBoneIndices),
+        influenceForBones(indices[i + 2], rightArmBoneIndices)
+      );
+      // Track both sides independently. A partial extraction (one sleeve or
+      // a few stray weighted polygons) is not a usable first-person viewmodel.
+      if (leftWeight > 0.000001) leftArmTriangleCount++;
+      if (rightWeight > 0.000001) rightArmTriangleCount++;
       // Keep the full CT sleeve/glove silhouette. On this model many
       // shoulder and forearm vertices blend heavily into torso weights, so
       // the old 0.30 / two-vertex cutoff discarded most of the visible arms.
@@ -517,8 +540,9 @@ function buildFirstPersonArms(sourceScene) {
     keptMeshes++;
     console.info('First-person CT arm mesh extracted:', node.name, 'triangles:', armOnlyIndices.length / 3);
   });
-  if (!keptMeshes) {
-    console.warn('No arm-weighted soldier triangles found for first-person view.');
+  firstPersonArmTriangleCount = { left: leftArmTriangleCount, right: rightArmTriangleCount };
+  if (!keptMeshes || leftArmTriangleCount < 8 || rightArmTriangleCount < 8) {
+    console.warn('CT first-person extraction rejected: incomplete left/right arm geometry.', firstPersonArmTriangleCount);
     return null;
   }
   const sourceBounds = new THREE.Box3().setFromObject(sourceScene);
@@ -906,8 +930,27 @@ async function loadPlayableCharacter() {
     // Build only the camera-space CT arms from the repository model. The
     // hidden full-body clone and its duplicate world-space AK are unnecessary
     // in this first-person-only game.
-    firstPersonArms = buildFirstPersonArms(soldierGltf.scene);
-    if (!firstPersonArms) firstPersonArms = buildFallbackFirstPersonArms();
+    const importedArms = buildFirstPersonArms(soldierGltf.scene);
+    const importedRigReady = Boolean(
+      importedArms
+      && firstPersonRightUpperArmBone && firstPersonRightForearmBone && firstPersonRightHandBone
+      && firstPersonLeftUpperArmBone && firstPersonLeftForearmBone && firstPersonLeftHandBone
+      && firstPersonArmTriangleCount.left >= 8
+      && firstPersonArmTriangleCount.right >= 8
+    );
+    if (importedRigReady) {
+      firstPersonArms = importedArms;
+      console.info('Using extracted CS2 CT arms with both complete arm chains:', firstPersonArmTriangleCount);
+    } else {
+      // Do not keep a partially extracted mesh: it can silently render only a
+      // shoulder/hand off-screen while the AK remains visible. Replace it with
+      // a guaranteed camera-space pair of sleeves and gloves.
+      importedArms?.parent?.remove(importedArms);
+      firstPersonRightHandBone = firstPersonRightUpperArmBone = firstPersonRightForearmBone = null;
+      firstPersonLeftHandBone = firstPersonLeftUpperArmBone = firstPersonLeftForearmBone = null;
+      firstPersonArms = buildFallbackFirstPersonArms();
+      console.warn('Using complete procedural CT first-person fallback; imported arm rig failed validation.');
+    }
     if (firstPersonArms) {
       // The CT arms are essential first-person viewmodel geometry. Ignore any
       // stale saved debug preference that could hide them while leaving the AK visible.
@@ -970,6 +1013,14 @@ async function loadPlayableCharacter() {
     }
   } catch (error) {
     console.error('CS2 CT first-person arms / animation integration failed:', error);
+    // The rifle loads independently. Never leave it floating alone if the CT
+    // character asset or its skeleton fails to decode on a mobile browser.
+    if (!firstPersonArms) {
+      firstPersonArms = buildFallbackFirstPersonArms();
+      firstPersonArms.visible = true;
+      firstPersonArmsReady = true;
+      console.warn('Emergency first-person CT sleeves/gloves enabled after model load failure.');
+    }
   }
 }
 loadPlayableCharacter();
