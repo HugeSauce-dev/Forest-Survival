@@ -349,9 +349,11 @@ function buildFirstPersonArms(sourceScene) {
     const armInfluence = (vertex) => {
       let total = 0;
       for (let slot = 0; slot < 4; slot++) {
-        if (armBoneIndices.has(skinIndex.getComponent(vertex, slot))) {
-          total += skinWeight.getComponent(vertex, slot);
-        }
+        // Three.js r160 uses getX/getY/getZ/getW; getComponent is not
+        // available in this version and throws before any arm mesh is built.
+        const joint = slot === 0 ? skinIndex.getX(vertex) : slot === 1 ? skinIndex.getY(vertex) : slot === 2 ? skinIndex.getZ(vertex) : skinIndex.getW(vertex);
+        const weight = slot === 0 ? skinWeight.getX(vertex) : slot === 1 ? skinWeight.getY(vertex) : slot === 2 ? skinWeight.getZ(vertex) : skinWeight.getW(vertex);
+        if (armBoneIndices.has(joint)) total += weight;
       }
       return total;
     };
