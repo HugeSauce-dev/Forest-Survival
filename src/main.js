@@ -123,7 +123,48 @@ new GLTFLoader().load(dust2Url, (gltf) => {
   finishLoading('DUST2 READY');
 }, undefined, (error) => {
   console.error('Dust2 map failed to load:', error);
-  finishLoading('MAP FAILED TO LOAD — RELOAD');
+  // Never leave a black/empty scene when a mobile browser cannot fetch or
+  // decode the large GLB. Keep a clearly visible fallback training area so
+  // the player can still enter, see the CT, and inspect the AK while the map
+  // asset/deployment problem is diagnosed.
+  const fallbackFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(78, 78),
+    new THREE.MeshStandardMaterial({ color: 0xb99a70, roughness: 1, side: THREE.DoubleSide })
+  );
+  fallbackFloor.rotation.x = -Math.PI / 2;
+  fallbackFloor.position.y = 0;
+  fallbackFloor.receiveShadow = true;
+  mapRoot.add(fallbackFloor);
+  mapMeshes.push(fallbackFloor);
+  const fallbackGrid = new THREE.GridHelper(78, 39, 0x66533e, 0x8c7658);
+  fallbackGrid.position.y = 0.012;
+  mapRoot.add(fallbackGrid);
+  const fallbackBlock = (x, z, w, h, d, color) => {
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.95 })
+    );
+    mesh.position.set(x, h / 2, z);
+    mapRoot.add(mesh);
+    mapMeshes.push(mesh);
+  };
+  fallbackBlock(0, -9, 10, 3, 2, 0x9c805e);
+  fallbackBlock(-12, 4, 3, 2, 7, 0x887153);
+  fallbackBlock(12, 4, 3, 2, 7, 0x887153);
+  mapBounds = new THREE.Box3(
+    new THREE.Vector3(-39, 0, -39),
+    new THREE.Vector3(39, 8, 39)
+  );
+  worldHalf = 39;
+  mapFloorY = 0;
+  player.x = 0;
+  player.y = 0;
+  player.z = 18;
+  camera.position.set(0, cameraEyeHeight || 1.6, 18);
+  yaw = Math.PI;
+  mapReady = true;
+  grounded = true;
+  finishLoading('DUST2 ASSET FAILED — FALLBACK AREA');
 });
 
 let yaw = Math.PI;
