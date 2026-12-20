@@ -443,12 +443,14 @@ function buildFallbackFirstPersonArms() {
     root.add(thumb);
   };
   // Wrist centers match the imported CT rig's AK-local two-hand IK sockets.
-  makeSegment([0.36, -0.34, 0.10], [0.20, -0.15, -0.055], 0.090, 0.073, sleeve);
-  makeSegment([0.20, -0.15, -0.055], [0.015, -0.025, -0.205], 0.073, 0.058, sleeve);
-  makeSegment([0.015, -0.025, -0.205], [0.015, -0.025, -0.235], 0.060, 0.055, cuff);
-  makeSegment([-0.36, -0.35, 0.10], [-0.22, -0.17, -0.265], 0.090, 0.073, sleeve);
-  makeSegment([-0.22, -0.17, -0.265], [-0.105, -0.075, -0.425], 0.073, 0.058, sleeve);
-  makeSegment([-0.105, -0.075, -0.425], [-0.105, -0.075, -0.455], 0.060, 0.055, cuff);
+  // Keep the forearms narrow and pushed toward the lower screen corners;
+  // only the hands approach the rifle so the center sightline stays clear.
+  makeSegment([0.43, -0.49, 0.12], [0.27, -0.29, -0.035], 0.060, 0.050, sleeve);
+  makeSegment([0.27, -0.29, -0.035], [0.015, -0.025, -0.205], 0.050, 0.040, sleeve);
+  makeSegment([0.015, -0.025, -0.205], [0.015, -0.025, -0.235], 0.043, 0.040, cuff);
+  makeSegment([-0.43, -0.49, 0.12], [-0.30, -0.29, -0.285], 0.060, 0.050, sleeve);
+  makeSegment([-0.30, -0.29, -0.285], [-0.105, -0.075, -0.425], 0.050, 0.040, sleeve);
+  makeSegment([-0.105, -0.075, -0.425], [-0.105, -0.075, -0.455], 0.043, 0.040, cuff);
   makeHand(0.015, -0.025, -0.205, 1);
   makeHand(-0.105, -0.075, -0.425, -1);
   root.traverse((node) => {
