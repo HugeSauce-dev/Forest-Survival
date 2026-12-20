@@ -1338,12 +1338,10 @@ function update(dt) {
     }
     // Remove last frame's procedural curl before the animation mixer runs,
     // then reapply it afterward so animated finger tracks remain additive.
-    applyWeaponFingerGrip(playerCharacter, true);
     applyWeaponFingerGrip(firstPersonArms, true);
     // The full-body CT mesh and its world AK are intentionally hidden in
     // first person. Only advance the visible camera-space arm rig.
     if (firstPersonArmsMixer) firstPersonArmsMixer.update(dt);
-    applyWeaponFingerGrip(playerCharacter);
     applyWeaponFingerGrip(firstPersonArms);
     // Update only the visible camera-space rig; hidden full-body bones do not
     // need per-frame matrix/foot-IK work in first-person mode.
@@ -1383,7 +1381,8 @@ function update(dt) {
     // motion while the authored rifle-ready arm clips pose both hands around it.
     firstPersonArms.updateMatrixWorld(true);
     firstPersonRightHandBone.getWorldPosition(handWorldPosition);
-    camera.worldToLocal(handWorldPosition, handCameraPosition);
+    handCameraPosition.copy(handWorldPosition);
+    camera.worldToLocal(handCameraPosition);
     weaponViewModel.position.copy(handCameraPosition);
     weaponPositionOffset.set(0.02 + weaponSwayX, -0.10 + weaponSwayY, -0.22);
     weaponViewModel.position.add(weaponPositionOffset);
