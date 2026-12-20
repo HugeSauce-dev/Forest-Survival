@@ -772,7 +772,11 @@ async function loadPlayableCharacter() {
     // while making the rifle follow the hand instead of floating independently.
     camera.add(weaponViewModel);
     weaponGrip.position.set(-0.12, 0.015, -0.28);
-    firstPersonWeaponAttached = Boolean(firstPersonArms && firstPersonRightHandBone);
+    // Keep the rifle in a deterministic camera-space socket. The imported CT
+    // hand bone is part of a full-body rig and its world transform is not a
+    // reliable viewmodel anchor after extracting only arm-weighted triangles.
+    // Using it here can move the AK outside the mobile camera frustum.
+    firstPersonWeaponAttached = false;
     // This is a first-person controller. Hide the world-space body from the
     // player's camera at every pitch angle so looking down cannot reveal the
     // CT torso, legs, or feet intersecting the camera. The separately cloned
@@ -1356,10 +1360,26 @@ function update(dt) {
     weaponViewModel.position.add(new THREE.Vector3(0.02 + weaponSwayX, -0.10 + weaponSwayY, -0.22));
     weaponViewModel.rotation.set(-pitch * 0.012, 0, weaponSwayRoll);
   } else {
-    weaponViewModel.position.set(0.12 + weaponSwayX, -0.34 + weaponSwayY, -0.48);
+    weaponViewModel.position.set(0.20 + weaponSwayX, -0.30 + weaponSwayY, -0.72);
     weaponViewModel.rotation.set(-pitch * 0.012, 0, weaponSwayRoll);
   }
   weaponViewModel.visible = true;
+  // Explicitly keep the camera-space viewmodels enabled after every update.
+  if (firstPersonArms) firstPersonArms.visible = true;
+  weaponViewModel.traverse((node) => {
+    if (node.isMesh) {
+      node.visible = true;
+      node.frustumCulled = false;
+      node.renderOrder = 999;
+      const materials = Array.isArray(node.material) ? node.material : [node.material];
+      materials.forEach((material) => {
+        if (!material) return;
+        material.depthTest = false;
+        material.depthWrite = false;
+        material.side = THREE.DoubleSide;
+      });
+    }
+  });
   document.querySelector('#coords').textContent = Math.round(player.x) + ', ' + Math.round(player.z);
 }
 
