@@ -392,7 +392,20 @@ function canonicalBoneKey(key) {
     lhand: 'handl', rhand: 'handr',
     lshoulder: 'claviclel', rshoulder: 'clavicler'
   };
-  return valveBiped[key] || key;
+  if (valveBiped[key]) return valveBiped[key];
+
+  // ValveBiped finger bones are named by digit number (0=thumb,
+  // 1=index, 2=middle, 3=ring, 4=pinky), while the animation packs use
+  // Mixamo names such as RightHandIndex1. Normalize both skeletons to
+  // the same per-phalanx keys so finger curl/pose tracks reach the gloves.
+  const finger = key.match(/^([lr])finger([0-4])([0-3]?)$/);
+  if (finger) {
+    const side = finger[1];
+    const digit = ['thumb', 'index', 'middle', 'ring', 'pinky'][Number(finger[2])];
+    const segment = finger[3] ? Math.max(0, Number(finger[3]) - 1) : 0;
+    return 'finger' + digit + segment + side;
+  }
+  return key;
 }
 
 function mixamoToCs2BoneKey(key) {
