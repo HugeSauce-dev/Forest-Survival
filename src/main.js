@@ -20,7 +20,8 @@ const scene = new THREE.Scene();
 scene.background = null;
 const dust2Sky = new Sky();
 dust2Sky.name = 'CS2 Dust II Atmospheric Sky';
-dust2Sky.scale.setScalar(450000);
+// Keep the dome inside the camera's 600 m far clipping plane.
+dust2Sky.scale.setScalar(500);
 dust2Sky.material.depthWrite = false;
 dust2Sky.material.depthTest = false;
 dust2Sky.renderOrder = -1000;
