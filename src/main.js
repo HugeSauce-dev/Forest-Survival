@@ -38,8 +38,8 @@ try {
   root.innerHTML = '<div role="alert" style="position:fixed;inset:0;display:grid;place-content:center;gap:12px;padding:28px;background:#172b3a;color:#fff;text-align:center;font:600 16px system-ui"><strong>GRAPHICS NOT SUPPORTED</strong><span style="font-size:13px;line-height:1.5;font-weight:400">This game requires a browser with WebGL 2 enabled. Update Chrome and your device software, then reopen the game.</span></div>';
   throw error;
 }
-const getSafePixelRatio = () => Math.min(window.devicePixelRatio || 1, 1.25);
-renderer.setPixelRatio(getSafePixelRatio());
+const getSafePixelRatio = () => Math.min(window.devicePixelRatio || 1, 1.0);
+renderer.setPixelRatio(Math.min(getSafePixelRatio(), 1.0));
 renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -944,8 +944,18 @@ function stopLook(e) { if (e.pointerId === lookId) lookId = null; }
 renderer.domElement.addEventListener('pointerup', stopLook);
 renderer.domElement.addEventListener('pointercancel', stopLook);
 
+// Mobile collision uses three forward capsule samples and one overhead
+// sample. The former implementation raycasted dozens of times per axis move,
+// often against every GLB mesh, which stalled movement and jumping on phones.
+const collisionOrigin = new THREE.Vector3();
+const collisionNormal = new THREE.Vector3();
+function isBlockingWall(hit) {
+  if (!hit.face) return true;
+  normalMatrix.getNormalMatrix(hit.object.matrixWorld);
+  collisionNormal.copy(hit.face.normal).applyMatrix3(normalMatrix).normalize();
+  return Math.abs(collisionNormal.y) < Math.cos(55 * Math.PI / 180);
+}
 function canMove(x, z, dx, dz) {
-  // The GLB boundary is a hard limit and cannot be disabled from debug controls.
   if (!mapBounds) return false;
   const edgeMargin = playerRadius * 0.75;
   if (x < mapBounds.min.x + edgeMargin || x > mapBounds.max.x - edgeMargin ||
@@ -954,66 +964,27 @@ function canMove(x, z, dx, dz) {
   const len = Math.hypot(dx, dz);
   if (len < 0.0001) return true;
 
-  // Reuse preallocated samples and vectors. The old implementation created
-  // 16 Vector3s, several arrays, and a new side vector for every axis move,
-  // then performed 64 radial raycasts per call. Jumping while steering called
-  // this twice per frame and caused avoidable garbage collection on phones.
-  const feetY = player.y;
-  const radius = playerRadius;
-  const isBlockingWall = (hit) => {
-    if (!hit.face) return true;
-    normalMatrix.getNormalMatrix(hit.object.matrixWorld);
-    const n = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
-    return Math.abs(n.y) < Math.cos(55 * Math.PI / 180);
-  };
-
-  // Three vertical samples and eight radial directions retain capsule-like
-  // wall coverage with less than half the previous raycast workload.
-  for (const fraction of collisionHeightFractions) {
-    const origin = new THREE.Vector3(x, feetY + PLAYER_HEIGHT_METERS * fraction, z);
-    for (const dir of collisionRadialDirs) {
-      raycaster.set(origin, dir);
-      raycaster.far = radius;
-      const nearby = raycaster.intersectObjects(mapMeshes, false);
-      if (nearby.some(hit => hit.distance < radius - 0.025 && isBlockingWall(hit))) return false;
-    }
-  }
-
   forward.set(dx / len, 0, dz / len);
-  collisionSide.set(-forward.z, 0, forward.x);
-  raycaster.far = len + radius + 0.08;
+  const feetY = player.y;
+  const rayLength = Math.min(len + playerRadius + 0.06, playerRadius + 0.28);
+  raycaster.far = rayLength;
   for (const fraction of collisionHeightFractions) {
-    const height = PLAYER_HEIGHT_METERS * fraction;
-    for (const offset of collisionOffsets) {
-      const origin = new THREE.Vector3(
-        player.x + collisionSide.x * radius * offset,
-        feetY + height,
-        player.z + collisionSide.z * radius * offset
-      );
-      raycaster.set(origin, forward);
-      const hits = raycaster.intersectObjects(mapMeshes, false);
-      if (hits.some(hit => hit.distance < raycaster.far && isBlockingWall(hit))) return false;
-    }
+    collisionOrigin.set(
+      player.x,
+      feetY + PLAYER_HEIGHT_METERS * fraction,
+      player.z
+    );
+    raycaster.set(collisionOrigin, forward);
+    const hits = raycaster.intersectObjects(mapMeshes, false);
+    if (hits.length && hits[0].distance < rayLength && isBlockingWall(hits[0])) return false;
   }
 
-  // Keep overhead protection, but reuse the same side vector and sample list.
-  const steps = Math.max(1, Math.ceil(len / 0.18));
-  for (let step = 1; step <= steps; step++) {
-    const t = step / steps;
-    const px = player.x + dx * t;
-    const pz = player.z + dz * t;
-    for (const offset of collisionOffsets) {
-      const origin = new THREE.Vector3(
-        px + collisionSide.x * radius * offset,
-        feetY + 0.12,
-        pz + collisionSide.z * radius * offset
-      );
-      ceilingRay.set(origin, up);
-      ceilingRay.far = PLAYER_HEADROOM_METERS;
-      const overhead = ceilingRay.intersectObjects(mapMeshes, false);
-      if (overhead.length && overhead[0].distance < PLAYER_HEADROOM_METERS) return false;
-    }
-  }
+  // One centerline overhead probe prevents clipping into low ceilings.
+  collisionOrigin.set(x, feetY + 0.12, z);
+  ceilingRay.set(collisionOrigin, up);
+  ceilingRay.far = PLAYER_HEADROOM_METERS;
+  const overhead = ceilingRay.intersectObjects(mapMeshes, false);
+  if (overhead.length && overhead[0].distance < PLAYER_HEADROOM_METERS) return false;
   return true;
 }
 
@@ -1481,7 +1452,7 @@ function resizeGame() {
   camera.aspect = width / height;
   camera.fov = debugSettings.cameraFov ?? 80;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, graphicsQuality, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, graphicsQuality, 1.0));
   renderer.setSize(width, height, false);
 }
 window.addEventListener('resize', resizeGame, { passive: true });
