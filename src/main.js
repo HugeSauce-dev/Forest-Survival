@@ -843,7 +843,14 @@ async function loadPlayableCharacter() {
     // hidden full-body clone and its duplicate world-space AK are unnecessary
     // in this first-person-only game.
     firstPersonArms = buildFirstPersonArms(soldierGltf.scene);
-    if (firstPersonArms && typeof debugSettings !== 'undefined') firstPersonArms.visible = debugSettings.armsVisible;
+    if (firstPersonArms) {
+      // The CT arms are essential first-person viewmodel geometry. Ignore any
+      // stale saved debug preference that could hide them while leaving the AK visible.
+      firstPersonArms.visible = true;
+      firstPersonArms.traverse((node) => {
+        if (node.isSkinnedMesh && node.geometry?.index?.count) node.visible = true;
+      });
+    }
     if (!firstPersonArms) {
       throw new Error('The CT model did not contain extractable first-person arms.');
     }
@@ -1395,7 +1402,7 @@ function applyDebugSetting(key,value){
  case'collision':collisionEnabled=Boolean(value);break;
  case'crosshair':document.querySelector('#crosshair').style.display=value?'block':'none';break;
  case'mapVisible':mapRoot.visible=Boolean(value);break;
- case'armsVisible':if(firstPersonArms)firstPersonArms.visible=Boolean(value);break;
+ case'armsVisible':debugSettings.armsVisible=true;if(firstPersonArms)firstPersonArms.visible=true;break;
  case'akVisible':weaponViewModel.visible=Boolean(value);break;
  }
  debugSettings[key]=value;return true;
@@ -1439,7 +1446,7 @@ function createDebugMenu(){
  const fmt=v=>typeof v==='number'?(Math.abs(v)<.01?v.toFixed(3):v.toFixed(2)):(v?'ON':'OFF');
  const sync=k=>{const el=panel.querySelector('[data-key="'+k+'"]');if(!el)return;const v=debugSettings[k];if(el.type==='checkbox')el.checked=!!v;else el.value=v;const out=panel.querySelector('[data-out="'+k+'"]');if(out)out.textContent=fmt(v);};
  const set=(k,v)=>{if(!applyDebugSetting(k,v))return;sync(k);try{localStorage.setItem('dust2-debug-settings',JSON.stringify(debugSettings));}catch{}};
- try{const saved=JSON.parse(localStorage.getItem('dust2-debug-settings')||'{}');Object.keys(debugSettings).forEach(k=>{if(Object.prototype.hasOwnProperty.call(saved,k))applyDebugSetting(k,saved[k]);});}catch{}
+ try{const saved=JSON.parse(localStorage.getItem('dust2-debug-settings')||'{}');Object.keys(debugSettings).forEach(k=>{if(k==='armsVisible')return;if(Object.prototype.hasOwnProperty.call(saved,k))applyDebugSetting(k,saved[k]);});debugSettings.armsVisible=true;}catch{}
  Object.keys(debugSettings).forEach(sync);
  panel.querySelectorAll('[data-key]').forEach(el=>el.addEventListener('input',()=>set(el.dataset.key,el.type==='checkbox'?el.checked:Number(el.value))));
  trigger.addEventListener('click',()=>panel.classList.toggle('hidden'));panel.querySelector('#debug-close').addEventListener('click',()=>panel.classList.add('hidden'));
