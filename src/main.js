@@ -306,40 +306,42 @@ async function loadAKViewModel() {
       size: akSize.toArray(),
       center: akCenter.toArray()
     });
-    // Position palms below the receiver, with modest lateral offsets so the
-    // right hand wraps the pistol grip and the left hand supports the handguard.
-    // The CS2 AK GLB contains its own authored weapon_hand_r_3 bone.
-    // Use that attachment transform for the trigger hand instead of guessing
-    // its location from the weapon's overall bounding box.
-    let authoredRightGripBone = null;
-    model.traverse((node) => {
-      if (node.isBone && node.name === 'weapon_hand_r_3') authoredRightGripBone = node;
-    });
+    // The AK GLB's weapon_hand_r_3 is the weapon's root/attachment bone,
+    // not a calibrated palm socket: its bind transform sits outside the
+    // visible receiver bounds. Do not use it as a hand target. Both palms are
+    // placed against the actual transformed weapon mesh bounds instead.
+    // The source mesh is longest on Z; after the 180-degree facing correction,
+    // +Z is the stock/pistol-grip side and -Z is the forward handguard side.
     rightGripTarget.set(
       akCenter.x + akSize.x * 0.10,
-      akLocalBounds.min.y + akSize.y * 0.27,
-      akLocalBounds.max.z - akSize.z * 0.24
+      akLocalBounds.min.y + akSize.y * 0.30,
+      akLocalBounds.max.z - akSize.z * 0.25
     );
-    if (authoredRightGripBone) {
-      const authoredGripWorld = authoredRightGripBone.getWorldPosition(new THREE.Vector3());
-      rightGripTarget.copy(weaponViewModel.worldToLocal(authoredGripWorld));
-    }
-    // The AK asset has no left-hand attachment bone. Place the support palm
-    // along the forward handguard section of its measured local bounds.
     leftGripTarget.set(
       akCenter.x - akSize.x * 0.08,
-      akLocalBounds.min.y + akSize.y * 0.31,
-      akLocalBounds.min.z + akSize.z * 0.37
+      akLocalBounds.min.y + akSize.y * 0.34,
+      akLocalBounds.min.z + akSize.z * 0.38
     );
-    akGripSocketsReady = akSize.z > 0.2 && akSize.z >= akSize.x && akSize.z >= akSize.y
-      && Boolean(authoredRightGripBone);
+    const gripSeparation = rightGripTarget.distanceTo(leftGripTarget);
+    akGripSocketsReady = akSize.z > 0.2
+      && akSize.z > akSize.x * 1.8
+      && akSize.z > akSize.y * 1.8
+      && gripSeparation >= 0.18
+      && gripSeparation <= 0.62;
     if (!akGripSocketsReady) {
       // A malformed axis/origin must not make IK pull both arms across the view.
       rightGripTarget.set(0.015, -0.025, -0.205);
       leftGripTarget.set(-0.105, -0.075, -0.425);
-      console.warn('AK grip validation failed (expected forward Z axis and weapon_hand_r_3 bone); using safe grip sockets.', akSize, { authoredRightGripBone: Boolean(authoredRightGripBone) });
+      console.warn('AK grip validation failed; using safe camera-space sockets.', {
+        dimensions: akSize.toArray(), gripSeparation
+      });
     } else {
-      console.info('AK/CT grip compatibility verified: AK weapon_hand_r_3 drives the right palm; measured handguard bounds drive the left palm.', {right: rightGripTarget.toArray(), left: leftGripTarget.toArray()});
+      console.info('AK/CT geometry compatibility verified: both palm targets are derived from the visible AK stock/pistol-grip and forward handguard bounds.', {
+        dimensions: akSize.toArray(),
+        gripSeparation,
+        right: rightGripTarget.toArray(),
+        left: leftGripTarget.toArray()
+      });
     }
     akModelReady = true;
     // Keep the AK child socket at the animated hand anchor; a second fixed offset
