@@ -181,7 +181,12 @@ let cameraCollisionRadius = CAMERA_COLLISION_RADIUS_METERS;
 let cameraEyeHeight = CAMERA_EYE_HEIGHT_METERS;
 let collisionEnabled = true;
 let debugPaused = false;
-const player = { x: 0, y: 0, z: 0, speed: 5.4 };
+const player = { x: 0, y: 0, z: 0, speed: 4.65 };
+const playerVelocity = new THREE.Vector3();
+const desiredMoveVelocity = new THREE.Vector3();
+const moveAcceleration = 18.0;
+const airAcceleration = 4.0;
+const groundFriction = 15.0;
 const weaponViewModel = new THREE.Group();
 camera.add(weaponViewModel);
 weaponViewModel.position.set(0, -0.46, -0.10);
@@ -864,29 +869,11 @@ if (jumpButton) {
 const zone = document.querySelector('#stick-zone');
 const stick = document.querySelector('#stick');
 let stickId = null, moveX = 0, moveY = 0;
-const pressedKeys = new Set();
-const movementKeys = new Set([
-  'KeyW', 'KeyA', 'KeyS', 'KeyD',
-  'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight',
-  'Space'
-]);
-window.addEventListener('keydown', (e) => {
-  if (!movementKeys.has(e.code)) return;
-  if (e.code === 'Space') {
-    e.preventDefault();
-    if (!e.repeat) jumpRequested = true;
-    return;
-  }
-  pressedKeys.add(e.code);
-  e.preventDefault();
-});
-window.addEventListener('keyup', (e) => {
-  pressedKeys.delete(e.code);
-  if (e.code === 'Space') e.preventDefault();
-});
+// Mobile-only controls: movement and jump are handled by the on-screen
+// controls; the right side of the screen controls view direction.
 window.addEventListener('blur', () => {
-  pressedKeys.clear();
   moveX = moveY = 0;
+  playerVelocity.set(0, 0, 0);
   stick.style.transform = 'translate(0,0)';
 });
 function setStick(e) {
@@ -1202,20 +1189,37 @@ function getWallSafeCameraPosition(x, y, z) {
 function update(dt) {
   if (!active || !mapReady || debugPaused) return;
   const wasGrounded = grounded;
-  // Combine the on-screen joystick with desktop keyboard input. Values
-  // are normalized together so diagonal movement is never faster.
-  let sx = moveX + (pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight') ? 1 : 0)
-    - (pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft') ? 1 : 0);
-  let sy = moveY + (pressedKeys.has('KeyS') || pressedKeys.has('ArrowDown') ? 1 : 0)
-    - (pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp') ? 1 : 0);
-  const len = Math.hypot(sx, sy);
-  if (len > 1) { sx /= len; sy /= len; }
+  // CS2-style ground movement: analog input controls requested speed,
+  // acceleration is quick but not instantaneous, and releasing the stick
+  // applies strong ground friction. Air steering is deliberately weaker.
+  let sx = moveX;
+  let sy = moveY;
+  const inputLength = Math.hypot(sx, sy);
+  const inputMagnitude = Math.min(1, inputLength);
+  if (inputLength > 1) { sx /= inputLength; sy /= inputLength; }
   const f = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
   const r = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-  const dx = (r.x * sx + f.x * (-sy)) * player.speed * dt;
-  const dz = (r.z * sx + f.z * (-sy)) * player.speed * dt;
-  moveAxis(dx, 0);
-  moveAxis(0, dz);
+  desiredMoveVelocity.set(
+    (r.x * sx + f.x * (-sy)) * player.speed * inputMagnitude,
+    0,
+    (r.z * sx + f.z * (-sy)) * player.speed * inputMagnitude
+  );
+  if (inputMagnitude > 0.015) {
+    const acceleration = grounded ? moveAcceleration : airAcceleration;
+    const deltaVelocity = desiredMoveVelocity.clone().sub(playerVelocity);
+    const maxChange = acceleration * dt;
+    if (deltaVelocity.length() > maxChange) deltaVelocity.setLength(maxChange);
+    playerVelocity.add(deltaVelocity);
+  } else if (grounded) {
+    const speed = playerVelocity.length();
+    const drop = groundFriction * dt;
+    if (speed <= drop) playerVelocity.set(0, 0, 0);
+    else playerVelocity.multiplyScalar((speed - drop) / speed);
+  } else {
+    playerVelocity.multiplyScalar(Math.max(0, 1 - 0.18 * dt));
+  }
+  moveAxis(playerVelocity.x * dt, 0);
+  moveAxis(0, playerVelocity.z * dt);
 
   // Keep the player's feet on actual upward-facing world surfaces.
   // GLB meshes may be rotated/scaled, so face.normal must be transformed
@@ -1294,7 +1298,9 @@ function update(dt) {
     } else if (movingNow) {
       const forwardInput = -sy;
       const sideInput = sx;
-      const running = Math.hypot(sx, sy) > 0.72;
+      // CS2 has no sprint button: full stick travel is the normal armed
+      // movement pace; partial analog input selects the slower walk cycle.
+      const running = inputMagnitude > 0.72;
       const directionalAction = findDirectionalCharacterAction(sideInput, forwardInput, running);
       // Preserve rifle-ready poses during side/back movement whenever the
       // pack supplies them; otherwise use the existing armed walk/run clips.
@@ -1317,7 +1323,7 @@ function update(dt) {
     playerCharacter.updateMatrixWorld(true);
   }
 
-  const moving = Math.hypot(sx, sy) > 0.12;
+  const moving = playerVelocity.length() > 0.12;
   // CS2-style first-person presentation: compact lower-right weapon,
   // restrained movement bob, and subtle counter-sway.
   viewBobTime += dt * (moving ? 8.2 : 2.1);
