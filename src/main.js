@@ -287,24 +287,38 @@ async function loadAKViewModel() {
     const akCenter = akLocalBounds.getCenter(new THREE.Vector3());
     // Position palms below the receiver, with modest lateral offsets so the
     // right hand wraps the pistol grip and the left hand supports the handguard.
+    // The CS2 AK GLB contains its own authored weapon_hand_r_3 bone.
+    // Use that attachment transform for the trigger hand instead of guessing
+    // its location from the weapon's overall bounding box.
+    let authoredRightGripBone = null;
+    model.traverse((node) => {
+      if (node.isBone && node.name === 'weapon_hand_r_3') authoredRightGripBone = node;
+    });
     rightGripTarget.set(
       akCenter.x + akSize.x * 0.10,
       akLocalBounds.min.y + akSize.y * 0.27,
       akLocalBounds.max.z - akSize.z * 0.24
     );
+    if (authoredRightGripBone) {
+      const authoredGripWorld = authoredRightGripBone.getWorldPosition(new THREE.Vector3());
+      rightGripTarget.copy(weaponViewModel.worldToLocal(authoredGripWorld));
+    }
+    // The AK asset has no left-hand attachment bone. Place the support palm
+    // along the forward handguard section of its measured local bounds.
     leftGripTarget.set(
       akCenter.x - akSize.x * 0.08,
       akLocalBounds.min.y + akSize.y * 0.31,
       akLocalBounds.min.z + akSize.z * 0.37
     );
-    akGripSocketsReady = akSize.z > 0.2 && akSize.z >= akSize.x && akSize.z >= akSize.y;
+    akGripSocketsReady = akSize.z > 0.2 && akSize.z >= akSize.x && akSize.z >= akSize.y
+      && Boolean(authoredRightGripBone);
     if (!akGripSocketsReady) {
       // A malformed axis/origin must not make IK pull both arms across the view.
       rightGripTarget.set(0.015, -0.025, -0.205);
       leftGripTarget.set(-0.105, -0.075, -0.425);
-      console.warn('AK bounds did not resolve to a forward Z-axis; using safe grip sockets.', akSize);
+      console.warn('AK grip validation failed (expected forward Z axis and weapon_hand_r_3 bone); using safe grip sockets.', akSize, { authoredRightGripBone: Boolean(authoredRightGripBone) });
     } else {
-      console.info('AK-derived CT hand grip sockets ready:', {right: rightGripTarget.toArray(), left: leftGripTarget.toArray()});
+      console.info('AK/CT grip compatibility verified: AK weapon_hand_r_3 drives the right palm; measured handguard bounds drive the left palm.', {right: rightGripTarget.toArray(), left: leftGripTarget.toArray()});
     }
     akModelReady = true;
     // Keep the AK child socket at the animated hand anchor; a second fixed offset
