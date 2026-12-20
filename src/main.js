@@ -1256,7 +1256,13 @@ function update(dt) {
       const heightDelta = hit.point.y - feetY;
       const maxWalkableSlopeY = Math.cos(55 * Math.PI / 180);
       const withinStepHeight = grounded ? heightDelta <= STEP_HEIGHT : heightDelta <= 1.65;
-      const reachableBelow = heightDelta >= -1.85;
+      // During a fall, only accept a floor that the feet reach during this
+      // frame. The previous -1.85m allowance snapped the player down from
+      // noticeably above the surface as soon as it entered the ray range.
+      const landingWindow = Math.max(0.12, Math.abs(verticalVelocity) * dt + 0.06);
+      const reachableBelow = grounded
+        ? heightDelta >= -0.18
+        : heightDelta >= -landingWindow && heightDelta <= 0.08;
       if (worldNormal.y >= maxWalkableSlopeY && withinStepHeight && reachableBelow) {
         floor = hit;
         break;
