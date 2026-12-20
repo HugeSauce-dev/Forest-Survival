@@ -60,7 +60,7 @@ renderer.domElement.addEventListener('webglcontextrestored', () => {
   renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
   camera.updateProjectionMatrix();
   active = wasActiveBeforeContextLoss && mapReady;
-  finishLoading(active ? 'DUST2 READY' : 'GRAPHICS RESTORED');
+  finishLoading(mapReady ? 'DUST2 READY' : 'LOADING DUST2 MAP…');
 });
 
 scene.add(new THREE.HemisphereLight(0xf2f5f4, 0x8a6848, 1.85));
