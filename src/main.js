@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import dust2Url from '../de_dust2_-_cs_map.glb?url';
 import akModelUrl from '../rifle__ak-47_ver.2_weapon_model_cs2.glb?url';
 import soldierModelUrl from '../heavy__cs2_agent_model_ct.glb?url';
 import locomotionUrl from '../a1-locomotion.glb?url';
@@ -13,18 +12,16 @@ import './style.css';
 
 const root = document.querySelector('#game');
 const scene = new THREE.Scene();
-// A fixed Dust II desert-blue sky background avoids the overexposed
-// white output the procedural Sky shader produced on some mobile GPUs.
-scene.background = new THREE.Color(0x78a9cf);
-const dust2Sun = new THREE.Vector3(-0.36, 0.88, 0.30).normalize();
-// Match distant haze to the blue horizon so map edges blend into the sky.
-scene.fog = new THREE.Fog(0x9bbbd1, 145, 310);
+// A soft woodland sky and atmospheric green haze keep the forest readable on mobile.
+scene.background = new THREE.Color(0x91b8c5);
+const forestSun = new THREE.Vector3(-0.42, 0.82, 0.28).normalize();
+// Blend distant tree lines into the woodland horizon.
+scene.fog = new THREE.Fog(0x91ad91, 112, 178);
 const camera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.08, 120);
 camera.rotation.order = 'YXZ';
 camera.layers.set(0);
 scene.add(camera);
-// Dedicated FPS viewmodel camera shares the exact eye pose but has its own
-// projection and clipping range, independent from the Dust2 world camera.
+// Dedicated FPS viewmodel camera shares the exact eye pose but has its own projection and clipping range.
 const viewmodelCamera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 8);
 viewmodelCamera.layers.set(1);
 camera.add(viewmodelCamera);
@@ -40,7 +37,7 @@ try {
     failIfMajorPerformanceCaveat: false
   });
 } catch (error) {
-  console.error('Dust II graphics initialization failed. This browser needs WebGL 2.', error);
+  console.error('forest graphics initialization failed. This browser needs WebGL 2.', error);
   root.innerHTML = '<div role="alert" style="position:fixed;inset:0;display:grid;place-content:center;gap:12px;padding:28px;background:#172b3a;color:#fff;text-align:center;font:600 16px system-ui"><strong>GRAPHICS NOT SUPPORTED</strong><span style="font-size:13px;line-height:1.5;font-weight:400">This game requires a browser with WebGL 2 enabled. Update Chrome and your device software, then reopen the game.</span></div>';
   throw error;
 }
@@ -67,12 +64,12 @@ renderer.domElement.addEventListener('webglcontextrestored', () => {
   renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
   camera.updateProjectionMatrix();
   active = wasActiveBeforeContextLoss && mapReady;
-  finishLoading(mapReady ? 'DUST2 READY' : 'LOADING DUST2 MAP…');
+  finishLoading(mapReady ? 'FOREST READY' : 'GROWING FOREST…');
 });
 
 scene.add(new THREE.HemisphereLight(0xf2f5f4, 0x8a6848, 1.85));
 const sun = new THREE.DirectionalLight(0xffe8ca, 2.35);
-sun.position.copy(dust2Sun).multiplyScalar(120);
+sun.position.copy(forestSun).multiplyScalar(120);
 scene.add(sun);
 
 const mapRoot = new THREE.Group();
@@ -92,7 +89,7 @@ const collisionRadialDirs = Array.from({length: 8}, (_, i) => {
 });
 const collisionHeightFractions = [0.12, 0.52, 0.92];
 const collisionOffsets = [-1, 0, 1];
-// World scale is expressed in metres: Dust2's longest horizontal span is
+// World scale is expressed in metres: forest's longest horizontal span is
 // normalized to 78 m, and the soldier is normalized to 1.78 m tall.
 const WORLD_MAP_MAX_SPAN = 78;
 const PLAYER_HEIGHT_METERS = 1.78;
@@ -111,80 +108,175 @@ let STEP_HEIGHT = STEP_HEIGHT_METERS;
 
 const loading = document.createElement('div');
 loading.id = 'map-loading';
-loading.textContent = 'LOADING DUST2 MAP…';
+loading.textContent = 'GROWING FOREST…';
 document.body.appendChild(loading);
 
 function finishLoading(message) {
   loading.textContent = message;
-  if (message === 'DUST2 READY') setTimeout(() => loading.classList.add('hidden'), 900);
+  if (message === 'FOREST READY') setTimeout(() => loading.classList.add('hidden'), 900);
 }
 
-new GLTFLoader().load(dust2Url, (gltf) => {
-  const model = gltf.scene;
-  model.updateMatrixWorld(true);
-  const initial = new THREE.Box3().setFromObject(model);
-  const size = initial.getSize(new THREE.Vector3());
-  const center = initial.getCenter(new THREE.Vector3());
-  const maxXZ = Math.max(size.x, size.z);
-  const scale = maxXZ > 0 ? WORLD_MAP_MAX_SPAN / maxXZ : 1;
-  model.scale.setScalar(scale);
-  model.position.set(-center.x * scale, -initial.min.y * scale, -center.z * scale);
-  mapRoot.add(model);
-  mapRoot.updateMatrixWorld(true);
+// Build a new 140 m x 140 m woodland arena from lightweight procedural geometry.
+// The old Dust II GLB is no longer loaded or used by collision, spawning, or rendering.
+const FOREST_HALF_SIZE = 70;
+const FOREST_SEGMENTS = 112;
+const forestHeight = (x, z) =>
+  Math.sin(x * 0.075) * 0.72 +
+  Math.cos(z * 0.061) * 0.82 +
+  Math.sin((x + z) * 0.038) * 0.68 +
+  Math.cos((x - z) * 0.027) * 0.42;
 
-  model.traverse((obj) => {
-    if (!obj.isMesh) return;
-    // The imported map's merged GLB bounds are unreliable on some mobile GPUs.
-    // Keep its small set of static map meshes visible instead of culling whole areas.
-    obj.frustumCulled = false;
-    obj.castShadow = false;
-    obj.receiveShadow = false;
-    if (obj.material) {
-      const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
-      materials.forEach((m) => {
-        if (m.map) {
-          m.map.colorSpace = THREE.SRGBColorSpace;
-          m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-        }
-        if (m.emissiveMap) m.emissiveMap.colorSpace = THREE.SRGBColorSpace;
-        m.side = THREE.DoubleSide;
-        // Dust2 surfaces are sunlit, weathered masonry and sand rather than metal.
-        m.roughness = Math.max(m.roughness ?? 1, 0.9);
-        m.metalness = Math.min(m.metalness ?? 0, 0.08);
-      });
-    }
-    mapMeshes.push(obj);
-  });
-
-  const bounds = new THREE.Box3().setFromObject(model);
-  mapBounds = bounds.clone();
-  const scaledSize = bounds.getSize(new THREE.Vector3());
-  // Derive every world-view limit from the imported GLB bounds. No distant
-  // procedural world or geometry beyond this map is rendered or generated.
-  const mapViewDistance = Math.hypot(scaledSize.x, scaledSize.z) + 2;
-  camera.far = mapViewDistance;
-  camera.updateProjectionMatrix();
-  scene.fog.near = mapViewDistance * 0.72;
-  scene.fog.far = mapViewDistance;
-  worldHalf = Math.max(scaledSize.x, scaledSize.z) * 0.5;
-  downRay.set(new THREE.Vector3(0, Math.max(30, scaledSize.y + 20), 0), down);
-  downRay.far = 500;
-  const floorHits = downRay.intersectObjects(mapMeshes, true);
-  mapFloorY = floorHits.length ? floorHits[0].point.y : 0;
-  camera.position.set(0, mapFloorY + 1.7, 0);
-  mapReady = true;
-  initializeSpawnZones();
-  finishLoading('DUST2 READY');
-}, undefined, (error) => {
-  console.error('Dust2 map failed to load:', error);
-  // Do not synthesize a replacement floor, blocks, or training map.
-  // The Dust II GLB is the sole source of world geometry and boundaries.
+function createForestMap() {
   mapRoot.clear();
   mapMeshes = [];
-  mapBounds = null;
-  mapReady = false;
-  finishLoading('DUST2 MAP FAILED TO LOAD');
-});
+  const positions = [];
+  const colors = [];
+  const indices = [];
+  const count = FOREST_SEGMENTS + 1;
+  for (let iz = 0; iz < count; iz++) {
+    const z = -FOREST_HALF_SIZE + (iz / FOREST_SEGMENTS) * FOREST_HALF_SIZE * 2;
+    for (let ix = 0; ix < count; ix++) {
+      const x = -FOREST_HALF_SIZE + (ix / FOREST_SEGMENTS) * FOREST_HALF_SIZE * 2;
+      const y = forestHeight(x, z);
+      positions.push(x, y, z);
+      const variation = Math.sin(x * 0.31 + z * 0.17) * 0.035 + Math.cos(z * 0.23 - x * 0.11) * 0.025;
+      const shade = THREE.MathUtils.clamp(0.82 + variation - Math.max(0, y) * 0.025, 0.68, 0.96);
+      colors.push(0.19 * shade, 0.34 * shade, 0.13 * shade);
+      if (ix < FOREST_SEGMENTS && iz < FOREST_SEGMENTS) {
+        const a = iz * count + ix;
+        const b = a + 1;
+        const c = a + count;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+  }
+  const terrainGeometry = new THREE.BufferGeometry();
+  terrainGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  terrainGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  terrainGeometry.setIndex(indices);
+  terrainGeometry.computeVertexNormals();
+  const terrain = new THREE.Mesh(terrainGeometry, new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 1, metalness: 0
+  }));
+  terrain.name = 'ForestTerrain';
+  terrain.receiveShadow = true;
+  terrain.frustumCulled = false;
+  mapRoot.add(terrain);
+  mapMeshes.push(terrain);
+
+  // Winding packed-earth trail connects the two clear spawn areas.
+  const pathPositions = [];
+  const pathIndices = [];
+  const pathSteps = 180;
+  for (let i = 0; i <= pathSteps; i++) {
+    const z = -FOREST_HALF_SIZE + 5 + (i / pathSteps) * (FOREST_HALF_SIZE * 2 - 10);
+    const centerX = Math.sin(z * 0.052) * 7.5;
+    for (const side of [-1, 1]) {
+      const x = centerX + side * 3.1;
+      pathPositions.push(x, forestHeight(x, z) + 0.035, z);
+    }
+    if (i < pathSteps) {
+      const a = i * 2;
+      pathIndices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+  const pathGeometry = new THREE.BufferGeometry();
+  pathGeometry.setAttribute('position', new THREE.Float32BufferAttribute(pathPositions, 3));
+  pathGeometry.setIndex(pathIndices);
+  pathGeometry.computeVertexNormals();
+  const trail = new THREE.Mesh(pathGeometry, new THREE.MeshStandardMaterial({
+    color: 0x806447, roughness: 1, side: THREE.DoubleSide
+  }));
+  trail.name = 'WindingForestTrail';
+  trail.frustumCulled = false;
+  mapRoot.add(trail);
+  mapMeshes.push(trail);
+
+  let seed = 928374;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x503522, roughness: 1 });
+  const canopyMaterials = [
+    new THREE.MeshStandardMaterial({ color: 0x244d2c, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: 0x315d32, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: 0x3d6838, roughness: 1 })
+  ];
+  const rockMaterial = new THREE.MeshStandardMaterial({ color: 0x686d60, roughness: 1 });
+  const trunkGeometry = new THREE.CylinderGeometry(0.22, 0.38, 1, 7);
+  const canopyGeometry = new THREE.ConeGeometry(1, 2.5, 7);
+  const rockGeometry = new THREE.DodecahedronGeometry(1, 0);
+  const treeCount = 270;
+  for (let i = 0; i < treeCount; i++) {
+    const x = (random() * 2 - 1) * 65;
+    const z = (random() * 2 - 1) * 65;
+    const trailX = Math.sin(z * 0.052) * 7.5;
+    const nearSpawn = Math.hypot(x + 48, z) < 13 || Math.hypot(x - 48, z) < 13;
+    if (Math.abs(x - trailX) < 6.2 || nearSpawn) continue;
+    const groundY = forestHeight(x, z);
+    const height = 4.8 + random() * 3.8;
+    const tree = new THREE.Group();
+    tree.position.set(x, groundY, z);
+    tree.rotation.y = random() * Math.PI * 2;
+    const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+    trunk.position.y = height * 0.31;
+    trunk.scale.set(0.78 + random() * 0.4, height * 0.58, 0.78 + random() * 0.4);
+    trunk.updateMatrix();
+    tree.add(trunk);
+    mapRoot.add(tree);
+    trunk.updateWorldMatrix(true, false);
+    mapMeshes.push(trunk);
+    const canopy = new THREE.Group();
+    canopy.position.set(x, groundY + height * 0.64, z);
+    const layers = 2 + Math.floor(random() * 2);
+    for (let layer = 0; layer < layers; layer++) {
+      const crown = new THREE.Mesh(canopyGeometry, canopyMaterials[Math.floor(random() * canopyMaterials.length)]);
+      crown.position.y = layer * 1.05;
+      crown.scale.set(1.25 + random() * 0.65, 1.0 + random() * 0.35, 1.25 + random() * 0.65);
+      crown.rotation.y = random() * Math.PI;
+      canopy.add(crown);
+    }
+    mapRoot.add(canopy);
+  }
+
+  // Scatter low boulders and fallen timber along the forest floor, away from the trail.
+  for (let i = 0; i < 72; i++) {
+    const x = (random() * 2 - 1) * 63;
+    const z = (random() * 2 - 1) * 63;
+    const trailX = Math.sin(z * 0.052) * 7.5;
+    if (Math.abs(x - trailX) < 5 || Math.hypot(x + 48, z) < 10 || Math.hypot(x - 48, z) < 10) continue;
+    const rock = new THREE.Mesh(rockGeometry, rockMaterial);
+    const scale = 0.35 + random() * 0.85;
+    rock.position.set(x, forestHeight(x, z) + scale * 0.48, z);
+    rock.scale.set(scale * (0.8 + random() * 0.8), scale * 0.65, scale * (0.8 + random() * 0.8));
+    rock.rotation.set(random() * 0.4, random() * Math.PI, random() * 0.4);
+    rock.name = 'ForestRock';
+    mapRoot.add(rock);
+    mapMeshes.push(rock);
+  }
+
+  mapBounds = new THREE.Box3(
+    new THREE.Vector3(-FOREST_HALF_SIZE, -5, -FOREST_HALF_SIZE),
+    new THREE.Vector3(FOREST_HALF_SIZE, 14, FOREST_HALF_SIZE)
+  );
+  worldHalf = FOREST_HALF_SIZE;
+  camera.far = 190;
+  camera.updateProjectionMatrix();
+  scene.fog.near = 112;
+  scene.fog.far = 178;
+  downRay.set(new THREE.Vector3(0, 35, 0), down);
+  downRay.far = 100;
+  const floorHits = downRay.intersectObjects(mapMeshes, false);
+  mapFloorY = floorHits.length ? floorHits[0].point.y : forestHeight(0, 0);
+  camera.position.set(-48, mapFloorY + 1.7, 0);
+  mapReady = true;
+  initializeSpawnZones();
+  finishLoading('FOREST READY');
+}
+
+createForestMap();
 
 let yaw = Math.PI;
 let pitch = 0;
@@ -1262,7 +1354,7 @@ function findSafeSpawn(centerX, centerZ) {
 
 function addSpawnZone(spawn, color) {
   if (!mapBounds) return;
-  // Keep even decorative spawn geometry fully inside the imported map bounds.
+  // Keep decorative spawn markers safely inside the forest boundary.
   const edgeClearance = Math.min(
     spawn.x - mapBounds.min.x, mapBounds.max.x - spawn.x,
     spawn.z - mapBounds.min.z, mapBounds.max.z - spawn.z
@@ -1283,19 +1375,9 @@ function addSpawnZone(spawn, color) {
 }
 
 function initializeSpawnZones() {
-  // CS2 Dust II overview positions (normalized radar coordinates): CT spawn
-  // at 0.62/0.21 and T spawn at 0.39/0.91. Radar Y runs top-to-bottom,
-  // opposite the imported GLB's positive Z direction.
-  const mapWidth = mapBounds.max.x - mapBounds.min.x;
-  const mapDepth = mapBounds.max.z - mapBounds.min.z;
-  const radarToWorld = (u, v) => ({
-    x: mapBounds.min.x + u * mapWidth,
-    z: mapBounds.max.z - v * mapDepth
-  });
-  const ct = radarToWorld(0.62, 0.21);
-  const terrorist = radarToWorld(0.39, 0.91);
-  teamASpawn = findSafeSpawn(ct.x, ct.z) || findSafeSpawn(-worldHalf * .62, 0);
-  teamBSpawn = findSafeSpawn(terrorist.x, terrorist.z) || findSafeSpawn(worldHalf * .62, 0);
+  // Opposing forest-edge camps with a clear trail and woodland between them.
+  teamASpawn = findSafeSpawn(-48, 0) || findSafeSpawn(-42, -8);
+  teamBSpawn = findSafeSpawn(48, 0) || findSafeSpawn(42, 8);
   if (!teamASpawn || !teamBSpawn) {
     console.error('Unable to find two safe opposing spawn locations.');
     finishLoading('MAP LOADED — SPAWN ERROR');
@@ -1692,6 +1774,6 @@ document.querySelector('#enter').addEventListener('click', () => {
   if (!mapReady) return;
   active = true;
   document.querySelector('#start-screen').classList.add('hidden');
-  document.querySelector('#status').textContent = 'DUST2 · LIVE';
+  document.querySelector('#status').textContent = 'FOREST · LIVE';
   requestAnimationFrame(resizeGame);
 });
