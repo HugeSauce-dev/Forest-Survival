@@ -1753,13 +1753,13 @@ function update(dt) {
   camera.rotation.order = 'YXZ';
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
   camera.updateMatrixWorld(true);
-  // Keep the AK in a predictable, centered camera-space socket. The hands
-  // are solved onto the rifle below; never let the animated wrist drag the
-  // entire weapon toward the screen edge.
+  // Place the rifle in the lower-right like a conventional FPS viewmodel,
+  // leaving the center of the screen clear for aiming. The arm rig follows
+  // this same socket, so hands remain attached as the weapon is repositioned.
   weaponViewModel.position.set(
-    THREE.MathUtils.clamp(0.06 + weaponOffsetX + weaponSwayX, -0.16, 0.24),
-    THREE.MathUtils.clamp(-0.24 + weaponOffsetY + weaponSwayY, -0.52, -0.04),
-    THREE.MathUtils.clamp(-0.58 + weaponOffsetZ, -0.95, -0.30)
+    THREE.MathUtils.clamp(0.22 + weaponOffsetX + weaponSwayX, -0.05, 0.42),
+    THREE.MathUtils.clamp(-0.32 + weaponOffsetY + weaponSwayY, -0.62, -0.08),
+    THREE.MathUtils.clamp(-0.55 + weaponOffsetZ, -0.95, -0.30)
   );
   weaponViewModel.rotation.set(-pitch * 0.012 - recoilKick, 0, weaponSwayRoll);
   // Solve the left wrist onto the AK foregrip after the weapon socket has
