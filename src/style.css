@@ -26,3 +26,10 @@
 #debug-panel summary{font-size:11px}
 #debug-panel .debug-actions{display:flex;flex-wrap:wrap}
 #debug-panel .debug-actions button{flex:1;min-width:90px}
+
+#fire-button,#reload-button{position:absolute;right:22px;width:68px;height:68px;padding:0;border-radius:50%;border:2px solid #ffffffbb;background:#8e3e2dcc;color:#fff;font-size:11px;font-weight:900;pointer-events:auto;touch-action:none;box-shadow:0 3px 12px #0007}
+#fire-button{bottom:calc(164px + env(safe-area-inset-bottom))}
+#reload-button{right:104px;bottom:calc(78px + env(safe-area-inset-bottom));width:58px;height:58px;background:#3d4938dd;font-size:9px}
+#fire-button:active,#reload-button:active{transform:scale(.95);filter:brightness(1.25)}
+#ammo{position:absolute;right:24px;bottom:calc(18px + env(safe-area-inset-bottom));font-size:12px;font-weight:900;letter-spacing:1px;text-shadow:0 2px 5px #000;pointer-events:none}
+@media(min-width:800px){#fire-button,#reload-button{width:58px;height:58px}#fire-button{right:28px;bottom:90px}#reload-button{right:100px;bottom:90px}#ammo{right:30px;bottom:55px}}
