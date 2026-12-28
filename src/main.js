@@ -320,6 +320,16 @@ camera.add(weaponViewModel);
 weaponViewModel.visible = true;
 let akModelReady = false;
 let viewBobTime = 0;
+let ammoInMagazine = 30;
+const magazineCapacity = 30;
+let reserveAmmo = 120;
+let lastShotAt = 0;
+let reloadRemaining = 0;
+let recoilKick = 0;
+let muzzleFlashRemaining = 0;
+let muzzleFlash = null;
+let muzzleLight = null;
+let weaponAudioContext = null;
 // Grip sockets are calculated from the imported AK's actual transformed bounds,
 // rather than guessed screen-space coordinates. Both CT wrists use these sockets.
 const rightGripTarget = new THREE.Vector3();
@@ -333,6 +343,28 @@ const rifle = new THREE.Group();
 rifle.position.set(0, -0.015, -0.22);
 rifle.rotation.set(0, 0, 0);
 weaponGrip.add(rifle);
+
+// Camera-space muzzle flash and light are kept separate from the imported GLB
+// so the AK asset remains untouched and the effect works with its original materials.
+muzzleFlash = new THREE.Group();
+const flashCore = new THREE.Mesh(
+  new THREE.SphereGeometry(0.075, 8, 6),
+  new THREE.MeshBasicMaterial({ color: 0xffe4a1, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false })
+);
+const flashFlare = new THREE.Mesh(
+  new THREE.ConeGeometry(0.085, 0.34, 8),
+  new THREE.MeshBasicMaterial({ color: 0xff9b32, transparent: true, opacity: 0.82, depthTest: false, depthWrite: false })
+);
+flashFlare.rotation.x = -Math.PI / 2;
+flashFlare.position.z = -0.14;
+muzzleFlash.add(flashCore, flashFlare);
+muzzleFlash.position.set(0.015, -0.01, -0.88);
+muzzleFlash.visible = false;
+muzzleFlash.traverse(node => { if (node.isMesh) node.renderOrder = 40; });
+weaponViewModel.add(muzzleFlash);
+muzzleLight = new THREE.PointLight(0xffa34d, 0, 2.2, 2);
+muzzleLight.position.copy(muzzleFlash.position);
+weaponViewModel.add(muzzleLight);
 
 async function loadAKViewModel() {
   try {
@@ -462,6 +494,61 @@ async function loadAKViewModel() {
 
 
 loadAKViewModel();
+
+function updateAmmoHud() {
+  const hud = document.querySelector('#ammo');
+  if (hud) hud.textContent = reloadRemaining > 0 ? 'RELOADING…' : String(ammoInMagazine).padStart(2, '0') + ' / ' + String(reserveAmmo).padStart(3, '0');
+}
+
+function playWeaponSound(reload = false) {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    weaponAudioContext ||= new AudioContextClass();
+    if (weaponAudioContext.state === 'suspended') weaponAudioContext.resume();
+    const ctx = weaponAudioContext;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(reload ? 950 : 1800, now);
+    osc.type = reload ? 'triangle' : 'sawtooth';
+    osc.frequency.setValueAtTime(reload ? 190 : 95, now);
+    osc.frequency.exponentialRampToValueAtTime(reload ? 75 : 42, now + (reload ? 0.16 : 0.085));
+    gain.gain.setValueAtTime(reload ? 0.055 : 0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (reload ? 0.19 : 0.11));
+    osc.connect(filter).connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + (reload ? 0.2 : 0.12));
+  } catch (error) {
+    console.warn('Weapon audio unavailable:', error);
+  }
+}
+
+function reloadAK() {
+  if (!active || reloadRemaining > 0 || ammoInMagazine === magazineCapacity || reserveAmmo <= 0) return;
+  reloadRemaining = 1.45;
+  playWeaponSound(true);
+  updateAmmoHud();
+}
+
+function fireAK() {
+  if (!active || !akModelReady || reloadRemaining > 0) return;
+  const now = performance.now();
+  if (now - lastShotAt < 105) return;
+  if (ammoInMagazine <= 0) { reloadAK(); return; }
+  lastShotAt = now;
+  ammoInMagazine--;
+  recoilKick = Math.min(0.13, recoilKick + 0.075);
+  muzzleFlashRemaining = 0.055;
+  muzzleFlash.visible = true;
+  muzzleLight.intensity = 2.8;
+  playWeaponSound(false);
+  updateAmmoHud();
+}
+
+updateAmmoHud();
 
 // CS2 Counter-Terrorist playable rig. The source CT has a detailed tactical
 // uniform, gloves and finger joints. Retarget the shared animation packs onto
@@ -1194,6 +1281,21 @@ async function loadPlayableCharacter() {
 loadPlayableCharacter();
 
 
+const fireButton = document.querySelector('#fire-button');
+const reloadButton = document.querySelector('#reload-button');
+if (fireButton) fireButton.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  fireButton.setPointerCapture?.(event.pointerId);
+  fireAK();
+});
+if (reloadButton) reloadButton.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  reloadButton.setPointerCapture?.(event.pointerId);
+  reloadAK();
+});
+window.addEventListener('keydown', (event) => {
+  if (event.code === 'KeyR') reloadAK();
+});
 const jumpButton = document.querySelector('#jump-button');
 if (jumpButton) {
   jumpButton.addEventListener('pointerdown', (e) => {
@@ -1232,6 +1334,7 @@ zone.addEventListener('pointercancel', release);
 
 let lookId = null, lastX = 0, lastY = 0;
 renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (e.button === 0 && !('ontouchstart' in window)) fireAK();
   if (!active || e.clientX < innerWidth * 0.38) return;
   lookId = e.pointerId; lastX = e.clientX; lastY = e.clientY;
   try { renderer.domElement.setPointerCapture(e.pointerId); } catch {}
@@ -1480,6 +1583,19 @@ function getWallSafeCameraPosition(x, y, z) {
 }
 
 function update(dt) {
+  if (reloadRemaining > 0) {
+    reloadRemaining = Math.max(0, reloadRemaining - dt);
+    if (reloadRemaining === 0) {
+      const loaded = Math.min(magazineCapacity - ammoInMagazine, reserveAmmo);
+      ammoInMagazine += loaded;
+      reserveAmmo -= loaded;
+      updateAmmoHud();
+    }
+  }
+  recoilKick = Math.max(0, recoilKick - dt * 0.72);
+  muzzleFlashRemaining = Math.max(0, muzzleFlashRemaining - dt);
+  if (muzzleFlash) muzzleFlash.visible = muzzleFlashRemaining > 0;
+  if (muzzleLight) muzzleLight.intensity = muzzleFlashRemaining > 0 ? 2.8 * (muzzleFlashRemaining / 0.055) : 0;
   if (!active || !mapReady || debugPaused) return;
   const wasGrounded = grounded;
   // CS2-style ground movement: analog input controls requested speed,
@@ -1636,7 +1752,7 @@ function update(dt) {
     THREE.MathUtils.clamp(-0.24 + weaponOffsetY + weaponSwayY, -0.52, -0.04),
     THREE.MathUtils.clamp(-0.58 + weaponOffsetZ, -0.95, -0.30)
   );
-  weaponViewModel.rotation.set(-pitch * 0.012, 0, weaponSwayRoll);
+  weaponViewModel.rotation.set(-pitch * 0.012 - recoilKick, 0, weaponSwayRoll);
   // Solve the left wrist onto the AK foregrip after the weapon socket has
   // reached its animated right-hand position.
   camera.updateMatrixWorld(true);
