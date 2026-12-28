@@ -33,3 +33,16 @@
 #fire-button:active,#reload-button:active{transform:scale(.95);filter:brightness(1.25)}
 #ammo{position:absolute;right:24px;bottom:calc(18px + env(safe-area-inset-bottom));font-size:12px;font-weight:900;letter-spacing:1px;text-shadow:0 2px 5px #000;pointer-events:none}
 @media(min-width:800px){#fire-button,#reload-button{width:58px;height:58px}#fire-button{right:28px;bottom:90px}#reload-button{right:100px;bottom:90px}#ammo{right:30px;bottom:55px}}
+
+/* Desktop FPS layout: use keyboard and captured mouse instead of touch controls. */
+@media (pointer:fine) and (min-width:800px){
+  #stick-zone,#jump-button,#fire-button,#reload-button,#look-hint{display:none!important}
+  #ammo{right:28px;bottom:24px;padding:9px 12px;border:1px solid #ffffff55;border-radius:7px;background:#101914b8;font-size:14px}
+  #hud{font-size:12px;padding:18px 22px}
+  #start-screen .start-card{width:min(500px,90vw);padding:38px 36px}
+  #start-screen small{font-size:10px;line-height:1.8}
+  #game canvas{cursor:crosshair}
+}
+@media (pointer:fine) and (max-width:799px){
+  #stick-zone,#jump-button,#fire-button,#reload-button,#look-hint{display:none!important}
+}
