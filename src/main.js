@@ -1292,6 +1292,8 @@ loadPlayableCharacter();
 
 const fireButton = document.querySelector('#fire-button');
 const reloadButton = document.querySelector('#reload-button');
+const desktopKeys = new Set();
+const isDesktopInput = () => !('ontouchstart' in window) || window.matchMedia('(pointer:fine)').matches;
 if (fireButton) fireButton.addEventListener('pointerdown', (event) => {
   event.preventDefault();
   fireButton.setPointerCapture?.(event.pointerId);
@@ -1303,7 +1305,21 @@ if (reloadButton) reloadButton.addEventListener('pointerdown', (event) => {
   reloadAK();
 });
 window.addEventListener('keydown', (event) => {
-  if (event.code === 'KeyR') reloadAK();
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) return;
+  if (['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(event.code) && active) event.preventDefault();
+  desktopKeys.add(event.code);
+  if (event.code === 'KeyR' && !event.repeat) reloadAK();
+  if (event.code === 'Space' && active && !event.repeat) jumpRequested = true;
+});
+window.addEventListener('keyup', (event) => desktopKeys.delete(event.code));
+window.addEventListener('blur', () => desktopKeys.clear());
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement !== renderer.domElement) desktopKeys.delete('MouseLook');
+});
+document.addEventListener('mousemove', (event) => {
+  if (!active || document.pointerLockElement !== renderer.domElement) return;
+  yaw -= event.movementX * lookSensitivity;
+  pitch = THREE.MathUtils.clamp(pitch - event.movementY * pitchSensitivity, -1.08, 1.08);
 });
 const jumpButton = document.querySelector('#jump-button');
 if (jumpButton) {
@@ -1343,8 +1359,17 @@ zone.addEventListener('pointercancel', release);
 
 let lookId = null, lastX = 0, lastY = 0;
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  if (e.button === 0 && !('ontouchstart' in window)) fireAK();
-  if (!active || e.clientX < innerWidth * 0.38) return;
+  if (!active) return;
+  if (isDesktopInput()) {
+    // First canvas click captures the mouse; subsequent left clicks fire.
+    if (document.pointerLockElement !== renderer.domElement) {
+      renderer.domElement.requestPointerLock?.();
+      return;
+    }
+    if (e.button === 0) fireAK();
+    return;
+  }
+  if (e.clientX < innerWidth * 0.38) return;
   lookId = e.pointerId; lastX = e.clientX; lastY = e.clientY;
   try { renderer.domElement.setPointerCapture(e.pointerId); } catch {}
 });
@@ -1612,6 +1637,12 @@ function update(dt) {
   // applies strong ground friction. Air steering is deliberately weaker.
   let sx = moveX;
   let sy = moveY;
+  // Desktop keyboard movement feeds the same acceleration/collision system as
+  // the mobile virtual stick, so both platforms share identical physics.
+  if (isDesktopInput()) {
+    sx += (desktopKeys.has('KeyD') || desktopKeys.has('ArrowRight') ? 1 : 0) - (desktopKeys.has('KeyA') || desktopKeys.has('ArrowLeft') ? 1 : 0);
+    sy += (desktopKeys.has('KeyS') || desktopKeys.has('ArrowDown') ? 1 : 0) - (desktopKeys.has('KeyW') || desktopKeys.has('ArrowUp') ? 1 : 0);
+  }
   const inputLength = Math.hypot(sx, sy);
   const inputMagnitude = Math.min(1, inputLength);
   if (inputLength > 1) { sx /= inputLength; sy /= inputLength; }
@@ -1901,5 +1932,6 @@ document.querySelector('#enter').addEventListener('click', () => {
   active = true;
   document.querySelector('#start-screen').classList.add('hidden');
   document.querySelector('#status').textContent = 'FOREST · LIVE';
+  if (isDesktopInput()) renderer.domElement.requestPointerLock?.();
   requestAnimationFrame(resizeGame);
 });
