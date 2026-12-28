@@ -46,3 +46,9 @@
 @media (pointer:fine) and (max-width:799px){
   #stick-zone,#jump-button,#fire-button,#reload-button,#look-hint{display:none!important}
 }
+
+.desktop-help{display:none}
+@media (pointer:fine){
+  .mobile-help{display:none}
+  .desktop-help{display:block}
+}
