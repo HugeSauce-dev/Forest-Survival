@@ -67,9 +67,15 @@ renderer.domElement.addEventListener('webglcontextrestored', () => {
   finishLoading(mapReady ? 'FOREST READY' : 'GROWING FOREST…');
 });
 
-scene.add(new THREE.HemisphereLight(0xf2f5f4, 0x8a6848, 1.85));
+const hemisphereLight = new THREE.HemisphereLight(0xf2f5f4, 0x8a6848, 1.85);
+// The FPS weapon is rendered on layer 1 by a dedicated viewmodel camera.
+// Enable both scene lights on that layer too, otherwise the imported AK is
+// rendered with no illumination and appears completely black.
+hemisphereLight.layers.enable(1);
+scene.add(hemisphereLight);
 const sun = new THREE.DirectionalLight(0xffe8ca, 2.35);
 sun.position.copy(forestSun).multiplyScalar(120);
+sun.layers.enable(1);
 scene.add(sun);
 
 const mapRoot = new THREE.Group();
