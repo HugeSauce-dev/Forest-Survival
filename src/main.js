@@ -396,13 +396,16 @@ async function loadAKViewModel() {
       const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
       materials.forEach((mat) => {
         if (!mat) return;
-        // The AK viewmodel must render in front of the world geometry.
-        mat.depthTest = false;
-        mat.depthWrite = false;
-        mat.side = THREE.DoubleSide;
-        // The source rifle's albedo is unusually underexposed on mobile.
-        // Lift its base tint without replacing its texture/detail maps.
-        if (mat.color) mat.color.multiplyScalar(1.32);
+        // Keep the rifle's real surface depth: disabling depth testing or
+        // drawing both sides makes the far wall of the receiver/barrel show
+        // through the near wall, so the gun looks hollow.
+        mat.depthTest = true;
+        mat.depthWrite = true;
+        mat.side = THREE.FrontSide;
+        mat.transparent = false;
+        mat.opacity = 1;
+        // Lift the source albedo slightly without replacing its texture maps.
+        if (mat.color) mat.color.multiplyScalar(1.12);
         if (mat.emissive) {
           mat.emissive.setRGB(0.025, 0.025, 0.025);
           mat.emissiveIntensity = Math.max(mat.emissiveIntensity || 1, 0.45);
