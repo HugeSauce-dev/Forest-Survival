@@ -276,7 +276,8 @@ function createForestMap() {
   finishLoading('FOREST READY');
 }
 
-createForestMap();
+// Run after player/camera state declarations are initialized.
+queueMicrotask(createForestMap);
 
 let yaw = Math.PI;
 let pitch = 0;
