@@ -161,7 +161,8 @@ function createBunker() {
     box(b,'Fluorescent diffuser',-2.8,-0.105,z,1.92,0.035,0.25,emissive);
     const stripLight=new THREE.PointLight(0xffd49a,1.1,7,2);stripLight.position.set(-2.8,-0.35,z);b.add(stripLight);
   }
-\n  // Storage crates and a workbench.
+
+  // Storage crates and a workbench.
   box(b,'Workbench top',-4.9,-2.55,-3.7,2.7,0.16,1.05,wood,true);
   for(const x of [-6,-3.8]) for(const z of [-4.05,-3.35]) box(b,'Workbench leg',x,-3.25,z,0.12,1.25,0.12,steel);
   for(let i=0;i<3;i++){ const x=-5.9+i*1.05; box(b,'Storage crate',x,-3.62,2.8,0.88,0.72,0.8,wood,true); box(b,'Crate band',x,-3.62,2.38,0.08,0.72,0.04,rust); }
@@ -234,7 +235,8 @@ function createBunker() {
     wallBulb.position.set(-1.71,-1.2+(z-6.7)*0.34,z);stair.add(wallBulb);
     const wallLight=new THREE.PointLight(0xffb96b,0.55,4,2);wallLight.position.set(-1.45,-1.2+(z-6.7)*0.34,z);stair.add(wallLight);
   }
-\n  // Stairwell light and warning signs.
+
+  // Stairwell light and warning signs.
   addLamp(stair,0,1.65,7.2);
   box(stair,'Warning sign',-1.78,0.55,10.3,0.05,0.65,1.0,rust);
   return b;
