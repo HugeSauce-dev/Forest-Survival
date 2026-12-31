@@ -256,7 +256,8 @@ const concreteSurface=makeConcreteSurface(173,2.5,1.4);
 concrete.map=concreteSurface.map;concrete.bumpMap=concreteSurface.bump;concrete.bumpScale=0.075;
 concrete.color.set(0xffffff);concrete.roughness=0.96;concrete.needsUpdate=true;
 concreteDark.map=makeGrungeTexture('#454944',291,2,1); concreteDark.color.set(0xffffff); concreteDark.needsUpdate=true;
-const bunkerFloorSurface=makeBunkerFloorSurface(811,3.2,2.2);\nfloorMat.map=bunkerFloorSurface.map; floorMat.bumpMap=bunkerFloorSurface.bump; floorMat.bumpScale=0.055; floorMat.color.set(0xffffff); floorMat.roughness=0.98; floorMat.needsUpdate=true;
+const bunkerFloorSurface=makeBunkerFloorSurface(811,3.2,2.2);
+floorMat.map=bunkerFloorSurface.map; floorMat.bumpMap=bunkerFloorSurface.bump; floorMat.bumpScale=0.055; floorMat.color.set(0xffffff); floorMat.roughness=0.98; floorMat.needsUpdate=true;
 steel.map=makeGrungeTexture('#303b3e',451,2,1); steel.color.set(0xffffff); steel.needsUpdate=true;
 dirt.map=makeGrungeTexture('#514638',913,8,8); dirt.color.set(0xffffff); dirt.needsUpdate=true;
 
