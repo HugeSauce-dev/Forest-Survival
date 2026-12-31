@@ -74,7 +74,81 @@ function makeGrungeTexture(base, seed, repeatX=2, repeatY=2) {
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(repeatX,repeatY);tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
   return tex;
 }
-concrete.map=makeGrungeTexture('#77766e',173,2.5,1.4); concrete.color.set(0xffffff); concrete.needsUpdate=true;
+// Poured-concrete surface: layered mineral grain, casting variation, runoff and fine damage.
+function makeConcreteSurface(seed, repeatX=2.5, repeatY=1.4) {
+  const size=1024;
+  const canvas=document.createElement('canvas'); canvas.width=canvas.height=size;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#77766e'; ctx.fillRect(0,0,size,size);
+  let state=seed>>>0;
+  const rand=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296;};
+  // Broad cloudy patches from overlapping translucent mineral washes.
+  for(let i=0;i<180;i++){
+    const x=rand()*size,y=rand()*size,r=18+rand()*115;
+    const g=rand()>.48?205:35;
+    const grad=ctx.createRadialGradient(x,y,0,x,y,r);
+    grad.addColorStop(0,`rgba(${g},${g},${g-5},${0.025+rand()*0.075})`);
+    grad.addColorStop(1,'rgba(30,32,29,0)');
+    ctx.fillStyle=grad;ctx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  // Fine sand and exposed aggregate.
+  for(let i=0;i<26000;i++){
+    const x=rand()*size,y=rand()*size,r=0.35+rand()*2.1;
+    const light=rand()>.52;
+    ctx.fillStyle=light?`rgba(211,207,190,${0.035+rand()*0.13})`:`rgba(24,27,25,${0.035+rand()*0.14})`;
+    ctx.beginPath();ctx.ellipse(x,y,r,r*(0.45+rand()),rand()*Math.PI,0,Math.PI*2);ctx.fill();
+  }
+  // Porous pinholes and shallow casting voids.
+  for(let i=0;i<420;i++){
+    const x=rand()*size,y=rand()*size,r=0.7+rand()*3.4;
+    ctx.fillStyle='rgba(24,27,25,'+(0.08+rand()*0.16)+')';
+    ctx.beginPath();ctx.ellipse(x,y,r,r*(0.5+rand()),rand()*Math.PI,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='rgba(205,201,185,0.12)';ctx.fillRect(x-r*0.4,y-r*0.55,Math.max(1,r*0.45),1);
+  }
+  // Subtle vertical damp and dirt runoff marks.
+  for(let i=0;i<58;i++){
+    const x=rand()*size,y=rand()*size,w=1+rand()*8,h=28+rand()*210;
+    const grad=ctx.createLinearGradient(x,y,x+w,y+h);
+    grad.addColorStop(0,'rgba(31,32,28,0)');
+    grad.addColorStop(0.35,`rgba(35,34,29,${0.035+rand()*0.08})`);
+    grad.addColorStop(1,'rgba(31,32,28,0)');
+    ctx.fillStyle=grad;ctx.fillRect(x,y,w,h);
+  }
+  // Hairline shrinkage cracks with tiny branching fractures.
+  for(let i=0;i<24;i++){
+    let x=rand()*size,y=rand()*size;
+    ctx.beginPath();ctx.moveTo(x,y);
+    const steps=5+Math.floor(rand()*12);
+    for(let j=0;j<steps;j++){
+      x+=(rand()-.5)*18;y+=3+rand()*15;ctx.lineTo(x,y);
+      if(j>2&&rand()>.72){
+        ctx.moveTo(x,y);ctx.lineTo(x+(rand()-.5)*15,y+5+rand()*12);ctx.moveTo(x,y);
+      }
+    }
+    ctx.strokeStyle='rgba(28,29,26,0.22)';ctx.lineWidth=0.7+rand()*0.55;ctx.stroke();
+    ctx.strokeStyle='rgba(195,190,174,0.12)';ctx.lineWidth=0.45;ctx.stroke();
+  }
+  const map=new THREE.CanvasTexture(canvas);
+  map.colorSpace=THREE.SRGBColorSpace;
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(repeatX,repeatY);
+  map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  // A separate greyscale relief layer gives the surface real light-catching depth.
+  const relief=document.createElement('canvas');relief.width=relief.height=size;
+  const rctx=relief.getContext('2d');
+  rctx.fillStyle='#808080';rctx.fillRect(0,0,size,size);
+  for(let i=0;i<18000;i++){
+    const x=rand()*size,y=rand()*size,r=0.4+rand()*2.6,v=rand()>.5?rand()*75:180+rand()*75;
+    rctx.fillStyle=`rgba(${v},${v},${v},${0.12+rand()*0.3})`;
+    rctx.beginPath();rctx.arc(x,y,r,0,Math.PI*2);rctx.fill();
+  }
+  const bump=new THREE.CanvasTexture(relief);
+  bump.wrapS=bump.wrapT=THREE.RepeatWrapping;bump.repeat.set(repeatX,repeatY);
+  bump.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+  return {map,bump};
+}
+const concreteSurface=makeConcreteSurface(173,2.5,1.4);
+concrete.map=concreteSurface.map;concrete.bumpMap=concreteSurface.bump;concrete.bumpScale=0.075;
+concrete.color.set(0xffffff);concrete.roughness=0.96;concrete.needsUpdate=true;
 concreteDark.map=makeGrungeTexture('#454944',291,2,1); concreteDark.color.set(0xffffff); concreteDark.needsUpdate=true;
 floorMat.map=makeGrungeTexture('#575a53',811,3,2); floorMat.color.set(0xffffff); floorMat.needsUpdate=true;
 steel.map=makeGrungeTexture('#303b3e',451,2,1); steel.color.set(0xffffff); steel.needsUpdate=true;
