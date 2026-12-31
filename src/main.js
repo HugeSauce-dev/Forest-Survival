@@ -486,6 +486,9 @@ function createSurface() {
     }
   }
   for(let iz=0;iz<terrainN;iz++)for(let ix=0;ix<terrainN;ix++){
+    const x=terrainMin+(ix+0.5)*terrainStep,z=terrainMin+(iz+0.5)*terrainStep;
+    // Keep a clean, open cut above the stairwell and entrance.
+    if(Math.abs(x)<2.75&&z>6.0&&z<18.6)continue;
     const a=iz*(terrainN+1)+ix,b=a+1,c=a+terrainN+1,d=c+1;
     terrainIdx.push(a,c,b,b,c,d);
   }
