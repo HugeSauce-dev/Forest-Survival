@@ -467,19 +467,22 @@ const terrainHeight=(x,z)=>{
     +0.16*Math.sin(x*0.13)*Math.cos(z*0.105)
     +0.055*Math.sin(x*0.34+z*0.19)*Math.cos(z*0.29-x*0.21);
   // A broad, uneven hillside buries the bunker roof beneath several metres of soil.
-  const mainHillside=4.15*Math.exp(-((x/18.5)**2)-((z/19.5)**2));
-  const rearRidge=1.05*Math.exp(-((x/31)**2)-(((z+16)/25)**2));
-  const sideShoulder=0.72*Math.exp(-((x/34)**2)-(((z-2)/32)**2));
-  // Lower the ground along the approach so the concrete stair trench opens naturally.
-  const approachCut=3.15*Math.exp(-((x/6.2)**2)-(((z-15.4)/8.2)**2));
-  return Math.max(0.12,0.42+rolling+mainHillside+rearRidge+sideShoulder-approachCut);
+  // A pronounced, asymmetrical earth mound rises over the bunker roof,
+  // blending into broad shoulders and a higher rear ridge rather than a flat plane.
+  const mainHillside=6.8*Math.exp(-((x/16.5)**2)-((z/19.0)**2));
+  const nearShoulder=2.15*Math.exp(-((x/29)**2)-(((z-1.5)/34)**2));
+  const rearRidge=2.35*Math.exp(-((x/34)**2)-(((z+25)/22)**2));
+  const sideShoulder=1.35*Math.exp(-(((Math.abs(x)-25)/17)**2)-(((z+1)/38)**2));
+  // A deliberately deep, wide cut keeps the concrete stair approach exposed.
+  const approachCut=5.2*Math.exp(-((x/6.4)**2)-(((z-15.4)/8.8)**2));
+  return Math.max(0.16,0.30+rolling+mainHillside+nearShoulder+rearRidge+sideShoulder-approachCut);
 };
 
 function createSurface() {
   const s=new THREE.Group(); s.name='Wasteland surface'; world.add(s);
   // The raised hillside is a continuous thick soil landform, with only the
   // reinforced stairwell access trench cut through its front slope.
-  const terrainMin=-90,terrainMax=90,terrainN=240;
+  const terrainMin=-90,terrainMax=90,terrainN=320;
   const step=(terrainMax-terrainMin)/terrainN;
   const bottom=-5.35;
   // Exact grid-aligned opening: x=-3.75..3.75, z=6.75..18.0.
