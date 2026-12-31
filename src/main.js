@@ -566,22 +566,44 @@ function createSurface() {
   // The sculpted terrain above now forms the hillside cover; do not add a
   // second solid cap over the stairs.
 
-  // Concrete wing walls frame the stair opening like a compact hidden shelter.
+  // Reinforced retaining walls form a continuous, recessed entrance trench.
+  // Their inner faces align with the stair shaft and their tops sit above the
+  // surrounding soil, preventing the hillside from spilling into the walkway.
   for(const side of [-1,1]){
-    const wing=box(s,'Angled hillside retaining wing',side*3.0,0.82,11.8,0.34,1.8,5.8,concrete,true);
-    wing.rotation.y=side*0.16;
-    box(s,'Retaining wall coping',side*3.0,1.78,11.8,0.48,0.14,5.9,steelEdge);
-    for(let j=0;j<5;j++){
-      const seam=box(s,'Retaining wall construction joint',side*3.0,0.82,9.4+j*1.0,0.36,1.78,0.025,concreteDark);
+    const wing=box(s,'Angled hillside retaining wing',side*2.98,0.78,12.15,0.42,2.05,7.25,concrete,true);
+    wing.rotation.y=side*0.10;
+    box(s,'Retaining wall coping',side*2.98,1.86,12.15,0.56,0.16,7.35,steelEdge);
+    box(s,'Retaining wall inner plinth',side*2.72,0.28,12.15,0.10,0.48,6.85,concreteDark);
+    for(let j=0;j<7;j++){
+      box(s,'Retaining wall construction joint',side*2.76,0.78,8.95+j*1.0,0.025,1.82,0.035,concreteDark);
+    }
+    // Drainage scuppers let rainwater escape rather than collect in the shaft.
+    for(let j=0;j<3;j++){
+      box(s,'Retaining wall drain outlet',side*2.74,0.12,10.0+j*1.65,0.035,0.12,0.34,black);
     }
   }
-  // The stairwell is an open, recessed surface entrance rather than a hatch.
+  // A heavy concrete portal frames the outer airlock door and joins the
+  // retaining walls. The clear opening remains wide enough for the player.
+  box(s,'Entrance portal left pier',-2.04,0.83,16.88,0.34,2.0,0.48,concrete,true);
+  box(s,'Entrance portal right pier',2.04,0.83,16.88,0.34,2.0,0.48,concrete,true);
+  box(s,'Entrance portal reinforced lintel',0,1.92,16.88,4.42,0.34,0.52,concreteDark);
+  box(s,'Entrance portal steel lintel facing',0,1.78,17.16,2.42,0.12,0.08,steelEdge);
+  // Level concrete apron joins the airlock threshold to the wasteland path.
+  box(s,'Bunker entrance concrete apron',0,-0.11,18.65,4.35,0.22,3.35,concreteDark,false);
+  box(s,'Apron worn concrete surface',0,0.005,18.65,4.08,0.025,3.08,concrete,false);
+  for(const side of [-1,1]){
+    box(s,'Apron steel drainage channel',side*1.72,0.025,18.65,0.12,0.035,2.85,black);
+    for(let j=0;j<12;j++)box(s,'Apron drain grate',side*1.72,0.047,17.32+j*0.23,0.07,0.018,0.13,steelEdge);
+    for(let j=0;j<5;j++)box(s,'Apron edge hazard stripe',side*1.48,0.025,17.55+j*0.38,0.08,0.025,0.19,rust);
+  }
+  // The approach stays unobstructed; debris is pushed out onto the shoulders.
   box(s,'Entrance warning placard',-2.42,1.62,13.0,0.06,0.58,0.92,rust);
-  // Scattered fractured concrete and rusted scrap around the exposed threshold.
-  for(let i=0;i<16;i++){
-    const x=(Math.random()-0.5)*8.5,z=14+Math.random()*5;
-    const shard=new THREE.Mesh(new THREE.DodecahedronGeometry(0.2+Math.random()*0.38,0),rubble);
-    shard.position.set(x,0.12,z);shard.rotation.set(Math.random(),Math.random(),Math.random());shard.castShadow=true;s.add(shard);
+  for(let i=0;i<12;i++){
+    const side=i%2===0?-1:1;
+    const x=side*(3.45+Math.random()*1.6),z=9.5+Math.random()*9.0;
+    const shard=new THREE.Mesh(new THREE.DodecahedronGeometry(0.18+Math.random()*0.3,0),rubble);
+    shard.position.set(x,terrainHeight(x,z)+0.08,z);
+    shard.rotation.set(Math.random(),Math.random(),Math.random());shard.castShadow=true;s.add(shard);
   }
 
   return s;
