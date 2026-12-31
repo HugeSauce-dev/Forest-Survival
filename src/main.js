@@ -460,14 +460,23 @@ function createSurface() {
   // Sculpted wasteland terrain. The raised central ridge buries the bunker
   // roof; a narrow cut remains open above the concrete stair shaft and airlock.
   const terrainHeight=(x,z)=>{
-    const rolling=0.34*Math.sin(x*0.052+z*0.031)+0.25*Math.cos(z*0.078-x*0.037)+0.14*Math.sin(x*0.145)*Math.cos(z*0.12);
-    const bunkerCover=1.05*Math.exp(-((x/13.5)**2)-((z/10.5)**2));
-    const approachCut=1.55*Math.exp(-((x/4.8)**2)-(((z-14.2)/6.2)**2));
-    return Math.max(0.02,1.38+rolling+bunkerCover-approachCut);
+    // Broad, overlapping ridges plus smaller erosion undulations keep the
+    // surface from reading as a flat plane or a single smooth dome.
+    const rolling=0.52*Math.sin(x*0.043+z*0.027)
+      +0.34*Math.cos(z*0.061-x*0.033)
+      +0.19*Math.sin(x*0.115)*Math.cos(z*0.092)
+      +0.075*Math.sin(x*0.31+z*0.22)*Math.cos(z*0.27-x*0.18);
+    // A continuous raised ridge directly above the bunker footprint gives
+    // the roof a substantial layer of soil instead of merely touching it.
+    const bunkerCover=2.05*Math.exp(-((x/12.8)**2)-((z/10.2)**2));
+    const shoulder=0.62*Math.exp(-((x/19)**2)-(((z-1.5)/18)**2));
+    // Keep the stairwell approach recessed so the complete stair run remains open.
+    const approachCut=1.85*Math.exp(-((x/5.0)**2)-(((z-14.0)/6.3)**2));
+    return Math.max(0.04,1.18+rolling+bunkerCover+shoulder-approachCut);
   };
   const terrainGeo=new THREE.BufferGeometry();
   const terrainPos=[],terrainUv=[],terrainIdx=[];
-  const terrainN=120,terrainMin=-90,terrainMax=90,terrainStep=(terrainMax-terrainMin)/terrainN;
+  const terrainN=160,terrainMin=-90,terrainMax=90,terrainStep=(terrainMax-terrainMin)/terrainN;
   for(let iz=0;iz<=terrainN;iz++){
     const z=terrainMin+iz*terrainStep;
     for(let ix=0;ix<=terrainN;ix++){
@@ -486,7 +495,9 @@ function createSurface() {
   terrainGeo.setAttribute('position',new THREE.Float32BufferAttribute(terrainPos,3));
   terrainGeo.setAttribute('uv',new THREE.Float32BufferAttribute(terrainUv,2));
   terrainGeo.setIndex(terrainIdx);terrainGeo.computeVertexNormals();
-  const terrain=new THREE.Mesh(terrainGeo,dirt);
+  const terrainMat=new THREE.MeshStandardMaterial({map:dirt.map,color:0xb2a58a,roughness:1.0,side:THREE.DoubleSide});
+  terrainMat.map.repeat.set(15,15);
+  const terrain=new THREE.Mesh(terrainGeo,terrainMat);
   terrain.name='Rolling buried wasteland terrain';terrain.receiveShadow=true;terrain.castShadow=true;s.add(terrain);
   for(let i=0;i<18;i++){
     const x=(Math.random()-0.5)*95, z=18+Math.random()*82;
