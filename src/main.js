@@ -203,7 +203,38 @@ function createBunker() {
     for(let k=0;k<6;k++){const a=k*Math.PI/3;box(wheel,'Door locking wheel spoke',Math.cos(a)*0.18,Math.sin(a)*0.18,0,0.045,0.32,0.045,steelEdge).rotation.z=-a;}
   }
 
-  // Stairwell light and warning signs.
+
+  // Heavy entrance portal: layered armored frame, recessed bolts and concrete cap.
+  box(stair,'Outer portal concrete header',0,2.02,11.72,4.65,0.42,1.05,concreteDark);
+  box(stair,'Portal steel fascia',0,1.78,11.88,3.75,0.12,0.22,steelEdge);
+  for(const x of [-1.82,1.82]){
+    box(stair,'Portal vertical armored trim',x,0.1,11.78,0.16,3.45,0.24,steelEdge);
+    for(let y=-1.35;y<=1.35;y+=0.45){
+      cylinder(stair,x,y,11.62,0.045,0.045,0.08,black,8).rotation.x=Math.PI/2;
+    }
+    box(stair,'Concrete corner buttress',x*1.18,0.2,11.95,0.42,2.3,0.72,concrete);
+  }
+  // Weather seals, threshold plate and heavy floor guide.
+  box(stair,'Blast door threshold',0,-1.53,11.52,3.2,0.16,0.55,steelEdge,true);
+  for(let i=0;i<12;i++) box(stair,'Threshold grip ridge',-1.42+i*0.258,-1.435,11.52,0.035,0.025,0.43,black);
+  // Small red emergency beacons and industrial wall lights.
+  for(const x of [-1.25,1.25]){
+    const beaconMat=new THREE.MeshStandardMaterial({color:0x7f2119,emissive:0x6d1008,emissiveIntensity:1.2,roughness:0.35});
+    const beacon=box(stair,'Emergency beacon',x,1.45,11.72,0.22,0.18,0.12,beaconMat);
+    const glow=new THREE.PointLight(0xff3218,0.45,3,2);glow.position.set(x,1.35,11.65);stair.add(glow);
+  }
+  // Stair edge strips and wall-mounted landing lights improve depth cues.
+  for(let i=0;i<stepCount;i++){
+    const z=stairStartZ+i*run, y=-4.0+i*rise+0.255;
+    box(stair,'Stair anti-slip strip',0,y,z-0.19,3.25,0.025,0.045,black);
+  }
+  for(const z of [6.7,8.8,10.8]){
+    box(stair,'Stairwell wall light cage',-1.79,-1.2+(z-6.7)*0.34,z,0.12,0.32,0.48,black);
+    const wallBulb=new THREE.Mesh(new THREE.BoxGeometry(0.035,0.2,0.29),emissive);
+    wallBulb.position.set(-1.71,-1.2+(z-6.7)*0.34,z);stair.add(wallBulb);
+    const wallLight=new THREE.PointLight(0xffb96b,0.55,4,2);wallLight.position.set(-1.45,-1.2+(z-6.7)*0.34,z);stair.add(wallLight);
+  }
+\n  // Stairwell light and warning signs.
   addLamp(stair,0,1.65,7.2);
   box(stair,'Warning sign',-1.78,0.55,10.3,0.05,0.65,1.0,rust);
   return b;
@@ -242,7 +273,34 @@ function createSurface() {
     mound.scale.set(2.4,1.6,3.8); mound.position.set(x,0.2,8.5); mound.castShadow=true; s.add(mound);
   }
   box(s,'Bunker entrance concrete cheek left',-2.15,0.85,12.1,0.35,1.8,4.8,concrete,true);
-  box(s,'Bunker entrance concrete cheek right',2.15,0.85,12.1,0.35,1.8,4.8,concrete,true);
+  box(s,'Bunker entrance concrete cheek right',2.15,0.85,12.1,0.35,1.8,4.8,concrete,true);\n
+  // Partly buried hillside cap with layered soil, exposed retaining structure and debris.
+  const capMat=mat('cap soil',0x494435);
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(1,24,14),capMat);
+  cap.scale.set(8.8,2.5,5.2);cap.position.set(0,0.65,8.2);cap.castShadow=true;cap.receiveShadow=true;s.add(cap);
+  // Concrete wing walls frame the stair opening like a compact hidden shelter.
+  for(const side of [-1,1]){
+    const wing=box(s,'Angled hillside retaining wing',side*3.0,0.82,11.8,0.34,1.8,5.8,concrete,true);
+    wing.rotation.y=side*0.16;
+    box(s,'Retaining wall coping',side*3.0,1.78,11.8,0.48,0.14,5.9,steelEdge);
+    for(let j=0;j<5;j++){
+      const seam=box(s,'Retaining wall construction joint',side*3.0,0.82,9.4+j*1.0,0.36,1.78,0.025,concreteDark);
+    }
+  }
+  // A battered steel access hatch and warning placard sit above the buried entry.
+  box(s,'Surface access hatch frame',0,2.05,8.0,2.2,0.16,1.55,steelEdge);
+  box(s,'Surface access hatch plate',0,2.15,8.0,1.92,0.08,1.28,steel);
+  for(const x of [-0.78,0.78]) for(const z of [7.55,8.45]){
+    cylinder(s,x,2.22,z,0.055,0.055,0.08,rust,8);
+  }
+  box(s,'Entrance warning placard',-2.42,1.62,13.0,0.06,0.58,0.92,rust);
+  // Scattered fractured concrete and rusted scrap around the exposed threshold.
+  for(let i=0;i<16;i++){
+    const x=(Math.random()-0.5)*8.5,z=14+Math.random()*5;
+    const shard=new THREE.Mesh(new THREE.DodecahedronGeometry(0.2+Math.random()*0.38,0),rubble);
+    shard.position.set(x,0.12,z);shard.rotation.set(Math.random(),Math.random(),Math.random());shard.castShadow=true;s.add(shard);
+  }
+
   return s;
 }
 createBunker();
