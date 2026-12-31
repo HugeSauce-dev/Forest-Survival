@@ -486,13 +486,25 @@ function createSurface() {
   const trenchX0=115,trenchX1=125,trenchZ0=129,trenchZ1=144;
   const xAt=i=>terrainMin+i*step;
   const zAt=i=>terrainMin+i*step;
-  const terrainPos=[],terrainUv=[],terrainIdx=[];
+  const terrainPos=[],terrainUv=[],terrainIdx=[],terrainColors=[];
   for(let iz=0;iz<=terrainN;iz++){
     const z=zAt(iz);
     for(let ix=0;ix<=terrainN;ix++){
       const x=xAt(ix);
-      terrainPos.push(x,terrainHeight(x,z),z);
+      const h=terrainHeight(x,z);
+      terrainPos.push(x,h,z);
       terrainUv.push(ix/terrainN*18,iz/terrainN*18);
+      // Natural ground coloration varies with slope, elevation and fine-scale noise.
+      const hx=terrainHeight(x+0.18,z)-terrainHeight(x-0.18,z);
+      const hz=terrainHeight(x,z+0.18)-terrainHeight(x,z-0.18);
+      const slope=Math.min(1,Math.hypot(hx,hz)*1.7);
+      const n=(Math.sin(x*0.31+z*0.17)*Math.cos(z*0.23-x*0.11)+1)*0.5;
+      const grass=Math.max(0,Math.min(1,0.72-slope*0.8+n*0.22));
+      const exposed=Math.max(0,Math.min(1,slope*0.9+(0.34-n)*0.35));
+      const r=0.40+grass*0.10+exposed*0.08;
+      const g=0.34+grass*0.15-exposed*0.07;
+      const bl=0.24+grass*0.045-exposed*0.04;
+      terrainColors.push(r,g,bl);
     }
   }
   for(let iz=0;iz<terrainN;iz++)for(let ix=0;ix<terrainN;ix++){
@@ -503,8 +515,9 @@ function createSurface() {
   const terrainGeo=new THREE.BufferGeometry();
   terrainGeo.setAttribute('position',new THREE.Float32BufferAttribute(terrainPos,3));
   terrainGeo.setAttribute('uv',new THREE.Float32BufferAttribute(terrainUv,2));
+  terrainGeo.setAttribute('color',new THREE.Float32BufferAttribute(terrainColors,3));
   terrainGeo.setIndex(terrainIdx);terrainGeo.computeVertexNormals();
-  const soilMat=new THREE.MeshStandardMaterial({map:dirt.map,color:0xb2a58a,roughness:1,side:THREE.DoubleSide});
+  const soilMat=new THREE.MeshStandardMaterial({map:dirt.map,color:0xffffff,vertexColors:true,roughness:1,side:THREE.DoubleSide});
   soilMat.map.repeat.set(15,15);
   const terrain=new THREE.Mesh(terrainGeo,soilMat);
   terrain.name='Continuous sculpted terrain surface';terrain.receiveShadow=true;terrain.castShadow=true;s.add(terrain);
@@ -556,6 +569,41 @@ function createSurface() {
     bank.name='Exposed earth wall of entrance trench';bank.receiveShadow=true;bank.castShadow=true;s.add(bank);
   }
   addTrenchBank(trenchLeft);addTrenchBank(trenchRight);
+
+  // Weathered topsoil, sparse grass and stones break up the smooth hillside.
+  // Keep the stair excavation and concrete apron completely clear.
+  for(let i=0;i<520;i++){
+    const x=(Math.random()-0.5)*76,z=-42+Math.random()*53;
+    if(Math.abs(x)<4.25 && z>5.8) continue;
+    const y=terrainHeight(x,z);
+    const h=0.10+Math.random()*0.28;
+    const tuft=new THREE.Mesh(new THREE.ConeGeometry(0.035+Math.random()*0.055,h,3),deadGrass);
+    tuft.position.set(x,y+h*0.48,z);
+    tuft.rotation.set((Math.random()-0.5)*0.18,Math.random()*Math.PI,(Math.random()-0.5)*0.18);
+    tuft.castShadow=true;s.add(tuft);
+  }
+  for(let i=0;i<115;i++){
+    const x=(Math.random()-0.5)*54,z=-32+Math.random()*43;
+    if(Math.abs(x)<4.5 && z>5.5) continue;
+    const y=terrainHeight(x,z);
+    const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(0.12+Math.random()*0.34,0),rubble);
+    rock.position.set(x,y+0.05,z);
+    rock.scale.set(1+Math.random()*1.4,0.45+Math.random()*0.55,0.8+Math.random()*1.2);
+    rock.rotation.set(Math.random(),Math.random(),Math.random());
+    rock.castShadow=true;rock.receiveShadow=true;s.add(rock);
+  }
+  // A low, irregular apron of darker disturbed earth around the buried structure
+  // visually blends the mound into the surrounding natural grade.
+  for(let i=0;i<38;i++){
+    const a=Math.random()*Math.PI*2,r=9+Math.random()*10;
+    const x=Math.cos(a)*r,z=Math.sin(a)*r-1.5;
+    if(Math.abs(x)<4.5 && z>5.5) continue;
+    const y=terrainHeight(x,z);
+    const patch=new THREE.Mesh(new THREE.SphereGeometry(1,7,5),dirt);
+    patch.position.set(x,y-0.035,z);
+    patch.scale.set(0.8+Math.random()*1.8,0.045+Math.random()*0.06,0.7+Math.random()*1.5);
+    patch.rotation.y=Math.random()*Math.PI;patch.receiveShadow=true;s.add(patch);
+  }
 
   // Surface debris and dead vegetation follow the actual terrain height.
   for(let i=0;i<28;i++){
