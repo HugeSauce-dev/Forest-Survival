@@ -188,12 +188,19 @@ function createBunker() {
     const y=-4.0+i*rise+0.12, z=stairStartZ+i*run;
     box(stair,'Solid concrete stair tread',stairX,y,z,3.6,0.24,0.42,concreteDark,false);
     box(stair,'Worn stair nosing',stairX,y+0.13,z-0.17,3.62,0.035,0.055,steelEdge);
+    // Side infill blocks bridge the full gap from each tread to the shaft walls.
+    for(const side of [-1,1]){
+      box(stair,'Concrete stair side infill',side*1.72,y,z,0.56,0.24,0.44,concrete,true);
+    }
   }
   // Level concrete landing joins the final tread to the surface grade.
   box(stair,'Top stairwell landing',0,-0.12,11.72,3.6,0.24,1.15,concreteDark,false);
   // Stairwell shaft walls follow the incline.
   box(stair,'Stairwell left retaining wall',-1.95,-1.95,8.5,0.25,4.2,7.2,concrete,true);
   box(stair,'Stairwell right retaining wall',1.95,-1.95,8.5,0.25,4.2,7.2,concrete,true);
+  // Continuous inner wall faces close hairline gaps above and between the step infills.
+  box(stair,'Left stairwell inner concrete cheek',-1.79,-1.85,8.5,0.18,3.8,7.15,concrete,true);
+  box(stair,'Right stairwell inner concrete cheek',1.79,-1.85,8.5,0.18,3.8,7.15,concrete,true);
   addPipe(stair,[-1.62,-3.45,6.0],[-1.62,0.1,11.4],0.055,steelEdge);
   addPipe(stair,[1.62,-3.45,6.0],[1.62,0.1,11.4],0.055,steelEdge);
   for(let i=0;i<12;i++){ const z=6.2+i*0.42; box(stair,'Handrail post',-1.62,-3.15+i*0.25,z,0.055,0.65,0.055,steel); box(stair,'Handrail post',1.62,-3.15+i*0.25,z,0.055,0.65,0.055,steel); }
@@ -350,9 +357,10 @@ function collides(x,z,y=player.y){
   return false;
 }
 function floorAt(z){
-  if(z<=5.5) return -4.0;
-  if(z<11.45){
-    const step=THREE.MathUtils.clamp(Math.floor((z-5.5)/0.34),0,16);
+  // Match the actual tread tops: each riser is 0.235 m and each run is 0.34 m.
+  if(z<5.54) return -4.0;
+  if(z<11.50){
+    const step=THREE.MathUtils.clamp(Math.floor((z-5.54)/0.34),0,16);
     return -3.76+step*0.235;
   }
   return 0.0;
@@ -402,27 +410,38 @@ function update(dt){
  if(!active)return;
  const forwardInput=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-moveZ;
  const sideInput=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+moveX;
- const length=Math.hypot(forwardInput,sideInput)||1;
- const f=forwardInput/length, s=sideInput/length;
- const speed=(keys.ShiftLeft||keys.ShiftRight)?4.2:2.65;
- const dx=(Math.sin(player.yaw)*f+Math.cos(player.yaw)*s)*speed*dt;
- const dz=(Math.cos(player.yaw)*f-Math.sin(player.yaw)*s)*speed*dt;
- // Short movement substeps stop the player clipping through corners and thin edges.
- const travel=Math.hypot(dx,dz), steps=Math.max(1,Math.ceil(travel/0.09));
- for(let i=0;i<steps;i++){
-   const sx=dx/steps, sz=dz/steps;
-   const nextZ=player.z+sz, nextFloor=floorAt(nextZ);
-   if((!player.grounded||nextFloor-player.y<=0.27)&&!collides(player.x,nextZ,Math.max(player.y,nextFloor))) player.z=nextZ;
-   const sideFloor=floorAt(player.z);
-   if(!collides(player.x+sx,player.z,Math.max(player.y,sideFloor))) player.x+=sx;
+ const inputLength=Math.hypot(forwardInput,sideInput);
+ if(inputLength>0.001){
+   const f=forwardInput/inputLength, s=sideInput/inputLength;
+   const speed=(keys.ShiftLeft||keys.ShiftRight)?4.0:2.8;
+   const dx=(Math.sin(player.yaw)*f+Math.cos(player.yaw)*s)*speed*dt;
+   const dz=(Math.cos(player.yaw)*f-Math.sin(player.yaw)*s)*speed*dt;
+   const travel=Math.hypot(dx,dz), steps=Math.max(1,Math.ceil(travel/0.045));
+   for(let i=0;i<steps;i++){
+     const sx=dx/steps, sz=dz/steps;
+     // Resolve axes independently so a wall cannot cancel movement along the other axis.
+     const nextZ=player.z+sz;
+     const nextZFloor=floorAt(nextZ);
+     const canClimb=!player.grounded || nextZFloor-player.y<=0.245;
+     if(canClimb&&!collides(player.x,nextZ,Math.max(player.y,nextZFloor))) player.z=nextZ;
+     const nextX=player.x+sx;
+     const currentFloor=floorAt(player.z);
+     if(!collides(nextX,player.z,Math.max(player.y,currentFloor))) player.x=nextX;
+   }
  }
- player.vy-=12.5*dt;
- player.y+=player.vy*dt;
+ // Keep feet locked to the stair profile; gravity is used only while jumping.
  const floorY=floorAt(player.z);
- if(player.y<=floorY){player.y=floorY;player.vy=0;player.grounded=true;}else player.grounded=false;
+ if(player.vy>0){
+   player.y+=player.vy*dt;
+   player.vy-=12.5*dt;
+   if(player.y<=floorY){player.y=floorY;player.vy=0;player.grounded=true;}
+   else player.grounded=false;
+ }else{
+   player.y=floorY;player.vy=0;player.grounded=true;
+ }
  player.x=THREE.MathUtils.clamp(player.x,-7.05,7.05);
  syncCamera();
- coords.textContent=Math.round(player.x)+' / '+Math.round(player.z);
+ coords.textContent=player.x.toFixed(1)+' / '+player.z.toFixed(1);
  status.textContent=player.z>11.45?'WASTELAND · SURFACE':'BUNKER · UNDERGROUND';
 }
 let previous=performance.now();
