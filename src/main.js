@@ -355,6 +355,35 @@ addWallSeal( 1.78,-1.85,8.5,0.38,5.0,7.35);
 addWallSeal(-2.62,-1.95,5.35,0.48,5.2,0.9);
 addWallSeal( 2.62,-1.95,5.35,0.48,5.2,0.9);
 
+// Extra overlap at the four structural corners closes diagonal escape seams.
+addWallSeal(-7.34,-1.95,-4.84,0.9,5.2,0.9);
+addWallSeal( 7.34,-1.95,-4.84,0.9,5.2,0.9);
+addWallSeal(-7.34,-1.95, 4.84,0.9,5.2,0.9);
+addWallSeal( 7.34,-1.95, 4.84,0.9,5.2,0.9);
+// Reinforce the stair-to-room transition without narrowing the central passage.
+addWallSeal(-2.78,-1.95,5.18,0.42,5.2,0.92);
+addWallSeal( 2.78,-1.95,5.18,0.42,5.2,0.92);
+
+// Interior finish pass: matching service bays on the right wall and rear wall,
+// with recessed dark panels, metal borders and visible fasteners.
+for(let i=0;i<7;i++){
+  const z=-4.35+i*1.4;
+  box(world,'Right wall service cabinet',7.63,-2.12,z,0.075,1.18,0.78,steel);
+  box(world,'Right cabinet recessed face',7.575,-2.12,z,0.035,0.88,0.52,black);
+  for(let k=0;k<3;k++){
+    box(world,'Right cabinet indicator',7.55,-1.83+k*0.24,z-0.16,0.025,0.065,0.075,k===0?emissive:rust);
+  }
+}
+for(let i=0;i<7;i++){
+  const x=-5.4+i*1.8;
+  box(world,'Rear wall inset panel',x,-2.05,-4.82,1.42,2.18,0.045,concreteDark);
+  box(world,'Rear wall panel face',x,-2.05,-4.785,1.22,1.92,0.025,concrete);
+  for(const yy of [-2.88,-1.22]){
+    cylinder(world,x-0.48,yy,-4.75,0.035,0.035,0.07,steelEdge,8).rotation.x=Math.PI/2;
+    cylinder(world,x+0.48,yy,-4.75,0.035,0.035,0.07,steelEdge,8).rotation.x=Math.PI/2;
+  }
+}
+
 // Player starts inside the bunker at the bottom of the stairwell.
 const player={x:0,y:-4.0,z:1.25,vy:0,yaw:Math.PI,pitch:0,grounded:true};
 const eyeHeight=1.62, radius=0.34;
