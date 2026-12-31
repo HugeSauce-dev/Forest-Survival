@@ -112,13 +112,28 @@ function createBunker() {
   // Main underground room: 16 m x 11 m, with thick reinforced concrete.
   box(b,'Bunker floor',0,-4.15,0,16,0.35,11,floorMat,false);
   box(b,'Bunker ceiling',0,0.15,0,16,0.35,11,concreteDark,true);
-  box(b,'Left concrete wall',-7.85,-2,0,0.3,4,11,concrete,true);
-  box(b,'Right concrete wall',7.85,-2,0,0.3,4,11,concrete,true);
-  box(b,'Rear concrete wall',0,-2,-5.35,16,4,0.3,concrete,true);
+  box(b,'Left reinforced concrete wall',-7.675,-2,0,0.65,4.3,11.6,concrete,true);
+  box(b,'Right reinforced concrete wall',7.675,-2,0,0.65,4.3,11.6,concrete,true);
+  box(b,'Rear reinforced concrete wall',0,-2,-5.175,16.4,4.3,0.65,concrete,true);
   // Front wall has an opening into the stairwell.
-  box(b,'Front wall left',-5.4,-2,5.35,5.2,4,0.3,concrete,true);
-  box(b,'Front wall right',5.4,-2,5.35,5.2,4,0.3,concrete,true);
-  box(b,'Front wall lintel',0,-0.35,5.35,5.6,0.7,0.3,concrete,true);
+  box(b,'Front wall left',-5.4,-2,5.175,5.2,4.3,0.65,concrete,true);
+  box(b,'Front wall right',5.4,-2,5.175,5.2,4.3,0.65,concrete,true);
+  box(b,'Front wall lintel',0,-0.35,5.175,5.6,0.7,0.65,concrete,true);
+  // Inner wall lining: raised impact plinths, inset concrete bays and expansion joints.
+  for(const side of [-1,1]){
+    const x=side*7.31;
+    box(b,'Wall lower impact plinth',x,-3.58,0,0.10,0.42,10.5,concreteDark);
+    box(b,'Wall upper service ledge',x,-0.72,0,0.10,0.16,10.5,steelEdge);
+    for(let i=0;i<6;i++){
+      const z=-4.15+i*1.66;
+      box(b,'Recessed wall panel',x-side*0.025,-2.05,z,0.055,2.35,1.38,concreteDark);
+      box(b,'Wall panel inset face',x-side*0.06,-2.05,z,0.025,2.08,1.12,concrete);
+      box(b,'Wall panel vertical seam',x-side*0.078,-2.05,z-0.55,0.018,2.08,0.025,steelEdge);
+    }
+  }
+  box(b,'Rear wall lower plinth',0,-3.58,-4.79,15.4,0.42,0.10,concreteDark);
+  for(let i=0;i<9;i++) box(b,'Rear wall expansion joint',-7.1+i*1.78,-2,-4.79,0.035,3.7,0.035,steelEdge);
+
   // Reinforced columns and ceiling beams give the room structural depth.
   for (const x of [-6.9,6.9]) for (const z of [-4.4,4.4]) {
     box(b,'Reinforced support column',x,-2,z,0.42,3.75,0.42,concreteDark,true);
@@ -174,6 +189,8 @@ function createBunker() {
     box(stair,'Solid concrete stair tread',stairX,y,z,3.6,0.24,0.42,concreteDark,false);
     box(stair,'Worn stair nosing',stairX,y+0.13,z-0.17,3.62,0.035,0.055,steelEdge);
   }
+  // Level concrete landing joins the final tread to the surface grade.
+  box(stair,'Top stairwell landing',0,-0.12,11.72,3.6,0.24,1.15,concreteDark,true);
   // Stairwell shaft walls follow the incline.
   box(stair,'Stairwell left retaining wall',-1.95,-1.95,8.5,0.25,4.2,7.2,concrete,true);
   box(stair,'Stairwell right retaining wall',1.95,-1.95,8.5,0.25,4.2,7.2,concrete,true);
@@ -309,7 +326,7 @@ createBunker();
 createSurface();
 
 // Player starts inside the bunker at the bottom of the stairwell.
-const player={x:0,y:-4.0,z:1.25,vy:0,yaw:0,pitch:0};
+const player={x:0,y:-4.0,z:1.25,vy:0,yaw:0,pitch:0,grounded:true};
 const eyeHeight=1.62, radius=0.34;
 let active=false, pointerLocked=false;
 const keys={};
@@ -324,12 +341,21 @@ function syncCamera(){
   camera.rotation.set(player.pitch,player.yaw,0,'YXZ');
 }
 function collides(x,z,y=player.y){
+  const feet=y, head=y+1.72;
   for(const c of colliders){
-    if(y+1.75<c.minY || y>c.maxY) continue;
+    if(head<c.minY || feet>c.maxY) continue;
     const cx=THREE.MathUtils.clamp(x,c.minX,c.maxX), cz=THREE.MathUtils.clamp(z,c.minZ,c.maxZ);
     if((x-cx)**2+(z-cz)**2<radius*radius) return true;
   }
   return false;
+}
+function floorAt(z){
+  if(z<=5.5) return -4.0;
+  if(z<11.45){
+    const step=THREE.MathUtils.clamp(Math.floor((z-5.5)/0.34),0,16);
+    return -3.76+step*0.235;
+  }
+  return 0.0;
 }
 function startGame(){
   active=true; startScreen.classList.add('hidden');
@@ -370,7 +396,7 @@ renderer.domElement.addEventListener('pointermove',e=>{
 });
 function endLook(e){if(e.pointerId===lookPointer){lookPointer=null;lastTouch=null;}}
 renderer.domElement.addEventListener('pointerup',endLook);renderer.domElement.addEventListener('pointercancel',endLook);
-document.querySelector('#jump-button').addEventListener('pointerdown',e=>{e.preventDefault();if(active&&Math.abs(player.vy)<0.02)player.vy=5.1;});
+document.querySelector('#jump-button').addEventListener('pointerdown',e=>{e.preventDefault();if(active&&player.grounded){player.vy=4.7;player.grounded=false;}});
 document.querySelector('#look-hint').textContent=isTouchDevice()?'DRAG RIGHT SIDE TO LOOK':'WASD · MOUSE LOOK';
 function update(dt){
  if(!active)return;
@@ -378,21 +404,26 @@ function update(dt){
  const sideInput=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+moveX;
  const length=Math.hypot(forwardInput,sideInput)||1;
  const f=forwardInput/length, s=sideInput/length;
- const speed=(keys.ShiftLeft||keys.ShiftRight)?4.6:2.8;
+ const speed=(keys.ShiftLeft||keys.ShiftRight)?4.2:2.65;
  const dx=(Math.sin(player.yaw)*f+Math.cos(player.yaw)*s)*speed*dt;
  const dz=(Math.cos(player.yaw)*f-Math.sin(player.yaw)*s)*speed*dt;
- if(!collides(player.x+dx,player.z))player.x+=dx;
- if(!collides(player.x,player.z+dz))player.z+=dz;
- player.vy-=12.5*dt; player.y+=player.vy*dt;
- // Floor and stair treads are solid; stair height rises along positive Z.
- let floorY=-4.0;
- if(player.z>5.5&&player.z<11.8){const n=THREE.MathUtils.clamp(Math.floor((player.z-5.5)/0.34),0,16);floorY=-4.0+n*0.235;}
- if(player.z>=11.8)floorY=0.05;
- if(player.y<floorY){player.y=floorY;player.vy=0;}
- player.x=THREE.MathUtils.clamp(player.x,-7.25,7.25);
+ // Short movement substeps stop the player clipping through corners and thin edges.
+ const travel=Math.hypot(dx,dz), steps=Math.max(1,Math.ceil(travel/0.09));
+ for(let i=0;i<steps;i++){
+   const sx=dx/steps, sz=dz/steps;
+   const nextZ=player.z+sz, nextFloor=floorAt(nextZ);
+   if((!player.grounded||nextFloor-player.y<=0.27)&&!collides(player.x,nextZ,Math.max(player.y,nextFloor))) player.z=nextZ;
+   const sideFloor=floorAt(player.z);
+   if(!collides(player.x+sx,player.z,Math.max(player.y,sideFloor))) player.x+=sx;
+ }
+ player.vy-=12.5*dt;
+ player.y+=player.vy*dt;
+ const floorY=floorAt(player.z);
+ if(player.y<=floorY){player.y=floorY;player.vy=0;player.grounded=true;}else player.grounded=false;
+ player.x=THREE.MathUtils.clamp(player.x,-7.05,7.05);
  syncCamera();
  coords.textContent=Math.round(player.x)+' / '+Math.round(player.z);
- status.textContent=player.z>11.8?'WASTELAND · SURFACE':'BUNKER · UNDERGROUND';
+ status.textContent=player.z>11.45?'WASTELAND · SURFACE':'BUNKER · UNDERGROUND';
 }
 let previous=performance.now();
 function animate(now){
