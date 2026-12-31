@@ -457,76 +457,64 @@ function createBunker() {
 }
 function createSurface() {
   const s=new THREE.Group(); s.name='Wasteland surface'; world.add(s);
-  // Build the ground as separate slabs, leaving a clear open trench above the
-  // stair shaft and airlock. A single giant slab here used to cut through them.
-  box(s,'Wasteland ground left',-46.3,-0.35,0,87.4,0.7,180,dirt,false);
-  box(s,'Wasteland ground right',46.3,-0.35,0,87.4,0.7,180,dirt,false);
-  box(s,'Wasteland ground behind entrance',0,-0.35,-41.75,5.2,0.7,96.5,dirt,false);
-  box(s,'Wasteland ground beyond entrance',0,-0.35,54.25,5.2,0.7,71.5,dirt,false);
-  // Broken asphalt apron is also split around the stair/airlock opening.
-  for(const side of [-1,1]) box(s,'Cracked concrete apron side',side*5.15,0.015,13.1,7.7,0.12,12,concreteDark);
-  box(s,'Cracked concrete apron rear',0,0.015,5.9,3.1,0.12,2.4,concreteDark);
-  box(s,'Cracked concrete apron front',0,0.015,19.0,3.1,0.12,0.2,concreteDark);
+  // Sculpted wasteland terrain. The raised central ridge buries the bunker
+  // roof; a narrow cut remains open above the concrete stair shaft and airlock.
+  const terrainHeight=(x,z)=>{
+    const rolling=0.34*Math.sin(x*0.052+z*0.031)+0.25*Math.cos(z*0.078-x*0.037)+0.14*Math.sin(x*0.145)*Math.cos(z*0.12);
+    const bunkerCover=1.05*Math.exp(-((x/13.5)**2)-((z/10.5)**2));
+    const approachCut=1.55*Math.exp(-((x/4.8)**2)-(((z-14.2)/6.2)**2));
+    return Math.max(0.02,1.38+rolling+bunkerCover-approachCut);
+  };
+  const terrainGeo=new THREE.BufferGeometry();
+  const terrainPos=[],terrainUv=[],terrainIdx=[];
+  const terrainN=120,terrainMin=-90,terrainMax=90,terrainStep=(terrainMax-terrainMin)/terrainN;
+  for(let iz=0;iz<=terrainN;iz++){
+    const z=terrainMin+iz*terrainStep;
+    for(let ix=0;ix<=terrainN;ix++){
+      const x=terrainMin+ix*terrainStep;
+      terrainPos.push(x,terrainHeight(x,z),z);
+      terrainUv.push(ix/terrainN*18,iz/terrainN*18);
+    }
+  }
+  for(let iz=0;iz<terrainN;iz++)for(let ix=0;ix<terrainN;ix++){
+    const x=terrainMin+(ix+0.5)*terrainStep,z=terrainMin+(iz+0.5)*terrainStep;
+    // Leave the entire stair run and the outer doorway unobstructed.
+    if(Math.abs(x)<2.75&&z>6.25&&z<18.0)continue;
+    const a=iz*(terrainN+1)+ix,b=a+1,c=a+terrainN+1,d=c+1;
+    terrainIdx.push(a,c,b,b,c,d);
+  }
+  terrainGeo.setAttribute('position',new THREE.Float32BufferAttribute(terrainPos,3));
+  terrainGeo.setAttribute('uv',new THREE.Float32BufferAttribute(terrainUv,2));
+  terrainGeo.setIndex(terrainIdx);terrainGeo.computeVertexNormals();
+  const terrain=new THREE.Mesh(terrainGeo,dirt);
+  terrain.name='Rolling buried wasteland terrain';terrain.receiveShadow=true;terrain.castShadow=true;s.add(terrain);
   for(let i=0;i<18;i++){
     const x=(Math.random()-0.5)*95, z=18+Math.random()*82;
-    const rock=cylinder(s,x,0.15,z,0.15+Math.random()*0.38,0.25+Math.random()*0.4,0.2+Math.random()*0.45,rubble,6);
+    const rockY=terrainHeight(x,z); const rock=cylinder(s,x,rockY+0.15,z,0.15+Math.random()*0.38,0.25+Math.random()*0.4,0.2+Math.random()*0.45,rubble,6);
     rock.rotation.set(Math.random(),Math.random(),Math.random());
   }
   for(let i=0;i<45;i++){
     const x=(Math.random()-0.5)*130, z=24+Math.random()*100;
     const h=0.4+Math.random()*1.8;
     const tuft=new THREE.Mesh(new THREE.ConeGeometry(0.22+Math.random()*0.25,h,4),deadGrass);
-    tuft.position.set(x,h/2,z); tuft.rotation.z=(Math.random()-0.5)*0.35; tuft.castShadow=true; s.add(tuft);
+    tuft.position.set(x,terrainHeight(x,z)+h/2,z); tuft.rotation.z=(Math.random()-0.5)*0.35; tuft.castShadow=true; s.add(tuft);
   }
   // Distant dead tree silhouettes.
   for(let i=0;i<34;i++){
     const x=(Math.random()-0.5)*145, z=32+Math.random()*115;
     const h=3.5+Math.random()*5.5;
-    cylinder(s,x,h/2,z,0.12,0.28,h,wood,7);
+    const baseY=terrainHeight(x,z); cylinder(s,x,baseY+h/2,z,0.12,0.28,h,wood,7);
     for(let k=0;k<3;k++){
-      const branch=box(s,'Dead tree branch',x+(Math.random()-0.5)*1.3,h*0.55+k*0.45,z+(Math.random()-0.5)*1.3,0.09,0.09,1.4,wood);
+      const branch=box(s,'Dead tree branch',x+(Math.random()-0.5)*1.3,baseY+h*0.55+k*0.45,z+(Math.random()-0.5)*1.3,0.09,0.09,1.4,wood);
       branch.rotation.x=(Math.random()-0.5)*0.8; branch.rotation.z=(Math.random()-0.5)*1.2;
     }
   }
-  // A compact earth berm hides most of the bunker structure from the outside.
-  const bermMat=mat('berm',0x514b3c);
-  for(let i=0;i<12;i++){
-    const x=-12+i*2.2;
-    // Keep the central stairwell approach clear of earth berm meshes.
-    if(Math.abs(x)<3.6) continue;
-    const mound=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),bermMat);
-    mound.scale.set(2.4,1.6,3.8); mound.position.set(x,0.2,8.5); mound.castShadow=true; s.add(mound);
-  }
+  // The continuous terrain mesh replaces the old isolated decorative berms.
   box(s,'Bunker entrance concrete cheek left',-2.15,0.85,12.1,0.35,1.8,4.8,concrete,true);
   box(s,'Bunker entrance concrete cheek right',2.15,0.85,12.1,0.35,1.8,4.8,concrete,true);
-  // Partly buried hillside cap with layered soil, exposed retaining structure and debris.
-  const capMat=mat('cap soil',0x494435);
-  // Low-profile hillside mesh with a rectangular clearance cut over the
-  // entire stair shaft. This prevents the soil cap from intersecting the steps.
-  const capGeo=new THREE.BufferGeometry();
-  const capPositions=[],capIndices=[];
-  const capNX=72,capNZ=48,capX0=-8.8,capX1=8.8,capZ0=3.0,capZ1=13.4;
-  for(let iz=0;iz<=capNZ;iz++){
-    const z=capZ0+(capZ1-capZ0)*iz/capNZ;
-    for(let ix=0;ix<=capNX;ix++){
-      const x=capX0+(capX1-capX0)*ix/capNX;
-      const q=1-(x*x)/(8.8*8.8)-((z-8.2)*(z-8.2))/(5.2*5.2);
-      const y=0.65+2.5*Math.sqrt(Math.max(0,q));
-      capPositions.push(x,y,z);
-    }
-  }
-  for(let iz=0;iz<capNZ;iz++) for(let ix=0;ix<capNX;ix++){
-    const x=capX0+(capX1-capX0)*(ix+0.5)/capNX;
-    const z=capZ0+(capZ1-capZ0)*(iz+0.5)/capNZ;
-    // Leave a little clearance outside the concrete cheeks on both sides.
-    if(Math.abs(x)<2.45 && z>6.8 && z<13.4) continue;
-    const a=iz*(capNX+1)+ix,b=a+1,c=a+capNX+1,d=c+1;
-    capIndices.push(a,c,b,b,c,d);
-  }
-  capGeo.setAttribute('position',new THREE.Float32BufferAttribute(capPositions,3));
-  capGeo.setIndex(capIndices);capGeo.computeVertexNormals();
-  const cap=new THREE.Mesh(capGeo,capMat);
-  cap.castShadow=true;cap.receiveShadow=true;s.add(cap);
+  // The sculpted terrain above now forms the hillside cover; do not add a
+  // second solid cap over the stairs.
+
   // Concrete wing walls frame the stair opening like a compact hidden shelter.
   for(const side of [-1,1]){
     const wing=box(s,'Angled hillside retaining wing',side*3.0,0.82,11.8,0.34,1.8,5.8,concrete,true);
@@ -536,12 +524,7 @@ function createSurface() {
       const seam=box(s,'Retaining wall construction joint',side*3.0,0.82,9.4+j*1.0,0.36,1.78,0.025,concreteDark);
     }
   }
-  // A battered steel access hatch and warning placard sit above the buried entry.
-  box(s,'Surface access hatch frame',0,2.05,8.0,2.2,0.16,1.55,steelEdge);
-  box(s,'Surface access hatch plate',0,2.15,8.0,1.92,0.08,1.28,steel);
-  for(const x of [-0.78,0.78]) for(const z of [7.55,8.45]){
-    cylinder(s,x,2.22,z,0.055,0.055,0.08,rust,8);
-  }
+  // The stairwell is an open, recessed surface entrance rather than a hatch.
   box(s,'Entrance warning placard',-2.42,1.62,13.0,0.06,0.58,0.92,rust);
   // Scattered fractured concrete and rusted scrap around the exposed threshold.
   for(let i=0;i<16;i++){
