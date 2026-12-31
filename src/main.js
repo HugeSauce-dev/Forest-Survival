@@ -333,7 +333,7 @@ createBunker();
 createSurface();
 
 // Player starts inside the bunker at the bottom of the stairwell.
-const player={x:0,y:-4.0,z:1.25,vy:0,yaw:0,pitch:0,grounded:true};
+const player={x:0,y:-4.0,z:1.25,vy:0,yaw:Math.PI,pitch:0,grounded:true};
 const eyeHeight=1.62, radius=0.34;
 let active=false, pointerLocked=false;
 const keys={};
