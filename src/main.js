@@ -455,26 +455,30 @@ function createBunker() {
   box(stair,'Airlock outer steel fascia',0,1.72,17.02,2.25,0.12,0.18,steelEdge);
   return b;
 }
+// Shared terrain profile drives both the rendered landform and player ground height.
+const terrainHeight=(x,z)=>{
+  const rolling=0.38*Math.sin(x*0.052+z*0.031)
+    +0.29*Math.cos(z*0.047-x*0.038)
+    +0.16*Math.sin(x*0.13)*Math.cos(z*0.105)
+    +0.055*Math.sin(x*0.34+z*0.19)*Math.cos(z*0.29-x*0.21);
+  // A broad, uneven hillside buries the bunker roof beneath several metres of soil.
+  const mainHillside=4.15*Math.exp(-((x/18.5)**2)-((z/19.5)**2));
+  const rearRidge=1.05*Math.exp(-((x/31)**2)-(((z+16)/25)**2));
+  const sideShoulder=0.72*Math.exp(-((x/34)**2)-(((z-2)/32)**2));
+  // Lower the ground along the approach so the concrete stair trench opens naturally.
+  const approachCut=3.15*Math.exp(-((x/6.2)**2)-(((z-15.4)/8.2)**2));
+  return Math.max(0.12,0.42+rolling+mainHillside+rearRidge+sideShoulder-approachCut);
+};
+
 function createSurface() {
   const s=new THREE.Group(); s.name='Wasteland surface'; world.add(s);
-  // A continuous, volumetric landform. The bunker sits below this surface;
-  // only the stairwell trench is cut out of the soil to reach the airlock.
-  const terrainHeight=(x,z)=>{
-    const rolling=0.52*Math.sin(x*0.043+z*0.027)
-      +0.34*Math.cos(z*0.061-x*0.033)
-      +0.19*Math.sin(x*0.115)*Math.cos(z*0.092)
-      +0.075*Math.sin(x*0.31+z*0.22)*Math.cos(z*0.27-x*0.18);
-    const bunkerCover=2.45*Math.exp(-((x/13.5)**2)-((z/11.5)**2));
-    const shoulder=0.62*Math.exp(-((x/19)**2)-(((z-1.5)/18)**2));
-    const approachCut=2.05*Math.exp(-((x/5.4)**2)-(((z-14.2)/6.8)**2));
-    return Math.max(0.15,1.35+rolling+bunkerCover+shoulder-approachCut);
-  };
-
-  const terrainMin=-90,terrainMax=90,terrainN=160;
+  // The raised hillside is a continuous thick soil landform, with only the
+  // reinforced stairwell access trench cut through its front slope.
+  const terrainMin=-90,terrainMax=90,terrainN=240;
   const step=(terrainMax-terrainMin)/terrainN;
   const bottom=-5.35;
-  // Grid-aligned trench edges prevent stray triangles spanning the opening.
-  const trenchX0=77,trenchX1=83,trenchZ0=86,trenchZ1=96;
+  // Exact grid-aligned opening: x=-3.75..3.75, z=6.75..18.0.
+  const trenchX0=115,trenchX1=125,trenchZ0=129,trenchZ1=144;
   const xAt=i=>terrainMin+i*step;
   const zAt=i=>terrainMin+i*step;
   const terrainPos=[],terrainUv=[],terrainIdx=[];
@@ -626,6 +630,10 @@ addWallSeal( 5.35,-1.95,5.0,5.45,5.2,0.82);
 // Stair shaft side walls are continuous from the bunker opening to the exit.
 addWallSeal(-1.78,-1.85,9.95,0.38,5.0,9.25);
 addWallSeal( 1.78,-1.85,9.95,0.38,5.0,9.25);
+ // Retaining walls physically contain the exposed trench and stop the player
+ // from stepping sideways into the solid hillside.
+ addWallSeal(-2.98,0.78,12.15,0.42,2.05,7.25);
+ addWallSeal( 2.98,0.78,12.15,0.42,2.05,7.25);
 // Seal the joins where the stair shaft meets the bunker front wall.
 addWallSeal(-2.62,-1.95,5.35,0.48,5.2,0.9);
 addWallSeal( 2.62,-1.95,5.35,0.48,5.2,0.9);
@@ -686,14 +694,18 @@ function collides(x,z,y=player.y){
   }
   return false;
 }
-function floorAt(z){
+function floorAt(x,z){
   // Match the actual tread tops: each riser is 0.235 m and each run is 0.34 m.
   if(z<7.54) return -4.0;
   if(z<13.50){
     const step=THREE.MathUtils.clamp(Math.floor((z-7.54)/0.34),0,16);
     return -3.76+step*0.235;
   }
-  return 0.0;
+  // The open excavation and concrete apron stay level with the stair landing.
+  if(z<18.0 && Math.abs(x)<3.72) return 0.0;
+  // Beyond the portal, feet follow the actual 3D hillside instead of floating
+  // at a flat zero-height plane or walking through the ground.
+  return terrainHeight(x,z);
 }
 function startGame(){
   active=true; startScreen.classList.add('hidden');
@@ -751,16 +763,16 @@ function update(dt){
      const sx=dx/steps, sz=dz/steps;
      // Resolve axes independently so a wall cannot cancel movement along the other axis.
      const nextZ=player.z+sz;
-     const nextZFloor=floorAt(nextZ);
+     const nextZFloor=floorAt(player.x,nextZ);
      const canClimb=!player.grounded || nextZFloor-player.y<=0.245;
      if(canClimb&&!collides(player.x,nextZ,Math.max(player.y,nextZFloor))) player.z=nextZ;
      const nextX=player.x+sx;
-     const currentFloor=floorAt(player.z);
+     const currentFloor=floorAt(nextX,player.z);
      if(!collides(nextX,player.z,Math.max(player.y,currentFloor))) player.x=nextX;
    }
  }
  // Keep feet locked to the stair profile; gravity is used only while jumping.
- const floorY=floorAt(player.z);
+ const floorY=floorAt(player.x,player.z);
  if(!player.grounded){
    player.y+=player.vy*dt;
    player.vy-=12.5*dt;
