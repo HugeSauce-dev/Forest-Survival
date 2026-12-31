@@ -190,7 +190,7 @@ function createBunker() {
     box(stair,'Worn stair nosing',stairX,y+0.13,z-0.17,3.62,0.035,0.055,steelEdge);
   }
   // Level concrete landing joins the final tread to the surface grade.
-  box(stair,'Top stairwell landing',0,-0.12,11.72,3.6,0.24,1.15,concreteDark,true);
+  box(stair,'Top stairwell landing',0,-0.12,11.72,3.6,0.24,1.15,concreteDark,false);
   // Stairwell shaft walls follow the incline.
   box(stair,'Stairwell left retaining wall',-1.95,-1.95,8.5,0.25,4.2,7.2,concrete,true);
   box(stair,'Stairwell right retaining wall',1.95,-1.95,8.5,0.25,4.2,7.2,concrete,true);
@@ -260,7 +260,7 @@ function createBunker() {
 }
 function createSurface() {
   const s=new THREE.Group(); s.name='Wasteland surface'; world.add(s);
-  const ground=box(s,'Wasteland ground',0,-0.35,0,180,0.7,180,dirt,true);
+  const ground=box(s,'Wasteland ground',0,-0.35,0,180,0.7,180,dirt,false);
   // Broken asphalt apron around the bunker exit.
   box(s,'Cracked concrete apron',0,0.015,13.1,18,0.12,12,concreteDark);
   for(let i=0;i<18;i++){
