@@ -143,9 +143,9 @@ function createBunker() {
   // Industrial wall panels, cables, vents, and a generator create a believable shelter.
   for (let i=0;i<7;i++) {
     const z=-4.35+i*1.4;
-    box(b,'Wall service panel',-7.64,-2.15,z,0.08,1.25,0.82,steel);
-    box(b,'Panel inset',-7.58,-2.15,z,0.035,0.9,0.55,black);
-    for(let k=0;k<3;k++) box(b,'Panel indicator',-7.54,-1.85+k*0.25,z-0.17,0.025,0.07,0.08,k===0?emissive:rust);
+    box(b,'Wall service panel',-7.34,-2.15,z,0.075,1.25,0.82,steel);
+    box(b,'Panel inset',-7.285,-2.15,z,0.035,0.9,0.55,black);
+    for(let k=0;k<3;k++) box(b,'Panel indicator',-7.26,-1.85+k*0.25,z-0.17,0.025,0.07,0.08,k===0?emissive:rust);
   }
   box(b,'Generator base',4.9,-3.88,-3.6,2.5,0.2,1.4,black);
   box(b,'Generator housing',4.9,-3.0,-3.6,2.25,1.55,1.15,steel,true);
@@ -368,10 +368,10 @@ addWallSeal( 2.78,-1.95,5.18,0.42,5.2,0.92);
 // with recessed dark panels, metal borders and visible fasteners.
 for(let i=0;i<7;i++){
   const z=-4.35+i*1.4;
-  box(world,'Right wall service cabinet',7.63,-2.12,z,0.075,1.18,0.78,steel);
-  box(world,'Right cabinet recessed face',7.575,-2.12,z,0.035,0.88,0.52,black);
+  box(world,'Right wall service cabinet',7.34,-2.12,z,0.075,1.18,0.78,steel);
+  box(world,'Right cabinet recessed face',7.285,-2.12,z,0.035,0.88,0.52,black);
   for(let k=0;k<3;k++){
-    box(world,'Right cabinet indicator',7.55,-1.83+k*0.24,z-0.16,0.025,0.065,0.075,k===0?emissive:rust);
+    box(world,'Right cabinet indicator',7.26,-1.83+k*0.24,z-0.16,0.025,0.065,0.075,k===0?emissive:rust);
   }
 }
 for(let i=0;i<7;i++){
