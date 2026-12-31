@@ -457,138 +457,137 @@ function createBunker() {
 }
 function createSurface() {
   const s=new THREE.Group(); s.name='Wasteland surface'; world.add(s);
-  // Sculpted wasteland terrain. The raised central ridge buries the bunker
-  // roof; a narrow cut remains open above the concrete stair shaft and airlock.
+  // A continuous, volumetric landform. The bunker sits below this surface;
+  // only the stairwell trench is cut out of the soil to reach the airlock.
   const terrainHeight=(x,z)=>{
-    // Broad, overlapping ridges plus smaller erosion undulations keep the
-    // surface from reading as a flat plane or a single smooth dome.
     const rolling=0.52*Math.sin(x*0.043+z*0.027)
       +0.34*Math.cos(z*0.061-x*0.033)
       +0.19*Math.sin(x*0.115)*Math.cos(z*0.092)
       +0.075*Math.sin(x*0.31+z*0.22)*Math.cos(z*0.27-x*0.18);
-    // A continuous raised ridge directly above the bunker footprint gives
-    // the roof a substantial layer of soil instead of merely touching it.
-    const bunkerCover=2.05*Math.exp(-((x/12.8)**2)-((z/10.2)**2));
+    const bunkerCover=2.45*Math.exp(-((x/13.5)**2)-((z/11.5)**2));
     const shoulder=0.62*Math.exp(-((x/19)**2)-(((z-1.5)/18)**2));
-    // Keep the stairwell approach recessed so the complete stair run remains open.
-    const approachCut=1.85*Math.exp(-((x/5.0)**2)-(((z-14.0)/6.3)**2));
-    return Math.max(0.04,1.18+rolling+bunkerCover+shoulder-approachCut);
+    const approachCut=2.05*Math.exp(-((x/5.4)**2)-(((z-14.2)/6.8)**2));
+    return Math.max(0.15,1.35+rolling+bunkerCover+shoulder-approachCut);
   };
-  const terrainGeo=new THREE.BufferGeometry();
+
+  const terrainMin=-90,terrainMax=90,terrainN=160;
+  const step=(terrainMax-terrainMin)/terrainN;
+  const bottom=-5.35;
+  // Grid-aligned trench edges prevent stray triangles spanning the opening.
+  const trenchX0=77,trenchX1=83,trenchZ0=86,trenchZ1=96;
+  const xAt=i=>terrainMin+i*step;
+  const zAt=i=>terrainMin+i*step;
   const terrainPos=[],terrainUv=[],terrainIdx=[];
-  const terrainN=160,terrainMin=-90,terrainMax=90,terrainStep=(terrainMax-terrainMin)/terrainN;
   for(let iz=0;iz<=terrainN;iz++){
-    const z=terrainMin+iz*terrainStep;
+    const z=zAt(iz);
     for(let ix=0;ix<=terrainN;ix++){
-      const x=terrainMin+ix*terrainStep;
+      const x=xAt(ix);
       terrainPos.push(x,terrainHeight(x,z),z);
       terrainUv.push(ix/terrainN*18,iz/terrainN*18);
     }
   }
   for(let iz=0;iz<terrainN;iz++)for(let ix=0;ix<terrainN;ix++){
-    const x=terrainMin+(ix+0.5)*terrainStep,z=terrainMin+(iz+0.5)*terrainStep;
-    // Keep a clean, open cut above the stairwell and entrance.
-    if(Math.abs(x)<2.75&&z>6.0&&z<18.6)continue;
+    if(ix>=trenchX0&&ix<trenchX1&&iz>=trenchZ0&&iz<trenchZ1)continue;
     const a=iz*(terrainN+1)+ix,b=a+1,c=a+terrainN+1,d=c+1;
     terrainIdx.push(a,c,b,b,c,d);
   }
+  const terrainGeo=new THREE.BufferGeometry();
   terrainGeo.setAttribute('position',new THREE.Float32BufferAttribute(terrainPos,3));
   terrainGeo.setAttribute('uv',new THREE.Float32BufferAttribute(terrainUv,2));
   terrainGeo.setIndex(terrainIdx);terrainGeo.computeVertexNormals();
-  const terrainMat=new THREE.MeshStandardMaterial({map:dirt.map,color:0xb2a58a,roughness:1.0,side:THREE.DoubleSide});
-  terrainMat.map.repeat.set(15,15);
-  const terrain=new THREE.Mesh(terrainGeo,terrainMat);
-  terrain.name='Rolling buried wasteland terrain';terrain.receiveShadow=true;terrain.castShadow=true;s.add(terrain);
-  // Cut an actual open trench through the hillside above the stair shaft.
-  // The terrain surface stays continuous everywhere else; these exposed
-  // earth faces close the sides of the cut and visually meet the concrete.
-  const bankMat=new THREE.MeshStandardMaterial({map:dirt.map,color:0x9b8b70,roughness:1,side:THREE.DoubleSide});
-  bankMat.map.repeat.set(2.5,5.5);
-  function addEarthBank(xSide){
-    const p=[],uv=[],idx=[],segments=64,z0=6.0,z1=18.6,bottom=-4.55;
+  const soilMat=new THREE.MeshStandardMaterial({map:dirt.map,color:0xb2a58a,roughness:1,side:THREE.DoubleSide});
+  soilMat.map.repeat.set(15,15);
+  const terrain=new THREE.Mesh(terrainGeo,soilMat);
+  terrain.name='Continuous sculpted terrain surface';terrain.receiveShadow=true;terrain.castShadow=true;s.add(terrain);
+
+  // Close the terrain into a deep soil volume instead of a paper-thin sheet.
+  const soilSideMat=new THREE.MeshStandardMaterial({map:dirt.map,color:0x78684f,roughness:1,side:THREE.DoubleSide});
+  soilSideMat.map.repeat.set(5,8);
+  function addSoilWall(points,name){
+    const p=[],uv=[],idx=[];
+    for(let i=0;i<points.length;i++){
+      const [x,z]=points[i];
+      p.push(x,bottom,z,x,terrainHeight(x,z),z);
+      uv.push(0,i/points.length*8,1,i/points.length*8);
+      if(i<points.length-1){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(idx);g.computeVertexNormals();
+    const wall=new THREE.Mesh(g,soilSideMat);wall.name=name;wall.receiveShadow=true;wall.castShadow=true;s.add(wall);
+  }
+  const perimeter=[];
+  for(let i=0;i<=terrainN;i++)perimeter.push([xAt(i),terrainMin]);
+  for(let i=1;i<=terrainN;i++)perimeter.push([terrainMax,zAt(i)]);
+  for(let i=terrainN-1;i>=0;i--)perimeter.push([xAt(i),terrainMax]);
+  for(let i=terrainN-1;i>0;i--)perimeter.push([terrainMin,zAt(i)]);
+  addSoilWall(perimeter,'Terrain perimeter soil walls');
+
+  // A buried underside closes the terrain volume below the bunker floor.
+  const underside=new THREE.Mesh(new THREE.PlaneGeometry(180,180),soilSideMat);
+  underside.name='Terrain solid underside';underside.rotation.x=-Math.PI/2;
+  underside.position.set(0,bottom,0);underside.receiveShadow=true;s.add(underside);
+
+  // Exposed cut faces of the access trench meet the retaining walls exactly.
+  const trenchLeft=xAt(trenchX0),trenchRight=xAt(trenchX1);
+  function addTrenchBank(x){
+    const p=[],uv=[],idx=[],segments=64,z0=zAt(trenchZ0),z1=zAt(trenchZ1);
     for(let i=0;i<=segments;i++){
-      const z=z0+(z1-z0)*i/segments;
-      const top=terrainHeight(xSide*2.78,z);
-      p.push(xSide*2.78,bottom,z,xSide*2.78,top,z);
-      uv.push(0,i/segments*5.5,1,i/segments*5.5);
+      const z=z0+(z1-z0)*i/segments,top=terrainHeight(x,z);
+      p.push(x,bottom,z,x,top,z);
+      uv.push(0,i/segments*7,1,i/segments*7);
       if(i<segments){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}
     }
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
     g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     g.setIndex(idx);g.computeVertexNormals();
-    const bank=new THREE.Mesh(g,bankMat);bank.name='Exposed earth trench wall';bank.receiveShadow=true;bank.castShadow=true;s.add(bank);
+    const bank=new THREE.Mesh(g,soilSideMat);
+    bank.name='Exposed earth wall of entrance trench';bank.receiveShadow=true;bank.castShadow=true;s.add(bank);
   }
-  addEarthBank(-1);addEarthBank(1);
-  // Seal the far perimeter of the terrain sheet so the soil reads as a
-  // substantial landform rather than a paper-thin floating surface.
-  function addTerrainEdge(points){
-    const p=[],uv=[],idx=[];
-    for(let i=0;i<points.length;i++){
-      const [x,z]=points[i],top=terrainHeight(x,z);
-      p.push(x,-4.55,z,x,top,z);uv.push(0,i/points.length*8,1,i/points.length*8);
-      if(i<points.length-1){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}
-    }
-    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
-    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
-    const edge=new THREE.Mesh(g,bankMat);edge.name='Terrain soil edge';edge.receiveShadow=true;s.add(edge);
-  }
-  const edgePoints=[];
-  for(let i=0;i<=terrainN;i++)edgePoints.push([terrainMin+i*terrainStep,terrainMin]);
-  for(let i=1;i<=terrainN;i++)edgePoints.push([terrainMax,terrainMin+i*terrainStep]);
-  for(let i=terrainN-1;i>=0;i--)edgePoints.push([terrainMin+i*terrainStep,terrainMax]);
-  for(let i=terrainN-1;i>0;i--)edgePoints.push([terrainMin,terrainMin+i*terrainStep]);
-  addTerrainEdge(edgePoints);
-  for(let i=0;i<18;i++){
-    const x=(Math.random()-0.5)*95, z=18+Math.random()*82;
-    const rockY=terrainHeight(x,z); const rock=cylinder(s,x,rockY+0.15,z,0.15+Math.random()*0.38,0.25+Math.random()*0.4,0.2+Math.random()*0.45,rubble,6);
+  addTrenchBank(trenchLeft);addTrenchBank(trenchRight);
+
+  // Surface debris and dead vegetation follow the actual terrain height.
+  for(let i=0;i<28;i++){
+    const x=(Math.random()-0.5)*95,z=22+Math.random()*78;
+    const rockY=terrainHeight(x,z);
+    const rock=cylinder(s,x,rockY+0.15,z,0.15+Math.random()*0.38,0.25+Math.random()*0.4,0.2+Math.random()*0.45,rubble,6);
     rock.rotation.set(Math.random(),Math.random(),Math.random());
   }
-  for(let i=0;i<45;i++){
-    const x=(Math.random()-0.5)*130, z=24+Math.random()*100;
+  for(let i=0;i<70;i++){
+    const x=(Math.random()-0.5)*130,z=22+Math.random()*100;
     const h=0.4+Math.random()*1.8;
     const tuft=new THREE.Mesh(new THREE.ConeGeometry(0.22+Math.random()*0.25,h,4),deadGrass);
-    tuft.position.set(x,terrainHeight(x,z)+h/2,z); tuft.rotation.z=(Math.random()-0.5)*0.35; tuft.castShadow=true; s.add(tuft);
+    tuft.position.set(x,terrainHeight(x,z)+h/2,z);
+    tuft.rotation.z=(Math.random()-0.5)*0.35;tuft.castShadow=true;s.add(tuft);
   }
-  // Distant dead tree silhouettes.
   for(let i=0;i<34;i++){
-    const x=(Math.random()-0.5)*145, z=32+Math.random()*115;
-    const h=3.5+Math.random()*5.5;
-    const baseY=terrainHeight(x,z); cylinder(s,x,baseY+h/2,z,0.12,0.28,h,wood,7);
+    const x=(Math.random()-0.5)*145,z=32+Math.random()*115,h=3.5+Math.random()*5.5;
+    const baseY=terrainHeight(x,z);
+    cylinder(s,x,baseY+h/2,z,0.12,0.28,h,wood,7);
     for(let k=0;k<3;k++){
       const branch=box(s,'Dead tree branch',x+(Math.random()-0.5)*1.3,baseY+h*0.55+k*0.45,z+(Math.random()-0.5)*1.3,0.09,0.09,1.4,wood);
-      branch.rotation.x=(Math.random()-0.5)*0.8; branch.rotation.z=(Math.random()-0.5)*1.2;
+      branch.rotation.x=(Math.random()-0.5)*0.8;branch.rotation.z=(Math.random()-0.5)*1.2;
     }
   }
-  // The continuous terrain mesh replaces the old isolated decorative berms.
-  box(s,'Bunker entrance concrete cheek left',-2.15,0.85,12.1,0.35,1.8,4.8,concrete,true);
-  box(s,'Bunker entrance concrete cheek right',2.15,0.85,12.1,0.35,1.8,4.8,concrete,true);
-  // The sculpted terrain above now forms the hillside cover; do not add a
-  // second solid cap over the stairs.
 
-  // Reinforced retaining walls form a continuous, recessed entrance trench.
-  // Their inner faces align with the stair shaft and their tops sit above the
-  // surrounding soil, preventing the hillside from spilling into the walkway.
+  // Reinforced concrete trench retaining walls; soil now continues outside
+  // them as one landform, leaving a clear 6.75 m excavation for the stairs.
   for(const side of [-1,1]){
-    const wing=box(s,'Angled hillside retaining wing',side*2.98,0.78,12.15,0.42,2.05,7.25,concrete,true);
+    const wing=box(s,'Entrance trench reinforced retaining wall',side*2.98,0.78,12.15,0.42,2.05,7.25,concrete,true);
     wing.rotation.y=side*0.10;
-    box(s,'Retaining wall coping',side*2.98,1.86,12.15,0.56,0.16,7.35,steelEdge);
-    box(s,'Retaining wall inner plinth',side*2.72,0.28,12.15,0.10,0.48,6.85,concreteDark);
+    box(s,'Retaining wall concrete coping',side*2.98,1.86,12.15,0.56,0.16,7.35,steelEdge);
     for(let j=0;j<7;j++){
       box(s,'Retaining wall construction joint',side*2.76,0.78,8.95+j*1.0,0.025,1.82,0.035,concreteDark);
     }
-    // Drainage scuppers let rainwater escape rather than collect in the shaft.
-    for(let j=0;j<3;j++){
-      box(s,'Retaining wall drain outlet',side*2.74,0.12,10.0+j*1.65,0.035,0.12,0.34,black);
-    }
+    for(let j=0;j<3;j++)box(s,'Retaining wall drain outlet',side*2.74,0.12,10.0+j*1.65,0.035,0.12,0.34,black);
   }
-  // A heavy concrete portal frames the outer airlock door and joins the
-  // retaining walls. The clear opening remains wide enough for the player.
+  // Portal and apron sit at the exposed end of the excavation.
   box(s,'Entrance portal left pier',-2.04,0.83,16.88,0.34,2.0,0.48,concrete,true);
   box(s,'Entrance portal right pier',2.04,0.83,16.88,0.34,2.0,0.48,concrete,true);
   box(s,'Entrance portal reinforced lintel',0,1.92,16.88,4.42,0.34,0.52,concreteDark);
   box(s,'Entrance portal steel lintel facing',0,1.78,17.16,2.42,0.12,0.08,steelEdge);
-  // Level concrete apron joins the airlock threshold to the wasteland path.
   box(s,'Bunker entrance concrete apron',0,-0.11,18.65,4.35,0.22,3.35,concreteDark,false);
   box(s,'Apron worn concrete surface',0,0.005,18.65,4.08,0.025,3.08,concrete,false);
   for(const side of [-1,1]){
@@ -596,16 +595,13 @@ function createSurface() {
     for(let j=0;j<12;j++)box(s,'Apron drain grate',side*1.72,0.047,17.32+j*0.23,0.07,0.018,0.13,steelEdge);
     for(let j=0;j<5;j++)box(s,'Apron edge hazard stripe',side*1.48,0.025,17.55+j*0.38,0.08,0.025,0.19,rust);
   }
-  // The approach stays unobstructed; debris is pushed out onto the shoulders.
   box(s,'Entrance warning placard',-2.42,1.62,13.0,0.06,0.58,0.92,rust);
   for(let i=0;i<12;i++){
-    const side=i%2===0?-1:1;
-    const x=side*(3.45+Math.random()*1.6),z=9.5+Math.random()*9.0;
+    const side=i%2===0?-1:1,x=side*(3.65+Math.random()*1.6),z=9.5+Math.random()*9;
     const shard=new THREE.Mesh(new THREE.DodecahedronGeometry(0.18+Math.random()*0.3,0),rubble);
     shard.position.set(x,terrainHeight(x,z)+0.08,z);
     shard.rotation.set(Math.random(),Math.random(),Math.random());shard.castShadow=true;s.add(shard);
   }
-
   return s;
 }
 createBunker();
