@@ -414,8 +414,8 @@ function update(dt){
  if(inputLength>0.001){
    const f=forwardInput/inputLength, s=sideInput/inputLength;
    const speed=(keys.ShiftLeft||keys.ShiftRight)?4.0:2.8;
-   const dx=(Math.sin(player.yaw)*f+Math.cos(player.yaw)*s)*speed*dt;
-   const dz=(Math.cos(player.yaw)*f-Math.sin(player.yaw)*s)*speed*dt;
+   const dx=(-Math.sin(player.yaw)*f+Math.cos(player.yaw)*s)*speed*dt;
+   const dz=(-Math.cos(player.yaw)*f-Math.sin(player.yaw)*s)*speed*dt;
    const travel=Math.hypot(dx,dz), steps=Math.max(1,Math.ceil(travel/0.045));
    for(let i=0;i<steps;i++){
      const sx=dx/steps, sz=dz/steps;
