@@ -369,6 +369,11 @@ function createBunker() {
   // Stairwell is set 2 m farther back to create room for a real two-door airlock.
   const stair = new THREE.Group(); stair.name='Concrete stairwell'; b.add(stair);
   const stairX=0, stairStartZ=7.75, stepCount=17, rise=0.235, run=0.34;
+  // Solid transition landing bridges the open room floor to the first stair.
+  // Its top is flush with the bunker floor and it overlaps the first tread run
+  // so there is no visible hole or unsupported edge at the room/stair junction.
+  box(stair,'Bunker to stairwell transition landing',0,-4.15,6.48,3.72,0.35,2.65,floorMat,true);
+  box(stair,'Transition landing front edge',0,-3.96,7.78,3.72,0.06,0.12,concreteDark,true);
   for(let i=0;i<stepCount;i++){
     const y=-4.0+i*rise+0.12, z=stairStartZ+i*run;
     box(stair,'Solid concrete stair tread',stairX,y,z,3.6,0.24,0.42,concreteDark,false);
