@@ -116,6 +116,10 @@ function createBunker() {
   box(b,'Right reinforced concrete wall',7.675,-2,0,0.65,4.3,11.6,concrete,true);
   box(b,'Rear reinforced concrete wall',0,-2,-5.175,16.4,4.3,0.65,concrete,true);
   // Front wall has an opening into the stairwell.
+  // Solid concrete return walls close the side gaps where the room's front wall
+  // meets the stairwell shaft. These sit outside the 3.6 m stair walking width.
+  box(b,'Left stairwell entrance return wall',-2.31,-2.0,5.175,0.98,4.3,1.12,concrete,true);
+  box(b,'Right stairwell entrance return wall',2.31,-2.0,5.175,0.98,4.3,1.12,concrete,true);
   box(b,'Front wall left',-5.4,-2,5.175,5.2,4.3,0.65,concrete,true);
   box(b,'Front wall right',5.4,-2,5.175,5.2,4.3,0.65,concrete,true);
   box(b,'Front wall lintel',0,-0.35,5.175,5.6,0.7,0.65,concrete,true);
