@@ -128,6 +128,45 @@ function makeConcreteSurface(seed, repeatX=2.5, repeatY=1.4) {
     ctx.strokeStyle='rgba(28,29,26,0.22)';ctx.lineWidth=0.7+rand()*0.55;ctx.stroke();
     ctx.strokeStyle='rgba(195,190,174,0.12)';ctx.lineWidth=0.45;ctx.stroke();
   }
+  // Larger weathered fractures and chipped-out patches.
+  for(let i=0;i<34;i++){
+    let x=rand()*size,y=rand()*size;
+    const points=[[x,y]];
+    for(let j=0;j<8+Math.floor(rand()*15);j++){
+      x+=(rand()-.5)*30;y+=(rand()-.28)*22;points.push([x,y]);
+    }
+    ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);
+    for(const p of points.slice(1))ctx.lineTo(p[0],p[1]);
+    ctx.strokeStyle='rgba(22,23,21,0.42)';ctx.lineWidth=1.1+rand()*1.4;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(points[0][0]-1,points[0][1]-1);
+    for(const p of points.slice(1))ctx.lineTo(p[0]-1,p[1]-1);
+    ctx.strokeStyle='rgba(198,193,177,0.22)';ctx.lineWidth=0.7;ctx.stroke();
+    // Small branching splits make fractures look irregular rather than painted lines.
+    for(let j=3;j<points.length-1;j+=3){
+      const p=points[j];ctx.beginPath();ctx.moveTo(p[0],p[1]);
+      ctx.lineTo(p[0]+(rand()-.5)*24,p[1]+(rand()-.5)*20);
+      ctx.strokeStyle='rgba(25,26,23,0.32)';ctx.lineWidth=0.8;ctx.stroke();
+    }
+  }
+  // Spalled areas: broken, pale exposed aggregate surrounded by darker worn rims.
+  for(let i=0;i<75;i++){
+    const x=rand()*size,y=rand()*size,rx=3+rand()*12,ry=2+rand()*8;
+    ctx.fillStyle='rgba(24,26,23,0.22)';
+    ctx.beginPath();ctx.ellipse(x,y,rx*1.3,ry*1.35,rand()*Math.PI,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='rgba(181,177,160,0.24)';
+    ctx.beginPath();ctx.ellipse(x-rx*.12,y-ry*.12,rx,ry,rand()*Math.PI,0,Math.PI*2);ctx.fill();
+    for(let k=0;k<5;k++){
+      const ax=x+(rand()-.5)*rx*2,ay=y+(rand()-.5)*ry*2;
+      ctx.fillStyle='rgba(35,37,33,0.28)';ctx.fillRect(ax,ay,1+rand()*2,1+rand()*2);
+    }
+  }
+  // Fine abrasion scratches and pale rubbed edges from years of contact.
+  for(let i=0;i<280;i++){
+    const x=rand()*size,y=rand()*size,w=5+rand()*42,h=0.5+rand()*1.4;
+    ctx.fillStyle='rgba(211,205,187,'+(0.08+rand()*0.18)+')';
+    ctx.fillRect(x,y,w,h);
+    if(rand()>.65){ctx.fillStyle='rgba(25,27,25,0.12)';ctx.fillRect(x,y+h+1,w*.65,0.8);}
+  }
   const map=new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;
   map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(repeatX,repeatY);
