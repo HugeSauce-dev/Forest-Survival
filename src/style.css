@@ -17,3 +17,4 @@ button{cursor:pointer}
 small{display:block;margin-top:18px;color:#999e94;font-size:9px;line-height:1.5;letter-spacing:.7px}
 .hidden{display:none!important}
 @media(pointer:fine){#stick-zone,#jump-button,#look-hint{display:none}.start-card{padding:42px 38px}}
+\n#door-button{position:absolute;left:50%;bottom:calc(118px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(82vw,300px);padding:13px 17px;border:1px solid #bba477;background:#252b27ed;color:#f2e8d5;font-size:10px;font-weight:900;letter-spacing:1px;pointer-events:auto;touch-action:manipulation}#door-button:active{background:#66553a}\n@media(pointer:fine){#door-button{bottom:32px}}
