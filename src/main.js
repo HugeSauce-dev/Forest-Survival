@@ -39,7 +39,8 @@ scene.add(sun);
 
 const world = new THREE.Group();
 scene.add(world);
-const colliders = [];\nconst airlockDoors = [];
+const colliders = [];
+const airlockDoors = [];
 const mats = {};
 function mat(name, color, roughness=0.92, metalness=0) {
   if (!mats[name]) mats[name] = new THREE.MeshStandardMaterial({ color, roughness, metalness });
