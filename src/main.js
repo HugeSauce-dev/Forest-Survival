@@ -57,6 +57,29 @@ const deadGrass = mat('deadGrass', 0x777451);
 const rubble = mat('rubble', 0x68655c);
 const wood = mat('wood', 0x4a3d2c);
 const emissive = new THREE.MeshStandardMaterial({ color: 0xffc46d, emissive: 0xff8a25, emissiveIntensity: 1.4 });
+function makeGrungeTexture(base, seed, repeatX=2, repeatY=2) {
+  const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=512;
+  const ctx=canvas.getContext('2d'); ctx.fillStyle=base; ctx.fillRect(0,0,512,512);
+  let state=seed>>>0; const rand=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296;};
+  for(let i=0;i<11500;i++){
+    const x=rand()*512,y=rand()*512,r=0.4+rand()*3.8,a=0.025+rand()*0.12;
+    ctx.fillStyle=rand()>.5?'rgba(225,218,197,'+a+')':'rgba(18,22,21,'+(a*1.35)+')';
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  }
+  for(let i=0;i<42;i++){
+    const x=rand()*512,y=rand()*512,w=12+rand()*90,h=2+rand()*13;
+    ctx.fillStyle='rgba(35,31,25,'+(0.025+rand()*0.07)+')';ctx.fillRect(x,y,w,h);
+  }
+  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(repeatX,repeatY);tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+  return tex;
+}
+concrete.map=makeGrungeTexture('#77766e',173,2.5,1.4); concrete.color.set(0xffffff); concrete.needsUpdate=true;
+concreteDark.map=makeGrungeTexture('#454944',291,2,1); concreteDark.color.set(0xffffff); concreteDark.needsUpdate=true;
+floorMat.map=makeGrungeTexture('#575a53',811,3,2); floorMat.color.set(0xffffff); floorMat.needsUpdate=true;
+steel.map=makeGrungeTexture('#303b3e',451,2,1); steel.color.set(0xffffff); steel.needsUpdate=true;
+dirt.map=makeGrungeTexture('#514638',913,8,8); dirt.color.set(0xffffff); dirt.needsUpdate=true;
+
 
 function box(parent, name, x,y,z, sx,sy,sz, material, collider=false) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz), material);
@@ -116,7 +139,29 @@ function createBunker() {
   addPipe(b,[-7.4,-0.9,-4.6],[6.8,-0.9,-4.6],0.075,steel);
   addPipe(b,[-7.4,-1.15,-4.25],[6.8,-1.15,-4.25],0.045,rust);
   addLamp(b,-5.6,-0.3,-1.2); addLamp(b,0,-0.3,-1.2); addLamp(b,5.5,-0.3,1.3);
-  // Storage crates and a workbench.
+
+  // Floor drainage channels, removable service covers and worn hazard markings.
+  for(const x of [-5.8,-2.9,0,2.9,5.8]){
+    box(b,'Recessed floor drain',x,-3.965,0.1,0.72,0.025,2.6,black);
+    for(let k=0;k<8;k++) box(b,'Drain steel slat',x-0.29+k*0.083,-3.945,0.1,0.025,0.025,2.48,steelEdge);
+  }
+  // Heavy cable trays and wall-mounted ventilation ducting.
+  box(b,'Ventilation duct',6.9,-0.78,-1.0,0.36,0.48,7.0,steel);
+  for(let k=0;k<9;k++) box(b,'Vent duct seam',6.69,-0.78,-4.1+k*0.78,0.04,0.55,0.045,steelEdge);
+  box(b,'Electrical cable tray',-6.8,-0.62,1.8,0.28,0.22,6.2,black);
+  for(let k=0;k<7;k++) addPipe(b,[-6.62,-0.73,-1.0+k*0.85],[-6.62,-1.55,-1.0+k*0.85],0.025,rust);
+  // Additional steel braces, bolted wall plates and warning stripes.
+  for(const z of [-3.1,-0.2,2.7]){
+    box(b,'Wall reinforcement plate',-7.62,-3.55,z,0.06,0.5,1.05,steelEdge);
+    for(const yy of [-3.72,-3.38]) for(const zz of [z-0.4,z+0.4]) cylinder(b,-7.56,yy,zz,0.035,0.035,0.035,steel).rotation.z=Math.PI/2;
+  }
+  // Ceiling-mounted fluorescent housings add layered industrial lighting.
+  for(const z of [-3.0,2.2]){
+    box(b,'Ceiling fluorescent housing',-2.8,-0.025,z,2.2,0.13,0.42,black);
+    box(b,'Fluorescent diffuser',-2.8,-0.105,z,1.92,0.035,0.25,emissive);
+    const stripLight=new THREE.PointLight(0xffd49a,1.1,7,2);stripLight.position.set(-2.8,-0.35,z);b.add(stripLight);
+  }
+\n  // Storage crates and a workbench.
   box(b,'Workbench top',-4.9,-2.55,-3.7,2.7,0.16,1.05,wood,true);
   for(const x of [-6,-3.8]) for(const z of [-4.05,-3.35]) box(b,'Workbench leg',x,-3.25,z,0.12,1.25,0.12,steel);
   for(let i=0;i<3;i++){ const x=-5.9+i*1.05; box(b,'Storage crate',x,-3.62,2.8,0.88,0.72,0.8,wood,true); box(b,'Crate band',x,-3.62,2.38,0.08,0.72,0.04,rust); }
@@ -146,6 +191,18 @@ function createBunker() {
     box(stair,'Door reinforcement bar',x,0.05,11.25,0.12,2.6,0.08,steelEdge);
   }
   box(stair,'Door center locking bar',0,0.1,11.16,0.12,2.5,0.12,rust);
+  // Door hardware: perimeter gasket, hinge barrels, locking dogs and hand wheels.
+  for(const x of [-1.55,1.55]){
+    box(stair,'Blast door rubber gasket',x,0.05,11.12,1.32,2.92,0.035,black);
+    for(const y of [-1.05,-0.25,0.55,1.25]){
+      cylinder(stair,x+(x<0?0.68:-0.68),y,11.05,0.085,0.085,0.42,steelEdge,12).rotation.x=Math.PI/2;
+      box(stair,'Door hinge mounting plate',x+(x<0?0.68:-0.68),y,10.99,0.22,0.32,0.07,rust);
+    }
+    const wheel=new THREE.Group();wheel.position.set(x<0?-0.35:0.35,0.05,11.02);stair.add(wheel);
+    cylinder(wheel,0,0,0,0.24,0.24,0.07,steelEdge,16).rotation.x=Math.PI/2;
+    for(let k=0;k<6;k++){const a=k*Math.PI/3;box(wheel,'Door locking wheel spoke',Math.cos(a)*0.18,Math.sin(a)*0.18,0,0.045,0.32,0.045,steelEdge).rotation.z=-a;}
+  }
+
   // Stairwell light and warning signs.
   addLamp(stair,0,1.65,7.2);
   box(stair,'Warning sign',-1.78,0.55,10.3,0.05,0.65,1.0,rust);
