@@ -275,7 +275,7 @@ function createSurface() {
     mound.scale.set(2.4,1.6,3.8); mound.position.set(x,0.2,8.5); mound.castShadow=true; s.add(mound);
   }
   box(s,'Bunker entrance concrete cheek left',-2.15,0.85,12.1,0.35,1.8,4.8,concrete,true);
-  box(s,'Bunker entrance concrete cheek right',2.15,0.85,12.1,0.35,1.8,4.8,concrete,true);\n
+  box(s,'Bunker entrance concrete cheek right',2.15,0.85,12.1,0.35,1.8,4.8,concrete,true);
   // Partly buried hillside cap with layered soil, exposed retaining structure and debris.
   const capMat=mat('cap soil',0x494435);
   const cap=new THREE.Mesh(new THREE.SphereGeometry(1,24,14),capMat);
