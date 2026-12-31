@@ -431,13 +431,13 @@ function update(dt){
  }
  // Keep feet locked to the stair profile; gravity is used only while jumping.
  const floorY=floorAt(player.z);
- if(player.vy>0){
+ if(!player.grounded){
    player.y+=player.vy*dt;
    player.vy-=12.5*dt;
    if(player.y<=floorY){player.y=floorY;player.vy=0;player.grounded=true;}
-   else player.grounded=false;
  }else{
-   player.y=floorY;player.vy=0;player.grounded=true;
+   player.y=floorY;
+   player.vy=0;
  }
  player.x=THREE.MathUtils.clamp(player.x,-7.05,7.05);
  syncCamera();
