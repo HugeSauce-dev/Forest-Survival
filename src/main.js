@@ -185,11 +185,78 @@ function makeConcreteSurface(seed, repeatX=2.5, repeatY=1.4) {
   bump.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
   return {map,bump};
 }
+// Worn bunker-floor finish: darker poured slabs, grime, oil marks, cracks and boot scuffs.
+function makeBunkerFloorSurface(seed, repeatX=3.2, repeatY=2.2) {
+  const size=1024;
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#555850';ctx.fillRect(0,0,size,size);
+  let state=seed>>>0;
+  const rand=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296;};
+  // Uneven cement tone and embedded aggregate.
+  for(let i=0;i<220;i++){
+    const x=rand()*size,y=rand()*size,r=20+rand()*125;
+    const v=rand()>.5?205:20;
+    const g=ctx.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,`rgba(${v},${v},${v},${0.025+rand()*0.075})`);
+    g.addColorStop(1,'rgba(20,22,20,0)');
+    ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  for(let i=0;i<34000;i++){
+    const x=rand()*size,y=rand()*size,r=.35+rand()*2.2,v=rand()>.52?190:18;
+    ctx.fillStyle=`rgba(${v},${v},${v},${0.035+rand()*0.13})`;
+    ctx.beginPath();ctx.ellipse(x,y,r,r*(.4+rand()),rand()*Math.PI,0,Math.PI*2);ctx.fill();
+  }
+  // Old oil, water and tracked-in mud stains.
+  for(let i=0;i<38;i++){
+    const x=rand()*size,y=rand()*size,rx=14+rand()*68,ry=8+rand()*42;
+    const g=ctx.createRadialGradient(x,y,2,x,y,Math.max(rx,ry));
+    g.addColorStop(0,`rgba(20,22,19,${.12+rand()*.16})`);
+    g.addColorStop(.65,'rgba(34,31,24,0.10)');g.addColorStop(1,'rgba(30,29,25,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y,rx,ry,rand()*Math.PI,0,Math.PI*2);ctx.fill();
+  }
+  // Fine scratches and dragged boot / equipment scuffs.
+  for(let i=0;i<520;i++){
+    const x=rand()*size,y=rand()*size,len=8+rand()*72;
+    ctx.strokeStyle=rand()>.5?'rgba(205,200,182,0.10)':'rgba(17,19,17,0.19)';
+    ctx.lineWidth=.5+rand()*1.8;ctx.beginPath();ctx.moveTo(x,y);
+    ctx.lineTo(x+len,y+(rand()-.5)*8);ctx.stroke();
+  }
+  // Hairline fractures, branching chips and small exposed aggregate pits.
+  for(let i=0;i<58;i++){
+    let x=rand()*size,y=rand()*size;
+    ctx.beginPath();ctx.moveTo(x,y);
+    for(let j=0;j<5+Math.floor(rand()*12);j++){
+      x+=(rand()-.5)*28;y+=(rand()-.5)*24;ctx.lineTo(x,y);
+      if(j>2&&rand()>.72){ctx.moveTo(x,y);ctx.lineTo(x+(rand()-.5)*22,y+(rand()-.5)*18);ctx.moveTo(x,y);}
+    }
+    ctx.strokeStyle='rgba(18,20,18,0.42)';ctx.lineWidth=.8+rand()*1.1;ctx.stroke();
+    ctx.strokeStyle='rgba(190,185,168,0.15)';ctx.lineWidth=.45;ctx.stroke();
+  }
+  for(let i=0;i<420;i++){
+    const x=rand()*size,y=rand()*size,r=.6+rand()*3.2;
+    ctx.fillStyle='rgba(17,19,17,0.25)';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='rgba(190,185,168,0.12)';ctx.fillRect(x-r*.4,y-r*.5,Math.max(1,r*.5),1);
+  }
+  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(repeatX,repeatY);
+  map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  const relief=document.createElement('canvas');relief.width=relief.height=size;
+  const rctx=relief.getContext('2d');rctx.fillStyle='#808080';rctx.fillRect(0,0,size,size);
+  for(let i=0;i<22000;i++){
+    const x=rand()*size,y=rand()*size,r=.4+rand()*2.5,v=rand()>.5?35+rand()*65:175+rand()*70;
+    rctx.fillStyle=`rgba(${v},${v},${v},${.10+rand()*.28})`;
+    rctx.beginPath();rctx.arc(x,y,r,0,Math.PI*2);rctx.fill();
+  }
+  const bump=new THREE.CanvasTexture(relief);bump.wrapS=bump.wrapT=THREE.RepeatWrapping;
+  bump.repeat.set(repeatX,repeatY);bump.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+  return {map,bump};
+}
 const concreteSurface=makeConcreteSurface(173,2.5,1.4);
 concrete.map=concreteSurface.map;concrete.bumpMap=concreteSurface.bump;concrete.bumpScale=0.075;
 concrete.color.set(0xffffff);concrete.roughness=0.96;concrete.needsUpdate=true;
 concreteDark.map=makeGrungeTexture('#454944',291,2,1); concreteDark.color.set(0xffffff); concreteDark.needsUpdate=true;
-floorMat.map=makeGrungeTexture('#575a53',811,3,2); floorMat.color.set(0xffffff); floorMat.needsUpdate=true;
+const bunkerFloorSurface=makeBunkerFloorSurface(811,3.2,2.2);\nfloorMat.map=bunkerFloorSurface.map; floorMat.bumpMap=bunkerFloorSurface.bump; floorMat.bumpScale=0.055; floorMat.color.set(0xffffff); floorMat.roughness=0.98; floorMat.needsUpdate=true;
 steel.map=makeGrungeTexture('#303b3e',451,2,1); steel.color.set(0xffffff); steel.needsUpdate=true;
 dirt.map=makeGrungeTexture('#514638',913,8,8); dirt.color.set(0xffffff); dirt.needsUpdate=true;
 
