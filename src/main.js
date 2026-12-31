@@ -332,6 +332,29 @@ function createSurface() {
 createBunker();
 createSurface();
 
+// Continuous invisible collision seals reinforce wall joins and prevent the
+// player capsule slipping through thin seams or exposed wall corners.
+function addWallSeal(x,y,z,sx,sy,sz){
+  colliders.push({
+    minX:x-sx/2,maxX:x+sx/2,
+    minZ:z-sz/2,maxZ:z+sz/2,
+    minY:y-sy/2,maxY:y+sy/2
+  });
+}
+// Bunker perimeter: overlapping seals close the four wall corners.
+// The front remains open only through the intended central stair entrance.
+addWallSeal(-7.34,-1.95,0,0.72,5.2,11.8);
+addWallSeal( 7.34,-1.95,0,0.72,5.2,11.8);
+addWallSeal(0,-1.95,-4.84,16.4,5.2,0.72);
+addWallSeal(-5.35,-1.95,5.0,5.45,5.2,0.82);
+addWallSeal( 5.35,-1.95,5.0,5.45,5.2,0.82);
+// Stair shaft side walls are continuous from the bunker opening to the exit.
+addWallSeal(-1.78,-1.85,8.5,0.38,5.0,7.35);
+addWallSeal( 1.78,-1.85,8.5,0.38,5.0,7.35);
+// Seal the joins where the stair shaft meets the bunker front wall.
+addWallSeal(-2.62,-1.95,5.35,0.48,5.2,0.9);
+addWallSeal( 2.62,-1.95,5.35,0.48,5.2,0.9);
+
 // Player starts inside the bunker at the bottom of the stairwell.
 const player={x:0,y:-4.0,z:1.25,vy:0,yaw:Math.PI,pitch:0,grounded:true};
 const eyeHeight=1.62, radius=0.34;
