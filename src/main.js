@@ -500,8 +500,12 @@ function createSurface() {
   const terrainMin=-90,terrainMax=90,terrainN=320;
   const step=(terrainMax-terrainMin)/terrainN;
   const bottom=-5.35;
-  // Exact grid-aligned opening: x=-3.75..3.75, z=6.75..18.0.
-  const trenchX0=115,trenchX1=125,trenchZ0=129,trenchZ1=144;
+  // Exact grid-aligned excavation aligned to the actual stair shaft,
+  // airlock doors and entrance apron. Grid spacing is 0.5625 m:
+  // x=-3.9375..3.9375, z=6.75..18.5625.
+  // The old indices pointed far away from the real entrance and left soil
+  // directly over the stairs and doors.
+  const trenchX0=153,trenchX1=167,trenchZ0=172,trenchZ1=193;
   const xAt=i=>terrainMin+i*step;
   const zAt=i=>terrainMin+i*step;
   const terrainPos=[],terrainUv=[],terrainIdx=[],terrainColors=[];
