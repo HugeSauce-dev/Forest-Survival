@@ -486,9 +486,6 @@ function createSurface() {
     }
   }
   for(let iz=0;iz<terrainN;iz++)for(let ix=0;ix<terrainN;ix++){
-    const x=terrainMin+(ix+0.5)*terrainStep,z=terrainMin+(iz+0.5)*terrainStep;
-    // Leave the entire stair run and the outer doorway unobstructed.
-    if(Math.abs(x)<2.75&&z>6.25&&z<18.0)continue;
     const a=iz*(terrainN+1)+ix,b=a+1,c=a+terrainN+1,d=c+1;
     terrainIdx.push(a,c,b,b,c,d);
   }
@@ -499,6 +496,46 @@ function createSurface() {
   terrainMat.map.repeat.set(15,15);
   const terrain=new THREE.Mesh(terrainGeo,terrainMat);
   terrain.name='Rolling buried wasteland terrain';terrain.receiveShadow=true;terrain.castShadow=true;s.add(terrain);
+  // Cut an actual open trench through the hillside above the stair shaft.
+  // The terrain surface stays continuous everywhere else; these exposed
+  // earth faces close the sides of the cut and visually meet the concrete.
+  const bankMat=new THREE.MeshStandardMaterial({map:dirt.map,color:0x9b8b70,roughness:1,side:THREE.DoubleSide});
+  bankMat.map.repeat.set(2.5,5.5);
+  function addEarthBank(xSide){
+    const p=[],uv=[],idx=[],segments=64,z0=6.0,z1=18.6,bottom=-4.55;
+    for(let i=0;i<=segments;i++){
+      const z=z0+(z1-z0)*i/segments;
+      const top=terrainHeight(xSide*2.78,z);
+      p.push(xSide*2.78,bottom,z,xSide*2.78,top,z);
+      uv.push(0,i/segments*5.5,1,i/segments*5.5);
+      if(i<segments){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(idx);g.computeVertexNormals();
+    const bank=new THREE.Mesh(g,bankMat);bank.name='Exposed earth trench wall';bank.receiveShadow=true;bank.castShadow=true;s.add(bank);
+  }
+  addEarthBank(-1);addEarthBank(1);
+  // Seal the far perimeter of the terrain sheet so the soil reads as a
+  // substantial landform rather than a paper-thin floating surface.
+  function addTerrainEdge(points){
+    const p=[],uv=[],idx=[];
+    for(let i=0;i<points.length;i++){
+      const [x,z]=points[i],top=terrainHeight(x,z);
+      p.push(x,-4.55,z,x,top,z);uv.push(0,i/points.length*8,1,i/points.length*8);
+      if(i<points.length-1){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}
+    }
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+    const edge=new THREE.Mesh(g,bankMat);edge.name='Terrain soil edge';edge.receiveShadow=true;s.add(edge);
+  }
+  const edgePoints=[];
+  for(let i=0;i<=terrainN;i++)edgePoints.push([terrainMin+i*terrainStep,terrainMin]);
+  for(let i=1;i<=terrainN;i++)edgePoints.push([terrainMax,terrainMin+i*terrainStep]);
+  for(let i=terrainN-1;i>=0;i--)edgePoints.push([terrainMin+i*terrainStep,terrainMax]);
+  for(let i=terrainN-1;i>0;i--)edgePoints.push([terrainMin,terrainMin+i*terrainStep]);
+  addTerrainEdge(edgePoints);
   for(let i=0;i<18;i++){
     const x=(Math.random()-0.5)*95, z=18+Math.random()*82;
     const rockY=terrainHeight(x,z); const rock=cylinder(s,x,rockY+0.15,z,0.15+Math.random()*0.38,0.25+Math.random()*0.4,0.2+Math.random()*0.45,rubble,6);
