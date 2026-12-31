@@ -390,8 +390,8 @@ function createBunker() {
   }
 
   // Sealed airlock chamber with two independent single-leaf armored doors.
-  box(stair,'Airlock floor slab',0,-0.16,15.35,3.75,0.24,3.65,concreteDark,true);
-  box(stair,'Airlock ceiling slab',0,1.78,15.35,3.85,0.28,3.75,concreteDark,true);
+  box(stair,'Airlock floor slab',0,-0.16,15.35,3.75,0.24,3.65,concreteDark,false);
+  box(stair,'Airlock ceiling slab',0,1.78,15.35,3.85,0.28,3.75,concreteDark,false);
   for(const side of [-1,1]){
     box(stair,'Airlock reinforced side wall',side*1.88,0.02,15.35,0.28,3.45,3.75,concrete,true);
     box(stair,'Airlock wall steel protection strip',side*1.72,-1.05,15.35,0.045,0.16,3.45,steelEdge);
@@ -403,11 +403,11 @@ function createBunker() {
         cylinder(stair,name+' hinge barrel',x<0?x+0.12:x-0.12,y,z-0.19,0.065,0.065,0.34,steel,10).rotation.x=Math.PI/2;
       }
     }
-    box(stair,name+' armored header',0,1.58,z,1.95,0.22,0.34,steelEdge,true);
+    box(stair,name+' armored header',0,1.58,z,1.95,0.22,0.34,steelEdge,false);
     const leafGroup=new THREE.Group();
     leafGroup.position.set(-0.78,0.02,z);
     stair.add(leafGroup);
-    box(leafGroup,name+' single armored leaf',0.75,0,0,1.5,2.82,0.16,steel,true);
+    box(leafGroup,name+' single armored leaf',0.75,0,0,1.5,2.82,0.16,steel,false);
     leafGroup.rotation.y=opensToward*Math.PI/2;
     box(leafGroup,name+' inset armor panel',0.75,0,-0.095,1.22,2.48,0.035,concreteDark);
     box(leafGroup,name+' vertical locking bar',0.75,0,-0.125,0.09,2.35,0.055,steelEdge);
@@ -425,7 +425,7 @@ function createBunker() {
     box(stair,name+' access control panel',1.22,0.15,z+(opensToward>0?0.28:-0.28),0.16,0.42,0.10,black);
     box(stair,name+' green status lamp',1.22,0.28,z+(opensToward>0?0.22:-0.22),0.055,0.055,0.035,emissive);
   }
-  addAirlockDoor('Inner airlock door',14.18,1);
+  addAirlockDoor('Inner airlock door',14.18,-1);
   addAirlockDoor('Outer airlock door',16.58,-1);
   box(stair,'AIRLOCK warning placard',-1.70,0.72,15.35,0.045,0.42,1.05,rust);
   box(stair,'Airlock floor drain',0,-0.025,15.35,0.55,0.025,1.65,black);
