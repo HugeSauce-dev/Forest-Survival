@@ -39,7 +39,7 @@ scene.add(sun);
 
 const world = new THREE.Group();
 scene.add(world);
-const colliders = [];
+const colliders = [];\nconst airlockDoors = [];
 const mats = {};
 function mat(name, color, roughness=0.92, metalness=0) {
   if (!mats[name]) mats[name] = new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -401,34 +401,49 @@ function createBunker() {
     box(stair,'Airlock reinforced side wall',side*1.88,0.02,15.35,0.28,3.45,3.75,concrete,true);
     box(stair,'Airlock wall steel protection strip',side*1.72,-1.05,15.35,0.045,0.16,3.45,steelEdge);
   }
-  function addAirlockDoor(name,z,opensToward){
+  function addAirlockDoor(name,z,chamberDirection){
+    // Heavy steel frame with a single full-width leaf on a real hinge pivot.
     for(const x of [-0.88,0.88]){
-      box(stair,name+' steel jamb',x,0.02,z,0.18,3.12,0.32,steelEdge,true);
+      box(stair,name+' reinforced steel jamb',x,0.02,z,0.18,3.12,0.34,steelEdge,true);
       for(const y of [-1.15,-0.35,0.45,1.15]){
-        cylinder(stair,name+' hinge barrel',x<0?x+0.12:x-0.12,y,z-0.19,0.065,0.065,0.34,steel,10).rotation.x=Math.PI/2;
+        cylinder(stair,name+' exposed hinge barrel',x<0?x+0.12:x-0.12,y,z-0.20,0.07,0.07,0.38,steel,12).rotation.x=Math.PI/2;
       }
+      box(stair,name+' jamb bolt plate',x<0?x+0.105:x-0.105,0.02,z-0.185,0.035,2.75,0.055,concreteDark);
     }
-    box(stair,name+' armored header',0,1.58,z,1.95,0.22,0.34,steelEdge,false);
-    const leafGroup=new THREE.Group();
-    leafGroup.position.set(-0.78,0.02,z);
-    stair.add(leafGroup);
-    box(leafGroup,name+' single armored leaf',0.75,0,0,1.5,2.82,0.16,steel,false);
-    leafGroup.rotation.y=opensToward*Math.PI/2;
-    box(leafGroup,name+' inset armor panel',0.75,0,-0.095,1.22,2.48,0.035,concreteDark);
-    box(leafGroup,name+' vertical locking bar',0.75,0,-0.125,0.09,2.35,0.055,steelEdge);
-    for(const y of [-1.05,-0.35,0.35,1.05]){
-      cylinder(leafGroup,name+' locking dog',1.34,y,-0.13,0.055,0.055,0.12,steelEdge,8).rotation.x=Math.PI/2;
+    box(stair,name+' armored header',0,1.58,z,1.98,0.24,0.38,steelEdge,false);
+    box(stair,name+' header warning stripe',0,1.43,z-0.205,1.55,0.055,0.035,rust);
+    const pivot=new THREE.Group();
+    pivot.position.set(-0.79,0.02,z);
+    stair.add(pivot);
+    // The leaf is mounted at the left jamb and spans almost the entire opening.
+    box(pivot,name+' solid armored steel door',0.79,0,0,1.58,2.82,0.19,steel,false);
+    box(pivot,name+' recessed center armor panel',0.79,0,-0.105,1.34,2.48,0.035,concreteDark);
+    box(pivot,name+' raised perimeter armor rim',0.79,0,-0.132,1.43,2.62,0.035,steelEdge);
+    box(pivot,name+' inset center face',0.79,0,-0.155,1.18,2.26,0.025,steel);
+    // Horizontal stiffeners, locking bars and visible mechanical wheel.
+    for(const y of [-0.92,0.92]){
+      box(pivot,name+' horizontal reinforcement rib',0.79,y,-0.18,1.28,0.075,0.055,steelEdge);
     }
-    cylinder(leafGroup,name+' pressure wheel hub',0.72,0.02,-0.17,0.19,0.19,0.07,steelEdge,14).rotation.x=Math.PI/2;
+    box(pivot,name+' central locking bar',0.79,0,-0.19,0.095,2.30,0.075,steelEdge);
+    for(const y of [-1.03,-0.35,0.35,1.03]){
+      cylinder(pivot,name+' locking dog',1.43,y,-0.20,0.07,0.07,0.14,steelEdge,10).rotation.x=Math.PI/2;
+    }
+    cylinder(pivot,name+' pressure wheel hub',0.79,0.02,-0.23,0.19,0.19,0.075,steelEdge,16).rotation.x=Math.PI/2;
     for(let k=0;k<6;k++){
       const a=k*Math.PI/3;
-      box(leafGroup,name+' pressure wheel spoke',0.72+Math.cos(a)*0.14,0.02+Math.sin(a)*0.14,-0.18,0.035,0.26,0.035,steelEdge).rotation.z=-a;
+      box(pivot,name+' pressure wheel spoke',0.79+Math.cos(a)*0.145,0.02+Math.sin(a)*0.145,-0.245,0.035,0.29,0.035,steelEdge).rotation.z=-a;
     }
-    box(stair,name+' rubber perimeter gasket',0,0.02,z-0.19,1.62,2.9,0.035,black);
-    box(stair,name+' threshold plate',0,-1.48,z,1.78,0.10,0.42,steelEdge,true);
-    for(let i=0;i<7;i++) box(stair,name+' threshold grip',-0.72+i*0.24,-1.42,z,0.025,0.025,0.32,black);
-    box(stair,name+' access control panel',1.22,0.15,z+(opensToward>0?0.28:-0.28),0.16,0.42,0.10,black);
-    box(stair,name+' green status lamp',1.22,0.28,z+(opensToward>0?0.22:-0.22),0.055,0.055,0.035,emissive);
+    box(stair,name+' rubber door seal',0,0.02,z-0.205,1.68,2.91,0.035,black);
+    box(stair,name+' raised steel threshold',0,-1.48,z,1.82,0.12,0.48,steelEdge,true);
+    for(let i=0;i<8;i++) box(stair,name+' threshold grip',-0.77+i*0.22,-1.405,z,0.025,0.025,0.34,black);
+    box(stair,name+' access control housing',1.22,0.12,z+chamberDirection*0.30,0.18,0.48,0.13,black);
+    box(stair,name+' access reader',1.22,0.19,z+chamberDirection*0.22,0.095,0.16,0.035,steelEdge);
+    const lamp=new THREE.MeshStandardMaterial({color:0x6f241a,emissive:0x4b1008,emissiveIntensity:0.8});
+    box(stair,name+' status lamp',1.22,0.40,z+chamberDirection*0.22,0.07,0.07,0.045,lamp);
+    const collider={minX:-0.82,maxX:0.82,minZ:z-0.20,maxZ:z+0.20,minY:-1.42,maxY:1.46};
+    colliders.push(collider);
+    const door={name,pivot,z,chamberDirection,angle:0,target:0,collider,lamp};
+    airlockDoors.push(door);
   }
   addAirlockDoor('Inner airlock door',14.18,-1);
   addAirlockDoor('Outer airlock door',16.58,-1);
@@ -770,6 +785,24 @@ function startGame(){
   if(!isTouchDevice()) renderer.domElement.requestPointerLock?.();
 }
 enterButton.addEventListener('click',startGame);
+function interactWithDoor(){
+  if(!active)return;
+  const door=airlockDoors.find(d=>Math.hypot(player.x,d.z-player.z)<2.15 && Math.abs(player.x)<2.0);
+  if(!door)return;
+  if(door.target<0.5){
+    const otherOpen=airlockDoors.some(d=>d!==door && d.target>0.5);
+    if(otherOpen){status.textContent='AIRLOCK INTERLOCK · CLOSE OTHER DOOR FIRST';return;}
+    door.target=1.42;
+  }else{
+    // Do not close a heavy leaf through the player.
+    if(Math.abs(player.z-door.z)<0.65 && Math.abs(player.x)<1.0){
+      status.textContent='STEP CLEAR OF THE DOOR';
+      return;
+    }
+    door.target=0;
+  }
+}
+document.querySelector('#door-button').addEventListener('click',interactWithDoor);
 function isTouchDevice(){return matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints>0;}
 document.addEventListener('pointerlockchange',()=>{pointerLocked=document.pointerLockElement===renderer.domElement;});
 document.addEventListener('mousemove',e=>{
@@ -777,7 +810,7 @@ document.addEventListener('mousemove',e=>{
   player.yaw-=e.movementX*0.0022;
   player.pitch=THREE.MathUtils.clamp(player.pitch-e.movementY*0.0022,-1.48,1.48);
 });
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape')pointerLocked=false;});
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape')pointerLocked=false;if(e.code==='KeyE'&&!e.repeat)interactWithDoor();});
 document.addEventListener('keyup',e=>{keys[e.code]=false;});
 renderer.domElement.addEventListener('click',()=>{if(active&&!isTouchDevice()&&!pointerLocked)renderer.domElement.requestPointerLock?.();});
 const stickZone=document.querySelector('#stick-zone'), stick=document.querySelector('#stick');
