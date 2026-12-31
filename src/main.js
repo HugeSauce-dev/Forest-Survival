@@ -87,7 +87,7 @@ function addPipe(parent, start, end, radius=0.07, material=steel) {
 function createBunker() {
   const b = new THREE.Group(); b.name='Underground Bunker'; world.add(b);
   // Main underground room: 16 m x 11 m, with thick reinforced concrete.
-  box(b,'Bunker floor',0,-4.15,0,16,0.35,11,floorMat,true);
+  box(b,'Bunker floor',0,-4.15,0,16,0.35,11,floorMat,false);
   box(b,'Bunker ceiling',0,0.15,0,16,0.35,11,concreteDark,true);
   box(b,'Left concrete wall',-7.85,-2,0,0.3,4,11,concrete,true);
   box(b,'Right concrete wall',7.85,-2,0,0.3,4,11,concrete,true);
