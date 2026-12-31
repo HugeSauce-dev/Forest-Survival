@@ -125,7 +125,7 @@ function createBunker() {
   const stairX=0, stairStartZ=5.75, stepCount=17, rise=0.235, run=0.34;
   for(let i=0;i<stepCount;i++){
     const y=-4.0+i*rise+0.12, z=stairStartZ+i*run;
-    box(stair,'Solid concrete stair tread',stairX,y,z,3.6,0.24,0.42,concreteDark,true);
+    box(stair,'Solid concrete stair tread',stairX,y,z,3.6,0.24,0.42,concreteDark,false);
     box(stair,'Worn stair nosing',stairX,y+0.13,z-0.17,3.62,0.035,0.055,steelEdge);
   }
   // Stairwell shaft walls follow the incline.
@@ -139,8 +139,9 @@ function createBunker() {
   box(stair,'Blast door frame right',1.55,0.15,11.45,0.3,3.4,0.5,steelEdge,true);
   box(stair,'Blast door lintel',0,1.75,11.45,3.4,0.3,0.5,steelEdge,true);
   for(const x of [-0.72,0.72]){
-    box(stair,'Armored blast door leaf',x,0.05,11.48,1.42,3.05,0.28,steel,true);
-    box(stair,'Blast door inset panel',x,0.05,11.31,1.12,2.7,0.035,concreteDark);
+    const leaf=box(stair,'Open armored blast door leaf',x<0?-1.55:1.55,0.05,11.48,1.42,3.05,0.28,steel,true);
+    leaf.rotation.y=x<0?Math.PI/2:-Math.PI/2;
+    box(stair,'Blast door inset panel',x<0?-1.55:1.55,0.05,11.31,1.12,2.7,0.035,concreteDark);
     for(let i=0;i<4;i++) cylinder(stair,x+(x<0?0.57:-0.57),-1.12+i*0.78,11.25,0.055,0.055,0.11,steelEdge,8).rotation.x=Math.PI/2;
     box(stair,'Door reinforcement bar',x,0.05,11.25,0.12,2.6,0.08,steelEdge);
   }
