@@ -366,88 +366,93 @@ function createBunker() {
   box(b,'Workbench top',-4.9,-2.55,-3.7,2.7,0.16,1.05,wood,true);
   for(const x of [-6,-3.8]) for(const z of [-4.05,-3.35]) box(b,'Workbench leg',x,-3.25,z,0.12,1.25,0.12,steel);
   for(let i=0;i<3;i++){ const x=-5.9+i*1.05; box(b,'Storage crate',x,-3.62,2.8,0.88,0.72,0.8,wood,true); box(b,'Crate band',x,-3.62,2.38,0.08,0.72,0.04,rust); }
-  // Stairwell rises from the bunker through a concrete shaft to the surface.
+  // Stairwell is set 2 m farther back to create room for a real two-door airlock.
   const stair = new THREE.Group(); stair.name='Concrete stairwell'; b.add(stair);
-  const stairX=0, stairStartZ=5.75, stepCount=17, rise=0.235, run=0.34;
+  const stairX=0, stairStartZ=7.75, stepCount=17, rise=0.235, run=0.34;
   for(let i=0;i<stepCount;i++){
     const y=-4.0+i*rise+0.12, z=stairStartZ+i*run;
     box(stair,'Solid concrete stair tread',stairX,y,z,3.6,0.24,0.42,concreteDark,false);
     box(stair,'Worn stair nosing',stairX,y+0.13,z-0.17,3.62,0.035,0.055,steelEdge);
-    // Side infill blocks bridge the full gap from each tread to the shaft walls.
-    for(const side of [-1,1]){
-      box(stair,'Concrete stair side infill',side*1.72,y,z,0.56,0.24,0.44,concrete,true);
+    for(const side of [-1,1]) box(stair,'Concrete stair side infill',side*1.72,y,z,0.56,0.24,0.44,concrete,true);
+  }
+  box(stair,'Top stairwell landing',0,-0.12,13.72,3.6,0.24,1.15,concreteDark,false);
+  // Continuous reinforced shaft walls connect the room opening to the landing.
+  box(stair,'Stairwell left retaining wall',-1.95,-1.95,9.95,0.25,4.2,9.1,concrete,true);
+  box(stair,'Stairwell right retaining wall',1.95,-1.95,9.95,0.25,4.2,9.1,concrete,true);
+  box(stair,'Left stairwell inner concrete cheek',-1.79,-1.85,9.95,0.18,3.8,9.05,concrete,true);
+  box(stair,'Right stairwell inner concrete cheek',1.79,-1.85,9.95,0.18,3.8,9.05,concrete,true);
+  addPipe(stair,[-1.62,-3.45,8.0],[-1.62,0.1,13.4],0.055,steelEdge);
+  addPipe(stair,[1.62,-3.45,8.0],[1.62,0.1,13.4],0.055,steelEdge);
+  for(let i=0;i<12;i++){
+    const z=8.2+i*0.42;
+    box(stair,'Handrail post',-1.62,-3.15+i*0.25,z,0.055,0.65,0.055,steel);
+    box(stair,'Handrail post',1.62,-3.15+i*0.25,z,0.055,0.65,0.055,steel);
+  }
+
+  // Sealed airlock chamber with two independent single-leaf armored doors.
+  box(stair,'Airlock floor slab',0,-0.16,15.35,3.75,0.24,3.65,concreteDark,true);
+  box(stair,'Airlock ceiling slab',0,1.78,15.35,3.85,0.28,3.75,concreteDark,true);
+  for(const side of [-1,1]){
+    box(stair,'Airlock reinforced side wall',side*1.88,0.02,15.35,0.28,3.45,3.75,concrete,true);
+    box(stair,'Airlock wall steel protection strip',side*1.72,-1.05,15.35,0.045,0.16,3.45,steelEdge);
+  }
+  function addAirlockDoor(name,z,opensToward){
+    for(const x of [-0.88,0.88]){
+      box(stair,name+' steel jamb',x,0.02,z,0.18,3.12,0.32,steelEdge,true);
+      for(const y of [-1.15,-0.35,0.45,1.15]){
+        cylinder(stair,name+' hinge barrel',x<0?x+0.12:x-0.12,y,z-0.19,0.065,0.065,0.34,steel,10).rotation.x=Math.PI/2;
+      }
     }
+    box(stair,name+' armored header',0,1.58,z,1.95,0.22,0.34,steelEdge,true);
+    const leafGroup=new THREE.Group();
+    leafGroup.position.set(-0.78,0.02,z);
+    stair.add(leafGroup);
+    box(leafGroup,name+' single armored leaf',0.75,0,0,1.5,2.82,0.16,steel,true);
+    leafGroup.rotation.y=opensToward*Math.PI/2;
+    box(leafGroup,name+' inset armor panel',0.75,0,-0.095,1.22,2.48,0.035,concreteDark);
+    box(leafGroup,name+' vertical locking bar',0.75,0,-0.125,0.09,2.35,0.055,steelEdge);
+    for(const y of [-1.05,-0.35,0.35,1.05]){
+      cylinder(leafGroup,name+' locking dog',1.34,y,-0.13,0.055,0.055,0.12,steelEdge,8).rotation.x=Math.PI/2;
+    }
+    cylinder(leafGroup,name+' pressure wheel hub',0.72,0.02,-0.17,0.19,0.19,0.07,steelEdge,14).rotation.x=Math.PI/2;
+    for(let k=0;k<6;k++){
+      const a=k*Math.PI/3;
+      box(leafGroup,name+' pressure wheel spoke',0.72+Math.cos(a)*0.14,0.02+Math.sin(a)*0.14,-0.18,0.035,0.26,0.035,steelEdge).rotation.z=-a;
+    }
+    box(stair,name+' rubber perimeter gasket',0,0.02,z-0.19,1.62,2.9,0.035,black);
+    box(stair,name+' threshold plate',0,-1.48,z,1.78,0.10,0.42,steelEdge,true);
+    for(let i=0;i<7;i++) box(stair,name+' threshold grip',-0.72+i*0.24,-1.42,z,0.025,0.025,0.32,black);
+    box(stair,name+' access control panel',1.22,0.15,z+(opensToward>0?0.28:-0.28),0.16,0.42,0.10,black);
+    box(stair,name+' green status lamp',1.22,0.28,z+(opensToward>0?0.22:-0.22),0.055,0.055,0.035,emissive);
   }
-  // Level concrete landing joins the final tread to the surface grade.
-  box(stair,'Top stairwell landing',0,-0.12,11.72,3.6,0.24,1.15,concreteDark,false);
-  // Stairwell shaft walls follow the incline.
-  box(stair,'Stairwell left retaining wall',-1.95,-1.95,8.5,0.25,4.2,7.2,concrete,true);
-  box(stair,'Stairwell right retaining wall',1.95,-1.95,8.5,0.25,4.2,7.2,concrete,true);
-  // Continuous inner wall faces close hairline gaps above and between the step infills.
-  box(stair,'Left stairwell inner concrete cheek',-1.79,-1.85,8.5,0.18,3.8,7.15,concrete,true);
-  box(stair,'Right stairwell inner concrete cheek',1.79,-1.85,8.5,0.18,3.8,7.15,concrete,true);
-  addPipe(stair,[-1.62,-3.45,6.0],[-1.62,0.1,11.4],0.055,steelEdge);
-  addPipe(stair,[1.62,-3.45,6.0],[1.62,0.1,11.4],0.055,steelEdge);
-  for(let i=0;i<12;i++){ const z=6.2+i*0.42; box(stair,'Handrail post',-1.62,-3.15+i*0.25,z,0.055,0.65,0.055,steel); box(stair,'Handrail post',1.62,-3.15+i*0.25,z,0.055,0.65,0.055,steel); }
-  // Compact buried entry with a double armored blast door at the top.
-  box(stair,'Blast door frame left',-1.55,0.15,11.45,0.3,3.4,0.5,steelEdge,true);
-  box(stair,'Blast door frame right',1.55,0.15,11.45,0.3,3.4,0.5,steelEdge,true);
-  box(stair,'Blast door lintel',0,1.75,11.45,3.4,0.3,0.5,steelEdge,true);
-  for(const x of [-0.72,0.72]){
-    const leaf=box(stair,'Open armored blast door leaf',x<0?-1.55:1.55,0.05,11.48,1.42,3.05,0.28,steel,true);
-    leaf.rotation.y=x<0?Math.PI/2:-Math.PI/2;
-    box(stair,'Blast door inset panel',x<0?-1.55:1.55,0.05,11.31,1.12,2.7,0.035,concreteDark);
-    for(let i=0;i<4;i++) cylinder(stair,x+(x<0?0.57:-0.57),-1.12+i*0.78,11.25,0.055,0.055,0.11,steelEdge,8).rotation.x=Math.PI/2;
-    box(stair,'Door reinforcement bar',x,0.05,11.25,0.12,2.6,0.08,steelEdge);
+  addAirlockDoor('Inner airlock door',14.18,1);
+  addAirlockDoor('Outer airlock door',16.58,-1);
+  box(stair,'AIRLOCK warning placard',-1.70,0.72,15.35,0.045,0.42,1.05,rust);
+  box(stair,'Airlock floor drain',0,-0.025,15.35,0.55,0.025,1.65,black);
+  for(let i=0;i<7;i++) box(stair,'Airlock drain grate',-0.24+i*0.08,-0.005,15.35,0.025,0.02,steelEdge);
+  for(const z of [14.85,15.95]){
+    box(stair,'Airlock ceiling light housing',0,1.58,z,0.9,0.10,0.32,black);
+    box(stair,'Airlock ceiling diffuser',0,1.515,z,0.72,0.025,0.20,emissive);
+    const light=new THREE.PointLight(0xffd49a,0.8,4,2);light.position.set(0,1.25,z);stair.add(light);
   }
-  box(stair,'Door center locking bar',0,0.1,11.16,0.12,2.5,0.12,rust);
-  // Door hardware: perimeter gasket, hinge barrels, locking dogs and hand wheels.
   for(const x of [-1.55,1.55]){
-    box(stair,'Blast door rubber gasket',x,0.05,11.12,1.32,2.92,0.035,black);
-    for(const y of [-1.05,-0.25,0.55,1.25]){
-      cylinder(stair,x+(x<0?0.68:-0.68),y,11.05,0.085,0.085,0.42,steelEdge,12).rotation.x=Math.PI/2;
-      box(stair,'Door hinge mounting plate',x+(x<0?0.68:-0.68),y,10.99,0.22,0.32,0.07,rust);
-    }
-    const wheel=new THREE.Group();wheel.position.set(x<0?-0.35:0.35,0.05,11.02);stair.add(wheel);
-    cylinder(wheel,0,0,0,0.24,0.24,0.07,steelEdge,16).rotation.x=Math.PI/2;
-    for(let k=0;k<6;k++){const a=k*Math.PI/3;box(wheel,'Door locking wheel spoke',Math.cos(a)*0.18,Math.sin(a)*0.18,0,0.045,0.32,0.045,steelEdge).rotation.z=-a;}
+    const beaconMat=new THREE.MeshStandardMaterial({color:0x7f2119,emissive:0x6d1008,emissiveIntensity:1.1,roughness:0.35});
+    box(stair,'Airlock emergency beacon',x,1.32,15.35,0.13,0.13,0.13,beaconMat);
   }
-
-
-  // Heavy entrance portal: layered armored frame, recessed bolts and concrete cap.
-  box(stair,'Outer portal concrete header',0,2.02,11.72,4.65,0.42,1.05,concreteDark);
-  box(stair,'Portal steel fascia',0,1.78,11.88,3.75,0.12,0.22,steelEdge);
-  for(const x of [-1.82,1.82]){
-    box(stair,'Portal vertical armored trim',x,0.1,11.78,0.16,3.45,0.24,steelEdge);
-    for(let y=-1.35;y<=1.35;y+=0.45){
-      cylinder(stair,x,y,11.62,0.045,0.045,0.08,black,8).rotation.x=Math.PI/2;
-    }
-    box(stair,'Concrete corner buttress',x*1.18,0.2,11.95,0.42,2.3,0.72,concrete);
-  }
-  // Weather seals, threshold plate and heavy floor guide.
-  box(stair,'Blast door threshold',0,-1.53,11.52,3.2,0.16,0.55,steelEdge,true);
-  for(let i=0;i<12;i++) box(stair,'Threshold grip ridge',-1.42+i*0.258,-1.435,11.52,0.035,0.025,0.43,black);
-  // Small red emergency beacons and industrial wall lights.
-  for(const x of [-1.25,1.25]){
-    const beaconMat=new THREE.MeshStandardMaterial({color:0x7f2119,emissive:0x6d1008,emissiveIntensity:1.2,roughness:0.35});
-    const beacon=box(stair,'Emergency beacon',x,1.45,11.72,0.22,0.18,0.12,beaconMat);
-    const glow=new THREE.PointLight(0xff3218,0.45,3,2);glow.position.set(x,1.35,11.65);stair.add(glow);
-  }
-  // Stair edge strips and wall-mounted landing lights improve depth cues.
   for(let i=0;i<stepCount;i++){
     const z=stairStartZ+i*run, y=-4.0+i*rise+0.255;
     box(stair,'Stair anti-slip strip',0,y,z-0.19,3.25,0.025,0.045,black);
   }
-  for(const z of [6.7,8.8,10.8]){
-    box(stair,'Stairwell wall light cage',-1.79,-1.2+(z-6.7)*0.34,z,0.12,0.32,0.48,black);
+  for(const z of [8.7,10.8,12.8]){
+    const y=-1.2+(z-8.7)*0.34;
+    box(stair,'Stairwell wall light cage',-1.79,y,z,0.12,0.32,0.48,black);
     const wallBulb=new THREE.Mesh(new THREE.BoxGeometry(0.035,0.2,0.29),emissive);
-    wallBulb.position.set(-1.71,-1.2+(z-6.7)*0.34,z);stair.add(wallBulb);
-    const wallLight=new THREE.PointLight(0xffb96b,0.55,4,2);wallLight.position.set(-1.45,-1.2+(z-6.7)*0.34,z);stair.add(wallLight);
+    wallBulb.position.set(-1.71,y,z);stair.add(wallBulb);
+    const wallLight=new THREE.PointLight(0xffb96b,0.55,4,2);wallLight.position.set(-1.45,y,z);stair.add(wallLight);
   }
-
-  // Stairwell light and warning signs.
-  addLamp(stair,0,1.65,7.2);
-  box(stair,'Warning sign',-1.78,0.55,10.3,0.05,0.65,1.0,rust);
+  addLamp(stair,0,1.35,15.35);
+  box(stair,'Airlock outer concrete portal header',0,1.98,16.95,4.45,0.42,0.72,concreteDark);
+  box(stair,'Airlock outer steel fascia',0,1.72,17.02,2.25,0.12,0.18,steelEdge);
   return b;
 }
 function createSurface() {
@@ -534,12 +539,15 @@ addWallSeal(0,-1.95,-4.84,16.4,5.2,0.72);
 addWallSeal(-5.35,-1.95,5.0,5.45,5.2,0.82);
 addWallSeal( 5.35,-1.95,5.0,5.45,5.2,0.82);
 // Stair shaft side walls are continuous from the bunker opening to the exit.
-addWallSeal(-1.78,-1.85,8.5,0.38,5.0,7.35);
-addWallSeal( 1.78,-1.85,8.5,0.38,5.0,7.35);
+addWallSeal(-1.78,-1.85,9.95,0.38,5.0,9.25);
+addWallSeal( 1.78,-1.85,9.95,0.38,5.0,9.25);
 // Seal the joins where the stair shaft meets the bunker front wall.
 addWallSeal(-2.62,-1.95,5.35,0.48,5.2,0.9);
 addWallSeal( 2.62,-1.95,5.35,0.48,5.2,0.9);
 
+// Airlock side walls and vestibule perimeter are solid collision boundaries.
+addWallSeal(-1.88,0.02,15.35,0.30,3.5,3.85);
+addWallSeal( 1.88,0.02,15.35,0.30,3.5,3.85);
 // Extra overlap at the four structural corners closes diagonal escape seams.
 addWallSeal(-7.34,-1.95,-4.84,0.9,5.2,0.9);
 addWallSeal( 7.34,-1.95,-4.84,0.9,5.2,0.9);
@@ -595,9 +603,9 @@ function collides(x,z,y=player.y){
 }
 function floorAt(z){
   // Match the actual tread tops: each riser is 0.235 m and each run is 0.34 m.
-  if(z<5.54) return -4.0;
-  if(z<11.50){
-    const step=THREE.MathUtils.clamp(Math.floor((z-5.54)/0.34),0,16);
+  if(z<7.54) return -4.0;
+  if(z<13.50){
+    const step=THREE.MathUtils.clamp(Math.floor((z-7.54)/0.34),0,16);
     return -3.76+step*0.235;
   }
   return 0.0;
@@ -679,7 +687,7 @@ function update(dt){
  player.x=THREE.MathUtils.clamp(player.x,-7.05,7.05);
  syncCamera();
  coords.textContent=player.x.toFixed(1)+' / '+player.z.toFixed(1);
- status.textContent=player.z>11.45?'WASTELAND · SURFACE':'BUNKER · UNDERGROUND';
+ status.textContent=player.z>16.8?'WASTELAND · SURFACE':(player.z>13.9?'AIRLOCK · SEALED VESTIBULE':'BUNKER · UNDERGROUND');
 }
 let previous=performance.now();
 function animate(now){
