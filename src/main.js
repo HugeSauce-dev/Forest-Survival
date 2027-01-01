@@ -491,6 +491,30 @@ function createBunker() {
   addLamp(stair,0,1.35,15.35);
   box(stair,'Airlock outer concrete portal header',0,1.98,16.95,4.45,0.42,0.72,concreteDark);
   box(stair,'Airlock outer steel fascia',0,1.72,17.02,2.25,0.12,0.18,steelEdge);
+  // Compact weather canopy makes the buried entrance read as a real protected bunker access.
+  box(stair,'Entrance weather canopy reinforced slab',0,2.42,18.05,4.85,0.42,4.65,concreteDark,true);
+  box(stair,'Entrance canopy front steel fascia',0,2.36,20.34,4.92,0.22,0.16,steelEdge);
+  box(stair,'Entrance canopy underside shadow panel',0,2.195,18.05,4.35,0.055,4.12,concrete,true);
+  for(const x of [-1.72,-0.86,0,0.86,1.72]){
+    box(stair,'Entrance canopy underside steel rib',x,2.145,18.05,0.055,0.10,4.05,steelEdge);
+  }
+  for(const x of [-2.12,2.12]){
+    box(stair,'Entrance canopy side support bracket',x,1.98,18.05,0.18,0.18,3.65,steelEdge,true);
+    box(stair,'Entrance canopy drain downpipe',x*0.99,1.05,19.62,0.075,1.65,0.075,steel);
+    box(stair,'Entrance canopy drain outlet',x*0.99,0.20,20.35,0.12,0.12,0.42,black);
+  }
+  for(const z of [17.35,19.25]){
+    box(stair,'Entrance canopy sealed LED housing',0,2.10,z,0.82,0.12,0.28,black);
+    box(stair,'Entrance canopy warm LED diffuser',0,2.025,z,0.66,0.025,0.16,emissive);
+    const canopyLight=new THREE.PointLight(0xffbd72,0.8,5,2);
+    canopyLight.position.set(0,1.92,z);stair.add(canopyLight);
+  }
+  box(stair,'Blast shelter warning sign backing',-1.53,1.22,17.31,0.72,0.42,0.08,black);
+  box(stair,'Blast shelter warning sign face',-1.53,1.22,17.255,0.62,0.30,0.025,rust);
+  for(const x of [-1.78,1.78]){
+    box(stair,'Entrance portal corner armor',x,0.92,17.22,0.16,1.55,0.22,steelEdge);
+    for(const y of [0.42,0.92,1.42]) cylinder(stair,x,y,17.095,0.045,0.045,0.035,steel,10).rotation.x=Math.PI/2;
+  }
   return b;
 }
 // Shared terrain profile drives both the rendered landform and player ground height.
@@ -807,9 +831,13 @@ function startGame(){
   if(!isTouchDevice()) renderer.domElement.requestPointerLock?.();
 }
 enterButton.addEventListener('click',startGame);
+function nearbyDoor(){
+  if(!active)return null;
+  return airlockDoors.find(d=>Math.hypot(player.x,d.z-player.z)<2.15 && Math.abs(player.x)<2.0) || null;
+}
 function interactWithDoor(){
   if(!active)return;
-  const door=airlockDoors.find(d=>Math.hypot(player.x,d.z-player.z)<2.15 && Math.abs(player.x)<2.0);
+  const door=nearbyDoor();
   if(!door)return;
   if(door.target<0.5){
     const otherOpen=airlockDoors.some(d=>d!==door && d.target>0.5);
@@ -896,6 +924,15 @@ function update(dt){
  syncCamera();
  coords.textContent=player.x.toFixed(1)+' / '+player.z.toFixed(1);
  status.textContent=player.z>16.8?'WASTELAND · SURFACE':(player.z>13.9?'AIRLOCK · SEALED VESTIBULE':'BUNKER · UNDERGROUND');
+ const doorButton=document.querySelector('#door-button');
+ const door=nearbyDoor();
+ if(door){
+   doorButton.classList.remove('hidden');
+   const doorName=door.name.includes('Outer')?'OUTER BLAST DOOR':'INNER AIRLOCK DOOR';
+   doorButton.textContent=door.target>0.5?'CLOSE '+doorName:'OPEN '+doorName;
+ }else{
+   doorButton.classList.add('hidden');
+ }
 }
 let previous=performance.now();
 function animate(now){
