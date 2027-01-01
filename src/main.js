@@ -291,145 +291,27 @@ function addPipe(parent, start, end, radius=0.07, material=steel) {
 }
 function createBunker() {
   const b = new THREE.Group(); b.name='Underground Bunker'; world.add(b);
-  // Main underground room: 16 m x 11 m, with thick reinforced concrete.
-  box(b,'Bunker floor',0,-4.15,0,16,0.35,11,floorMat,false);
-  // Continuous reinforced roof lid: deliberately overlaps all four walls so
-  // no terrain/sky sightline can pass through a flush edge or corner seam.
-  box(b,'Bunker ceiling',0,0.12,0,17.2,0.70,12.2,concreteDark,true);
-  // Interior roof perimeter sealing beams close the wall-to-ceiling joints.
-  box(b,'Roof perimeter front seal',0,-0.02,5.48,16.8,0.28,0.48,concrete,true);
-  box(b,'Roof perimeter rear seal',0,-0.02,-5.48,16.8,0.28,0.48,concrete,true);
-  box(b,'Roof perimeter left seal',-8.08,-0.02,0,0.48,0.28,11.2,concrete,true);
-  box(b,'Roof perimeter right seal',8.08,-0.02,0,0.48,0.28,11.2,concrete,true);
-  box(b,'Left reinforced concrete wall',-7.675,-2,0,0.65,4.3,11.6,concrete,true);
-  box(b,'Right reinforced concrete wall',7.675,-2,0,0.65,4.3,11.6,concrete,true);
-  box(b,'Rear reinforced concrete wall',0,-2,-5.175,16.4,4.3,0.65,concrete,true);
-  // Front wall has an opening into the stairwell.
-  // Solid concrete return walls close the side gaps where the room's front wall
-  // meets the stairwell shaft. These sit outside the 3.6 m stair walking width.
-  box(b,'Left stairwell entrance return wall',-2.31,-2.0,5.175,0.98,4.3,1.12,concrete,true);
-  box(b,'Right stairwell entrance return wall',2.31,-2.0,5.175,0.98,4.3,1.12,concrete,true);
-  box(b,'Front wall left',-5.4,-2,5.175,5.2,4.3,0.65,concrete,true);
-  box(b,'Front wall right',5.4,-2,5.175,5.2,4.3,0.65,concrete,true);
-  box(b,'Front wall lintel',0,-0.35,5.175,5.6,0.7,0.65,concrete,true);
-  // Inner wall lining: raised impact plinths, inset concrete bays and expansion joints.
-  for(const side of [-1,1]){
-    const x=side*7.31;
-    box(b,'Wall lower impact plinth',x,-3.58,0,0.10,0.42,10.5,concreteDark);
-    box(b,'Wall upper service ledge',x,-0.72,0,0.10,0.16,10.5,steelEdge);
-    for(let i=0;i<6;i++){
-      const z=-4.15+i*1.66;
-      box(b,'Recessed wall panel',x-side*0.025,-2.05,z,0.055,2.35,1.38,concreteDark);
-      box(b,'Wall panel inset face',x-side*0.06,-2.05,z,0.025,2.08,1.12,concrete);
-      box(b,'Wall panel vertical seam',x-side*0.078,-2.05,z-0.55,0.018,2.08,0.025,steelEdge);
-    }
-  }
-  box(b,'Rear wall lower plinth',0,-3.58,-4.79,15.4,0.42,0.10,concreteDark);
-  for(let i=0;i<9;i++) box(b,'Rear wall expansion joint',-7.1+i*1.78,-2,-4.79,0.035,3.7,0.035,steelEdge);
-
-  // Reinforced columns and ceiling beams give the room structural depth.
-  for (const x of [-6.9,6.9]) for (const z of [-4.4,4.4]) {
-    box(b,'Reinforced support column',x,-2,z,0.42,3.75,0.42,concreteDark,true);
-    box(b,'Column steel foot',x,-3.85,z,0.55,0.18,0.55,steel);
-  }
-  for (const z of [-3.7,0,3.7]) box(b,'Ceiling cross beam',0,-0.12,z,15.4,0.22,0.32,concreteDark);
-  // Industrial wall panels, cables, vents, and a generator create a believable shelter.
-  for (let i=0;i<7;i++) {
-    const z=-4.35+i*1.4;
-    box(b,'Wall service panel',-7.34,-2.15,z,0.075,1.25,0.82,steel);
-    box(b,'Panel inset',-7.285,-2.15,z,0.035,0.9,0.55,black);
-    for(let k=0;k<3;k++) box(b,'Panel indicator',-7.26,-1.85+k*0.25,z-0.17,0.025,0.07,0.08,k===0?emissive:rust);
-  }
-  box(b,'Generator base',4.9,-3.88,-3.6,2.5,0.2,1.4,black);
-  box(b,'Generator housing',4.9,-3.0,-3.6,2.25,1.55,1.15,steel,true);
-  for(let i=0;i<8;i++) box(b,'Generator cooling fins',3.95+i*0.27,-3.0,-2.99,0.09,1.05,0.035,black);
-  cylinder(b,4.1,-2.1,-3.6,0.24,0.24,0.25,rust,12).rotation.z=Math.PI/2;
-  addPipe(b,[-7.4,-0.9,-4.6],[6.8,-0.9,-4.6],0.075,steel);
-  addPipe(b,[-7.4,-1.15,-4.25],[6.8,-1.15,-4.25],0.045,rust);
-  addLamp(b,-5.6,-0.3,-1.2); addLamp(b,0,-0.3,-1.2); addLamp(b,5.5,-0.3,1.3);
-
-  // Floor drainage channels, removable service covers and worn hazard markings.
-  for(const x of [-5.8,-2.9,0,2.9,5.8]){
-    box(b,'Recessed floor drain',x,-3.965,0.1,0.72,0.025,2.6,black);
-    for(let k=0;k<8;k++) box(b,'Drain steel slat',x-0.29+k*0.083,-3.945,0.1,0.025,0.025,2.48,steelEdge);
-  }
-  // Heavy cable trays and wall-mounted ventilation ducting.
-  box(b,'Ventilation duct',6.9,-0.78,-1.0,0.36,0.48,7.0,steel);
-  for(let k=0;k<9;k++) box(b,'Vent duct seam',6.69,-0.78,-4.1+k*0.78,0.04,0.55,0.045,steelEdge);
-  box(b,'Electrical cable tray',-6.8,-0.62,1.8,0.28,0.22,6.2,black);
-  for(let k=0;k<7;k++) addPipe(b,[-6.62,-0.73,-1.0+k*0.85],[-6.62,-1.55,-1.0+k*0.85],0.025,rust);
-  // Additional steel braces, bolted wall plates and warning stripes.
-  for(const z of [-3.1,-0.2,2.7]){
-    box(b,'Wall reinforcement plate',-7.62,-3.55,z,0.06,0.5,1.05,steelEdge);
-    for(const yy of [-3.72,-3.38]) for(const zz of [z-0.4,z+0.4]) cylinder(b,-7.56,yy,zz,0.035,0.035,0.035,steel).rotation.z=Math.PI/2;
-  }
-  // Ceiling-mounted fluorescent housings add layered industrial lighting.
-  for(const z of [-3.0,2.2]){
-    box(b,'Ceiling fluorescent housing',-2.8,-0.025,z,2.2,0.13,0.42,black);
-    box(b,'Fluorescent diffuser',-2.8,-0.105,z,1.92,0.035,0.25,emissive);
-    const stripLight=new THREE.PointLight(0xffd49a,1.1,7,2);stripLight.position.set(-2.8,-0.35,z);b.add(stripLight);
-  }
-
-  // Storage crates and a workbench.
-  box(b,'Workbench top',-4.9,-2.55,-3.7,2.7,0.16,1.05,wood,true);
-  for(const x of [-6,-3.8]) for(const z of [-4.05,-3.35]) box(b,'Workbench leg',x,-3.25,z,0.12,1.25,0.12,steel);
-  for(let i=0;i<3;i++){ const x=-5.9+i*1.05; box(b,'Storage crate',x,-3.62,2.8,0.88,0.72,0.8,wood,true); box(b,'Crate band',x,-3.62,2.38,0.08,0.72,0.04,rust); }
-  // Compact survival-living area: a steel bunk, personal storage and a small medical station.
-  const bunk=new THREE.Group();bunk.name='Sleeping bunk';b.add(bunk);
-  for(const x of [-0.62,0.62]) for(const z of [-0.98,0.98]){
-    box(bunk,'Bunk bed steel upright',x,-2.72,z,0.075,2.25,0.075,steel,true);
-    box(bunk,'Bunk bed foot plate',x,-3.78,z,0.18,0.08,0.18,steelEdge);
-  }
-  for(const y of [-3.55,-1.78]){
-    box(bunk,'Bunk bed side rail',0.0,y,0,1.28,0.10,2.05,steel);
-    box(bunk,'Bunk bed slatted support',0,y-0.07,0,1.18,0.06,1.92,black);
-    box(bunk,'Worn bunk mattress',0,y+0.16,0,1.12,0.22,1.86,mat('bunkCanvas',0x77766a,0.98));
-    box(bunk,'Folded survival blanket',0.08,y+0.285,-0.30,0.88,0.045,0.72,mat('bunkBlanket',0x555b50,0.98));
-    box(bunk,'Pillow',0,y+0.30,0.70,0.48,0.10,0.30,mat('bunkPillow',0xaaa38e,0.98));
-  }
-  box(bunk,'Bunk ladder side rail',0.78,-2.65,0.25,0.055,1.9,0.055,steelEdge);
-  for(let i=0;i<5;i++) box(bunk,'Bunk ladder rung',0.78,-3.42+i*0.39,0.25,0.055,0.055,0.72,steelEdge);
-  // Lockable personal lockers beside the sleeping area.
-  for(let i=0;i<2;i++){
-    const x=6.25,z=0.15+i*0.92;
-    box(b,'Personal storage locker',x,-2.88,z,0.82,2.05,0.72,steel,true);
-    box(b,'Locker recessed door',x,-2.88,z-0.37,0.70,1.82,0.035,concreteDark);
-    box(b,'Locker handle',x+0.24,-2.88,z-0.405,0.045,0.22,0.045,steelEdge);
-    for(const y of [-3.68,-2.08]) cylinder(b,x-0.27,y,z-0.41,0.035,0.035,0.035,steelEdge,8).rotation.x=Math.PI/2;
-    box(b,'Locker number plate',x,-2.18,z-0.405,0.24,0.10,0.025,rust);
-  }
-  // First-aid cabinet and a compact emergency treatment shelf.
-  box(b,'First aid wall cabinet',-1.95,-1.62,-4.77,1.28,1.18,0.16,steel,true);
-  box(b,'First aid cabinet face',-1.95,-1.62,-4.665,1.12,1.02,0.045,concreteDark);
-  box(b,'First aid red cross vertical',-1.95,-1.62,-4.635,0.16,0.60,0.025,rust);
-  box(b,'First aid red cross horizontal',-1.95,-1.62,-4.63,0.58,0.16,0.025,rust);
-  box(b,'Medical supply shelf',-1.95,-2.55,-4.43,1.55,0.10,0.52,steelEdge,true);
-  for(let i=0;i<3;i++) box(b,'Medical supply case',-2.45+i*0.5,-2.30,-4.40,0.40,0.38,0.38,i===1?rust:concreteDark,true);
-  // Wall map and radio make the room feel actively used as a survival shelter.
-  box(b,'Operations map board frame',1.15,-1.72,-4.77,2.85,1.62,0.14,steel,true);
-  box(b,'Operations map board surface',1.15,-1.72,-4.675,2.62,1.38,0.045,mat('mapBoard',0x9a9278,0.98));
-  for(let i=0;i<5;i++) box(b,'Map route marking',0.35+i*0.34,-1.62-(i%2)*0.23,-4.642,0.48,0.025,0.018,rust);
-  for(const x of [0.25,1.05,1.85,2.55]) cylinder(b,x,-1.18,-4.62,0.045,0.045,0.035,steel,8).rotation.x=Math.PI/2;
-  box(b,'Radio communications console',-4.85,-2.30,-3.62,1.12,0.34,0.62,steel,true);
-  box(b,'Radio dark display',-4.85,-2.20,-3.29,0.62,0.16,0.035,black);
-  box(b,'Radio display glow',-4.85,-2.20,-3.265,0.48,0.09,0.012,emissive);
-  for(let i=0;i<4;i++) cylinder(b,-5.20+i*0.23,-2.48,-3.26,0.055,0.055,0.07,steelEdge,10).rotation.x=Math.PI/2;
-  addPipe(b,[-4.30,-2.28,-3.65],[-4.30,-0.35,-3.65],0.025,steelEdge);
-  // Water reserve: two sealed drums with protective bands and valve fittings.
-  for(let i=0;i<2;i++){
-    const x=3.55+i*0.92,z=3.45;
-    cylinder(b,x,-3.12,z,0.38,0.38,1.55,steel,16);
-    for(const y of [-3.72,-2.55]) cylinder(b,x,y,z,0.405,0.405,0.10,steelEdge,16);
-    cylinder(b,x,-2.31,z,0.10,0.10,0.08,rust,10);
-    box(b,'Water reserve label plate',x,-3.02,z-0.39,0.34,0.22,0.025,concreteDark);
-  }
-  // A small wall shelf keeps food tins and spare equipment off the floor.
-  box(b,'Supply shelf frame',-6.55,-2.78,0.15,0.72,1.82,2.45,steel,true);
-  for(const y of [-3.55,-2.92,-2.29]) box(b,'Supply shelf steel deck',-6.55,y,0.15,0.82,0.08,2.48,steelEdge);
-  for(let i=0;i<5;i++){
-    const z=-0.78+i*0.46;
-    cylinder(b,-6.55,-3.28,z,0.14,0.14,0.42,rust,12);
-    cylinder(b,-6.55,-2.65,z,0.14,0.14,0.42,concreteDark,12);
+  // Clear, empty underground corridor: 4 m internal width x 16 m internal length.
+  // The floor runs from z=-8 to z=+8 and remains level with the stair landing.
+  box(b,'Bunker hall floor',0,-4.15,0,4.0,0.35,16.0,floorMat,false);
+  box(b,'Bunker hall ceiling',0,0.12,0,4.75,0.70,16.75,concreteDark,true);
+  box(b,'Hall roof front seal',0,-0.02,8.0,4.55,0.28,0.48,concrete,true);
+  box(b,'Hall roof rear seal',0,-0.02,-8.0,4.55,0.28,0.48,concrete,true);
+  box(b,'Hall roof left seal',-2.12,-0.02,0,0.48,0.28,16.0,concrete,true);
+  box(b,'Hall roof right seal',2.12,-0.02,0,0.48,0.28,16.0,concrete,true);
+  box(b,'Hall left reinforced concrete wall',-2.175,-2.0,0,0.35,4.3,16.4,concrete,true);
+  box(b,'Hall right reinforced concrete wall',2.175,-2.0,0,0.35,4.3,16.4,concrete,true);
+  box(b,'Hall rear reinforced concrete wall',0,-2.0,-8.175,4.7,4.3,0.35,concrete,true);
+  // Keep a full-width clear opening at the front so the corridor connects to the existing stairwell.
+  box(b,'Hall front left return',-1.90,-2.0,8.175,0.20,4.3,0.35,concrete,true);
+  box(b,'Hall front right return',1.90,-2.0,8.175,0.20,4.3,0.35,concrete,true);
+  box(b,'Hall front reinforced lintel',0,-0.25,8.175,4.0,0.60,0.35,concrete,true);
+  // Minimal structural lighting only; no furniture, equipment, storage or wall fixtures.
+  for(const z of [-4.0,0.0,4.0]){
+    box(b,'Hall ceiling light housing',0,-0.025,z,0.95,0.12,0.28,black);
+    box(b,'Hall ceiling light diffuser',0,-0.105,z,0.78,0.025,0.18,emissive);
+    const light=new THREE.PointLight(0xffd49a,0.85,6,2);
+    light.position.set(0,-0.35,z);b.add(light);
   }
 
   // Stairwell is set 2 m farther back to create room for a real two-door airlock.
@@ -603,8 +485,7 @@ function createEntrance() {
 createBunker();
 createEntrance();
 
-// Continuous invisible collision seals reinforce wall joins and prevent the
-// player capsule slipping through thin seams or exposed wall corners.
+// Collision seals match the new narrow 4 m x 16 m hall and preserve the stair opening.
 function addWallSeal(x,y,z,sx,sy,sz){
   colliders.push({
     minX:x-sx/2,maxX:x+sx/2,
@@ -612,55 +493,18 @@ function addWallSeal(x,y,z,sx,sy,sz){
     minY:y-sy/2,maxY:y+sy/2
   });
 }
-// Bunker perimeter: overlapping seals close the four wall corners.
-// The front remains open only through the intended central stair entrance.
-addWallSeal(-7.34,-1.95,0,0.72,5.2,11.8);
-addWallSeal( 7.34,-1.95,0,0.72,5.2,11.8);
-addWallSeal(0,-1.95,-4.84,16.4,5.2,0.72);
-addWallSeal(-5.35,-1.95,5.0,5.45,5.2,0.82);
-addWallSeal( 5.35,-1.95,5.0,5.45,5.2,0.82);
-// Stair shaft side walls are continuous from the bunker opening to the exit.
+addWallSeal(-2.175,-1.95,0,0.42,5.2,16.5);
+addWallSeal( 2.175,-1.95,0,0.42,5.2,16.5);
+addWallSeal(0,-1.95,-8.175,4.75,5.2,0.42);
+addWallSeal(-1.90,-1.95,8.175,0.22,5.2,0.42);
+addWallSeal( 1.90,-1.95,8.175,0.22,5.2,0.42);
+// Stair shaft and airlock collision boundaries.
 addWallSeal(-1.78,-1.85,9.95,0.38,5.0,9.25);
 addWallSeal( 1.78,-1.85,9.95,0.38,5.0,9.25);
- // Retaining walls physically contain the exposed trench and stop the player
- // from stepping sideways into the solid hillside.
- addWallSeal(-2.98,0.78,12.15,0.42,2.05,7.25);
- addWallSeal( 2.98,0.78,12.15,0.42,2.05,7.25);
-// Seal the joins where the stair shaft meets the bunker front wall.
-addWallSeal(-2.62,-1.95,5.35,0.48,5.2,0.9);
-addWallSeal( 2.62,-1.95,5.35,0.48,5.2,0.9);
-
-// Airlock side walls and vestibule perimeter are solid collision boundaries.
+addWallSeal(-2.98,0.78,12.15,0.42,2.05,7.25);
+addWallSeal( 2.98,0.78,12.15,0.42,2.05,7.25);
 addWallSeal(-1.88,0.02,15.35,0.30,3.5,3.85);
 addWallSeal( 1.88,0.02,15.35,0.30,3.5,3.85);
-// Extra overlap at the four structural corners closes diagonal escape seams.
-addWallSeal(-7.34,-1.95,-4.84,0.9,5.2,0.9);
-addWallSeal( 7.34,-1.95,-4.84,0.9,5.2,0.9);
-addWallSeal(-7.34,-1.95, 4.84,0.9,5.2,0.9);
-addWallSeal( 7.34,-1.95, 4.84,0.9,5.2,0.9);
-// Reinforce the stair-to-room transition without narrowing the central passage.
-addWallSeal(-2.78,-1.95,5.18,0.42,5.2,0.92);
-addWallSeal( 2.78,-1.95,5.18,0.42,5.2,0.92);
-
-// Interior finish pass: matching service bays on the right wall and rear wall,
-// with recessed dark panels, metal borders and visible fasteners.
-for(let i=0;i<7;i++){
-  const z=-4.35+i*1.4;
-  box(world,'Right wall service cabinet',7.34,-2.12,z,0.075,1.18,0.78,steel);
-  box(world,'Right cabinet recessed face',7.285,-2.12,z,0.035,0.88,0.52,black);
-  for(let k=0;k<3;k++){
-    box(world,'Right cabinet indicator',7.26,-1.83+k*0.24,z-0.16,0.025,0.065,0.075,k===0?emissive:rust);
-  }
-}
-for(let i=0;i<7;i++){
-  const x=-5.4+i*1.8;
-  box(world,'Rear wall inset panel',x,-2.05,-4.82,1.42,2.18,0.045,concreteDark);
-  box(world,'Rear wall panel face',x,-2.05,-4.785,1.22,1.92,0.025,concrete);
-  for(const yy of [-2.88,-1.22]){
-    cylinder(world,x-0.48,yy,-4.75,0.035,0.035,0.07,steelEdge,8).rotation.x=Math.PI/2;
-    cylinder(world,x+0.48,yy,-4.75,0.035,0.035,0.07,steelEdge,8).rotation.x=Math.PI/2;
-  }
-}
 
 // Player starts inside the bunker at the bottom of the stairwell.
 const player={x:0,y:-4.0,z:1.25,vy:0,yaw:Math.PI,pitch:0,grounded:true};
@@ -794,8 +638,8 @@ function update(dt){
    player.y=floorY;
    player.vy=0;
  }
- player.x=THREE.MathUtils.clamp(player.x,-7.05,7.05);
- player.z=THREE.MathUtils.clamp(player.z,-5.0,20.25);
+ player.x=THREE.MathUtils.clamp(player.x,-1.55,1.55);
+ player.z=THREE.MathUtils.clamp(player.z,-7.65,20.25);
  syncCamera();
  coords.textContent=player.x.toFixed(1)+' / '+player.z.toFixed(1);
  status.textContent=player.z>16.8?'WASTELAND · SURFACE':(player.z>13.9?'AIRLOCK · SEALED VESTIBULE':'BUNKER · UNDERGROUND');
