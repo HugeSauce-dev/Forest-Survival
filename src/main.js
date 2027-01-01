@@ -293,7 +293,14 @@ function createBunker() {
   const b = new THREE.Group(); b.name='Underground Bunker'; world.add(b);
   // Main underground room: 16 m x 11 m, with thick reinforced concrete.
   box(b,'Bunker floor',0,-4.15,0,16,0.35,11,floorMat,false);
-  box(b,'Bunker ceiling',0,0.15,0,16,0.35,11,concreteDark,true);
+  // Continuous reinforced roof lid: deliberately overlaps all four walls so
+  // no terrain/sky sightline can pass through a flush edge or corner seam.
+  box(b,'Bunker ceiling',0,0.12,0,17.2,0.70,12.2,concreteDark,true);
+  // Interior roof perimeter sealing beams close the wall-to-ceiling joints.
+  box(b,'Roof perimeter front seal',0,-0.02,5.48,16.8,0.28,0.48,concrete,true);
+  box(b,'Roof perimeter rear seal',0,-0.02,-5.48,16.8,0.28,0.48,concrete,true);
+  box(b,'Roof perimeter left seal',-8.08,-0.02,0,0.48,0.28,11.2,concrete,true);
+  box(b,'Roof perimeter right seal',8.08,-0.02,0,0.48,0.28,11.2,concrete,true);
   box(b,'Left reinforced concrete wall',-7.675,-2,0,0.65,4.3,11.6,concrete,true);
   box(b,'Right reinforced concrete wall',7.675,-2,0,0.65,4.3,11.6,concrete,true);
   box(b,'Rear reinforced concrete wall',0,-2,-5.175,16.4,4.3,0.65,concrete,true);
