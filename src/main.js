@@ -389,6 +389,16 @@ function createBunker() {
     for(const side of [-1,1]) box(stair,'Concrete stair side infill',side*1.72,y,z,0.56,0.24,0.44,concrete,true);
   }
   box(stair,'Top stairwell landing',0,-0.12,13.72,3.6,0.24,1.15,concreteDark,false);
+  // A continuous buried concrete canopy closes the previously open stair shaft.
+  // It slopes upward with the staircase and overlaps both the main bunker roof
+  // and the airlock ceiling so no sky/terrain sightline remains above the steps.
+  const stairRoof=new THREE.Group();
+  stairRoof.position.set(0,1.70,10.0);
+  stairRoof.rotation.x=-0.086;
+  stair.add(stairRoof);
+  box(stairRoof,'Continuous reinforced stairwell roof',0,0,0,4.35,0.50,8.25,concreteDark,true);
+  box(stairRoof,'Stairwell roof inner sealing beam left',-1.98,-0.20,0,0.42,0.38,8.15,concrete,true);
+  box(stairRoof,'Stairwell roof inner sealing beam right',1.98,-0.20,0,0.42,0.38,8.15,concrete,true);
   // Continuous reinforced shaft walls connect the room opening to the landing.
   box(stair,'Stairwell left retaining wall',-1.95,-1.95,9.95,0.25,4.2,9.1,concrete,true);
   box(stair,'Stairwell right retaining wall',1.95,-1.95,9.95,0.25,4.2,9.1,concrete,true);
