@@ -374,6 +374,64 @@ function createBunker() {
   box(b,'Workbench top',-4.9,-2.55,-3.7,2.7,0.16,1.05,wood,true);
   for(const x of [-6,-3.8]) for(const z of [-4.05,-3.35]) box(b,'Workbench leg',x,-3.25,z,0.12,1.25,0.12,steel);
   for(let i=0;i<3;i++){ const x=-5.9+i*1.05; box(b,'Storage crate',x,-3.62,2.8,0.88,0.72,0.8,wood,true); box(b,'Crate band',x,-3.62,2.38,0.08,0.72,0.04,rust); }
+  // Compact survival-living area: a steel bunk, personal storage and a small medical station.
+  const bunk=new THREE.Group();bunk.name='Sleeping bunk';b.add(bunk);
+  for(const x of [-0.62,0.62]) for(const z of [-0.98,0.98]){
+    box(bunk,'Bunk bed steel upright',x,-2.72,z,0.075,2.25,0.075,steel,true);
+    box(bunk,'Bunk bed foot plate',x,-3.78,z,0.18,0.08,0.18,steelEdge);
+  }
+  for(const y of [-3.55,-1.78]){
+    box(bunk,'Bunk bed side rail',0.0,y,0,1.28,0.10,2.05,steel);
+    box(bunk,'Bunk bed slatted support',0,y-0.07,0,1.18,0.06,1.92,black);
+    box(bunk,'Worn bunk mattress',0,y+0.16,0,1.12,0.22,1.86,mat('bunkCanvas',0x77766a,0.98));
+    box(bunk,'Folded survival blanket',0.08,y+0.285,-0.30,0.88,0.045,0.72,mat('bunkBlanket',0x555b50,0.98));
+    box(bunk,'Pillow',0,y+0.30,0.70,0.48,0.10,0.30,mat('bunkPillow',0xaaa38e,0.98));
+  }
+  box(bunk,'Bunk ladder side rail',0.78,-2.65,0.25,0.055,1.9,0.055,steelEdge);
+  for(let i=0;i<5;i++) box(bunk,'Bunk ladder rung',0.78,-3.42+i*0.39,0.25,0.055,0.055,0.72,steelEdge);
+  // Lockable personal lockers beside the sleeping area.
+  for(let i=0;i<2;i++){
+    const x=6.25,z=0.15+i*0.92;
+    box(b,'Personal storage locker',x,-2.88,z,0.82,2.05,0.72,steel,true);
+    box(b,'Locker recessed door',x,-2.88,z-0.37,0.70,1.82,0.035,concreteDark);
+    box(b,'Locker handle',x+0.24,-2.88,z-0.405,0.045,0.22,0.045,steelEdge);
+    for(const y of [-3.68,-2.08]) cylinder(b,x-0.27,y,z-0.41,0.035,0.035,0.035,steelEdge,8).rotation.x=Math.PI/2;
+    box(b,'Locker number plate',x,-2.18,z-0.405,0.24,0.10,0.025,rust);
+  }
+  // First-aid cabinet and a compact emergency treatment shelf.
+  box(b,'First aid wall cabinet',-1.95,-1.62,-4.77,1.28,1.18,0.16,steel,true);
+  box(b,'First aid cabinet face',-1.95,-1.62,-4.665,1.12,1.02,0.045,concreteDark);
+  box(b,'First aid red cross vertical',-1.95,-1.62,-4.635,0.16,0.60,0.025,rust);
+  box(b,'First aid red cross horizontal',-1.95,-1.62,-4.63,0.58,0.16,0.025,rust);
+  box(b,'Medical supply shelf',-1.95,-2.55,-4.43,1.55,0.10,0.52,steelEdge,true);
+  for(let i=0;i<3;i++) box(b,'Medical supply case',-2.45+i*0.5,-2.30,-4.40,0.40,0.38,0.38,i===1?rust:concreteDark,true);
+  // Wall map and radio make the room feel actively used as a survival shelter.
+  box(b,'Operations map board frame',1.15,-1.72,-4.77,2.85,1.62,0.14,steel,true);
+  box(b,'Operations map board surface',1.15,-1.72,-4.675,2.62,1.38,0.045,mat('mapBoard',0x9a9278,0.98));
+  for(let i=0;i<5;i++) box(b,'Map route marking',0.35+i*0.34,-1.62-(i%2)*0.23,-4.642,0.48,0.025,0.018,rust);
+  for(const x of [0.25,1.05,1.85,2.55]) cylinder(b,x,-1.18,-4.62,0.045,0.045,0.035,steel,8).rotation.x=Math.PI/2;
+  box(b,'Radio communications console',-4.85,-2.30,-3.62,1.12,0.34,0.62,steel,true);
+  box(b,'Radio dark display',-4.85,-2.20,-3.29,0.62,0.16,0.035,black);
+  box(b,'Radio display glow',-4.85,-2.20,-3.265,0.48,0.09,0.012,emissive);
+  for(let i=0;i<4;i++) cylinder(b,-5.20+i*0.23,-2.48,-3.26,0.055,0.055,0.07,steelEdge,10).rotation.x=Math.PI/2;
+  addPipe(b,[-4.30,-2.28,-3.65],[-4.30,-0.35,-3.65],0.025,steelEdge);
+  // Water reserve: two sealed drums with protective bands and valve fittings.
+  for(let i=0;i<2;i++){
+    const x=3.55+i*0.92,z=3.45;
+    cylinder(b,x,-3.12,z,0.38,0.38,1.55,steel,16);
+    for(const y of [-3.72,-2.55]) cylinder(b,x,y,z,0.405,0.405,0.10,steelEdge,16);
+    cylinder(b,x,-2.31,z,0.10,0.10,0.08,rust,10);
+    box(b,'Water reserve label plate',x,-3.02,z-0.39,0.34,0.22,0.025,concreteDark);
+  }
+  // A small wall shelf keeps food tins and spare equipment off the floor.
+  box(b,'Supply shelf frame',-6.55,-2.78,0.15,0.72,1.82,2.45,steel,true);
+  for(const y of [-3.55,-2.92,-2.29]) box(b,'Supply shelf steel deck',-6.55,y,0.15,0.82,0.08,2.48,steelEdge);
+  for(let i=0;i<5;i++){
+    const z=-0.78+i*0.46;
+    cylinder(b,-6.55,-3.28,z,0.14,0.14,0.42,rust,12);
+    cylinder(b,-6.55,-2.65,z,0.14,0.14,0.42,concreteDark,12);
+  }
+
   // Stairwell is set 2 m farther back to create room for a real two-door airlock.
   const stair = new THREE.Group(); stair.name='Concrete stairwell'; b.add(stair);
   const stairX=0, stairStartZ=7.75, stepCount=17, rise=0.235, run=0.34;
